@@ -83,6 +83,7 @@ else:
             "PASSWORD": env("POSTGRES_PASSWORD", "sigd"),
             "HOST": env("POSTGRES_HOST", "db"),
             "PORT": env("POSTGRES_PORT", "5432"),
+            "OPTIONS": {"options": "-c search_path=" + env("DJANGO_DB_SCHEMA", "sigd_control")},
         }
     }
 
@@ -109,3 +110,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "apps.core.api.errores.manejador_errores",
 }
+
+SIGD_DOMAIN_URL = env("SIGD_DOMAIN_URL", "http://127.0.0.1:4201")
+SIGD_DOMAIN_TIMEOUT = 20
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024

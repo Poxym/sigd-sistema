@@ -2,5 +2,6 @@
 const destino = process.env.API_URL || 'http://localhost:8000';
 export default {
   '/api': { target: destino, secure: false },
+  '/integraciones': { target: destino, secure: false },
   '/static': { target: destino, secure: false },
 };

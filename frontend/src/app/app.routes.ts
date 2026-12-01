@@ -10,6 +10,7 @@ import { Shell } from './layout/shell/shell';
  */
 export const routes: Routes = [
   { path: 'acceso', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/acceso.page').then((m) => m.AccesoPage) },
+  { path: 'cambiar-clave', canActivate: [sesionGuard], loadComponent: () => import('./features/plan-trabajo/plan-frame').then(m => m.PlanFrame), data: { pantalla: 'clave' } },
   { path: 'modulos', canActivate: [sesionGuard], loadComponent: () => import('./layout/selector-modulo/selector-modulo').then((m) => m.SelectorModulo) },
   {
     path: '',
