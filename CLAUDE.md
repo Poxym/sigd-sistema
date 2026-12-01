@@ -1,5 +1,22 @@
 # Instrucciones de trabajo (SIGD)
 
+## Antes que nada: herramientas que necesitas
+
+Revisa que las tengas. Si alguna falta, instálala antes de empezar.
+
+| Herramienta | Para qué | Cómo revisar | Cómo instalar |
+|---|---|---|---|
+| **graphify** (paquete `graphifyy`, con doble «y»; versión usada: 0.9.124) | Leer y actualizar el grafo del código (`graphify-out/`) | `graphify --help` | `pip install graphifyy` |
+| **Skill de graphify para tu agente** (opcional) | Que Claude Code, Codex, Cursor… usen el grafo directo | — | `graphify install --platform claude` (o `codex`, `cursor`, `agents`…) |
+| **Python 3.12+** (se usa 3.13) | Backend Django | `python --version` | python.org |
+| **Node 24** y npm | Frontend Angular, módulo Administración y versión Node | `node --version` | nodejs.org (LTS 24) |
+| Dependencias del backend | Django, DRF… | — | `cd backend && python -m venv .venv`, activar el entorno, y `pip install -r requirements/dev.txt` |
+| Dependencias del frontend | Angular | — | `cd frontend && npm install` |
+| Docker Desktop (opcional) | Levantar todo con `docker compose up --build`, con PostgreSQL y Mailpit | `docker --version` | docker.com |
+
+El grafo **ya viene en el repo** (`graphify-out/graph.json`, `graph.html` y `GRAPH_REPORT.md`). No hay que generarlo para leerlo: solo se actualiza con `graphify update .` después de cambiar código (sección 4).
+
+
 Estas instrucciones son para cualquier persona o agente (Claude, Codex, Cursor…) que vaya a cambiar algo en este repositorio. La regla principal es esta:
 
 > **Primero lee el grafo para saber dónde está cada cosa. Después trabaja. Al terminar, actualiza el grafo.**
