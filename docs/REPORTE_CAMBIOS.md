@@ -4,6 +4,30 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-11-30 · Limpieza del login: menos código, mismo comportamiento
+
+Se revisó el login buscando código de más y se quitó lo que sobraba. Para quien usa el sistema no cambia nada.
+
+| Qué se quitó o simplificó | Por qué | Archivos |
+|---|---|---|
+| `manifest.json` del grafo ya no se sube | Guarda las fechas de cada máquina: cambiaba en cada `graphify update` y daba conflictos | `.gitignore`, `CLAUDE.md` |
+| `buscar_por_identificador` | Nadie lo usaba desde que se entra solo por correo | `identidad/repositorios.py` |
+| `ReenviarRecuperacionView` | Era igual a `ReenviarAccesoView`; las dos rutas siguen existiendo y usan la misma vista | `identidad/api/views.py`, `urls.py` |
+| `_servicio_acceso()` en las vistas | Solo llamaba a `crear_servicio_acceso()` | `identidad/api/views.py` |
+| Lógica de errores del código repetida en `verificar` y `restablecer` | Ahora está en `falloDeCodigo()`, y «¿ya venció?» se lee de `EstadoDesafio` en vez de llevar otro reloj por página | `features/acceso/comun/errores.ts`, `verificar.page.ts`, `restablecer.page.ts` |
+| `EnviadorCorreo` y sus dos versiones | El servicio usa `send_mail` de Django directamente; en las pruebas el correo queda en `django.core.mail.outbox` | `identidad/correo.py`, `servicios.py`, `tests/test_acceso.py` |
+| `LimitePorIP`, `LimiteAcceso` y `LimiteRecuperacion` | DRF ya trae `ScopedRateThrottle`: cada vista declara su `throttle_scope`. Las tasas y la respuesta 429 no cambian | `identidad/api/views.py`, `tests/test_api_acceso.py` |
+| `DesafioSerializer` | Se responde con `asdict()`, como ya hacía `GET sesion/`. **Las fechas ahora salen en UTC** (`…Z`) en lugar de `-06:00`; el front las lee igual | `identidad/api/serializers.py`, `views.py`, `docs/LOGIN_CONTRATO.md` |
+| Textos de respaldo de `leerError` | El servidor y el modo demo siempre mandan `mensaje`; si no llega, se muestra el texto genérico | `features/acceso/comun/errores.ts` |
+| `comun/correo.ts` (`PATRON_CORREO`) | Se usa `Validators.email` de Angular; el backend vuelve a validar | `acceso.page.ts`, `recuperar.page.ts` |
+| `errorCorreo()` repetido | Ahora es `errorDeCorreo()` en `comun/errores.ts` | `acceso.page.ts`, `recuperar.page.ts` |
+
+**Grafo.** graphify 0.9.124 también mete los `.md` al mapa, así que se agregó `*.md` a `.graphifyignore` para que siga siendo solo de código. Los respaldos que ahora deja (`graphify-out/AAAA-MM-DD/`) y los `.sig` quedan fuera por `.gitignore`. Resultado: 1489 nodos, 2658 aristas y 159 comunidades, y se renombraron a mano las comunidades del login que salieron sin nombre.
+
+**Cómo se prueba.** `cd backend && python manage.py test` (44/44) · `cd frontend && npm test` (38/38, con 2 nuevas de `falloDeCodigo`) · `npm run build` (compila sin avisos).
+
+---
+
 ## 2026-11-30 · Inicio de sesión por correo con código de verificación
 
 Rama `login-correo-verificacion`, que sale de `main` (56e7aaf). El trabajo se repartió entre tres agentes que siguieron un mismo contrato, [`docs/LOGIN_CONTRATO.md`](LOGIN_CONTRATO.md), y después se integró y probó de punta a punta.
@@ -120,3 +144,11 @@ En otra terminal: `cd frontend` y `npm start`. Luego entra con `ana.ramirez@unis
 | Reenvío por propósito | `acceso/reenviar/` también acepta desafíos de recuperación. El impacto es bajo | Pasar el propósito a `reenviar_codigo` |
 | Recargar la página | En `verificar` y `restablecer`, al recargar se pierde el desafío y regresa a `/acceso` | Guardarlo en `sessionStorage` si se quiere conservar |
 | Sistema en Node | Sigue entrando con número de empleado y sin código. Este cambio es solo del esqueleto | Se retira cuando se migre |
+
+---
+
+## 2026-11-30 · Grafo en el repo e instrucciones de trabajo
+
+- Se agregó `CLAUDE.md`, con `AGENTS.md` como versión corta: antes de trabajar se lee el grafo, después se trabaja respetando la arquitectura, y al final se anota el cambio aquí y se corre `graphify update .`.
+- Se agregó `graphify-out/` (`graph.json`, `graph.html`, `GRAPH_REPORT.md`, `.graphify_labels.json`). La caché y `manifest.json` quedan fuera por `.gitignore`.
+- `frontend/package-lock.json`: el nombre del paquete ahora coincide con `package.json` (`sigd-frontend`). Así `npm install` ya no lo marca como modificado.

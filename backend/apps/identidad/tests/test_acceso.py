@@ -2,9 +2,9 @@
 from datetime import datetime, timedelta, timezone as tz
 
 from django.contrib.auth.hashers import make_password
+from django.core import mail
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from ..correo import EnviadorCorreoMemoria
 from ..dominio_acceso import (
     CodigoExpirado,
     CodigoIncorrecto,
@@ -61,7 +61,7 @@ class Codigos:
 
 
 class ServicioAccesoTest(SimpleTestCase):
-    """Reglas del servicio con repositorios y correo en memoria: sin base de datos."""
+    """Reglas del servicio con repositorios en memoria y correo locmem: sin base de datos."""
 
     def setUp(self):
         self.ana = Usuario(id="u1", correo="ana.ramirez@unistmo.example", nombres="Ana", numero_empleado="209")
@@ -70,10 +70,9 @@ class ServicioAccesoTest(SimpleTestCase):
         inactivo.password = make_password(CLAVE)
         self.usuarios = RepositorioUsuariosMemoria([self.ana, inactivo])
         self.desafios = RepositorioDesafiosMemoria()
-        self.correo = EnviadorCorreoMemoria()
         self.reloj = Reloj()
         self.codigos = Codigos()
-        self.s = ServicioAcceso(self.usuarios, self.desafios, self.correo, reloj=self.reloj, generar_codigo=self.codigos)
+        self.s = ServicioAcceso(self.usuarios, self.desafios, reloj=self.reloj, generar_codigo=self.codigos)
 
     def _acceso(self):
         return self.s.iniciar_acceso("Ana.Ramirez@unistmo.example ", CLAVE)
@@ -88,12 +87,12 @@ class ServicioAccesoTest(SimpleTestCase):
         self.assertEqual(d.reenvios_restantes, 3)
         self.assertEqual(d.expira_en, self.reloj.ahora + timedelta(minutes=15))
         self.assertEqual(d.reenviar_desde, self.reloj.ahora + timedelta(seconds=60))
-        [m] = self.correo.enviados
-        self.assertEqual(m.destinatario, "ana.ramirez@unistmo.example")
-        self.assertEqual(m.asunto, "SIGD · Tu código de verificación")
-        self.assertIn("111111", m.cuerpo)
-        self.assertIn("15 minutos", m.cuerpo)
-        self.assertIn("Si no fuiste tú, ignora este mensaje", m.cuerpo)
+        [m] = mail.outbox
+        self.assertEqual(m.to, ["ana.ramirez@unistmo.example"])
+        self.assertEqual(m.subject, "SIGD · Tu código de verificación")
+        self.assertIn("111111", m.body)
+        self.assertIn("15 minutos", m.body)
+        self.assertIn("Si no fuiste tú, ignora este mensaje", m.body)
 
     def test_credenciales_invalidas_con_mensaje_unico(self):
         mensajes = set()
@@ -106,7 +105,7 @@ class ServicioAccesoTest(SimpleTestCase):
                 self.s.iniciar_acceso(correo, clave)
             mensajes.add(e.exception.mensaje)
         self.assertEqual(len(mensajes), 1)
-        self.assertEqual(self.correo.enviados, [])
+        self.assertEqual(mail.outbox, [])
 
     def test_codigo_no_se_guarda_en_claro(self):
         d = self._acceso()
@@ -181,8 +180,8 @@ class ServicioAccesoTest(SimpleTestCase):
         self.reloj.avanzar(seconds=40)
         r = self.s.reenviar_codigo(d.desafio_id)
         self.assertEqual(r.reenvios_restantes, 2)
-        self.assertEqual(len(self.correo.enviados), 2)
-        self.assertIn("222222", self.correo.enviados[-1].cuerpo)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("222222", mail.outbox[-1].body)
 
     def test_reenvio_cambia_codigo_y_reinicia_intentos_y_vencimiento(self):
         d = self._acceso()
@@ -217,8 +216,8 @@ class ServicioAccesoTest(SimpleTestCase):
         self.assertEqual((si.intentos_restantes, si.reenvios_restantes), (no.intentos_restantes, no.reenvios_restantes))
         self.assertEqual((si.expira_en, si.reenviar_desde), (no.expira_en, no.reenviar_desde))
         self.assertEqual(no.correo_enmascarado, "na***@unistmo.example")
-        [m] = self.correo.enviados  # solo al correo que existe
-        self.assertEqual(m.asunto, "SIGD · Recupera tu contraseña")
+        [m] = mail.outbox  # solo al correo que existe
+        self.assertEqual(m.subject, "SIGD · Recupera tu contraseña")
         # El desafío vacío nunca acepta un código, ni el que «se habría» generado.
         for codigo in ("111111", "222222"):
             with self.assertRaises(CodigoIncorrecto):
@@ -226,7 +225,7 @@ class ServicioAccesoTest(SimpleTestCase):
         # Y se puede «reenviar» igual que uno real, sin enviar nada.
         self.reloj.avanzar(seconds=60)
         self.assertEqual(self.s.reenviar_codigo(no.desafio_id).reenvios_restantes, 2)
-        self.assertEqual(len(self.correo.enviados), 1)
+        self.assertEqual(len(mail.outbox), 1)
 
     @override_settings(AUTH_PASSWORD_VALIDATORS=VALIDADORES)
     def test_restablecer_con_contrasena_debil(self):
@@ -266,11 +265,10 @@ class ServicioAccesoDjangoTest(TestCase):
         self.ana = Usuario.objects.create_user(
             "ana.ramirez@unistmo.example", CLAVE, numero_empleado="209", nombres="Ana", primer_apellido="Ramírez"
         )
-        self.correo = EnviadorCorreoMemoria()
         self.reloj = Reloj()
         self.codigos = Codigos()
         self.s = ServicioAcceso(
-            RepositorioUsuariosDjango(), RepositorioDesafiosDjango(), self.correo, reloj=self.reloj, generar_codigo=self.codigos
+            RepositorioUsuariosDjango(), RepositorioDesafiosDjango(), reloj=self.reloj, generar_codigo=self.codigos
         )
 
     def test_acceso_bloqueo_y_verificacion(self):
@@ -300,4 +298,4 @@ class ServicioAccesoDjangoTest(TestCase):
         self.s.restablecer_contrasena(r.desafio_id, self.codigos.ultimo, "OtraClave#2027larga")
         self.ana.refresh_from_db()
         self.assertTrue(self.ana.check_password("OtraClave#2027larga"))
-        self.assertEqual(len(self.correo.enviados), 2)
+        self.assertEqual(len(mail.outbox), 2)

@@ -25,14 +25,3 @@ class RestablecerSerializer(serializers.Serializer):
     codigo = serializers.CharField(max_length=12)
     password_nueva = serializers.CharField(trim_whitespace=False, max_length=256)
 
-
-class DesafioSerializer(serializers.Serializer):
-    """Salida de ``DesafioEmitido``. Las fechas salen en ISO 8601 con zona (TIME_ZONE)."""
-
-    desafio_id = serializers.CharField()
-    proposito = serializers.CharField()
-    correo_enmascarado = serializers.CharField()
-    expira_en = serializers.DateTimeField()
-    intentos_restantes = serializers.IntegerField()
-    reenviar_desde = serializers.DateTimeField()
-    reenvios_restantes = serializers.IntegerField()

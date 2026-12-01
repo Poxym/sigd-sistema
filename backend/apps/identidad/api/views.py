@@ -18,7 +18,7 @@ from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.excepciones import ErrorDominio
@@ -28,7 +28,6 @@ from ..repositorios import RepositorioUsuariosDjango
 from .serializers import (
     AccesoSerializer,
     DesafioIdSerializer,
-    DesafioSerializer,
     RecuperacionSerializer,
     RestablecerSerializer,
     VerificarSerializer,
@@ -51,28 +50,8 @@ class DemasiadasSolicitudes(ErrorDominio):
     estado_http = 429
 
 
-class LimitePorIP(SimpleRateThrottle):
-    """Límite simple por IP con la caché de Django. La tasa sale de
-    ``REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'][scope]`` (ver config/settings/base.py)."""
-
-    def get_cache_key(self, request, view):
-        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
-
-
-class LimiteAcceso(LimitePorIP):
-    scope = "identidad_acceso"
-
-
-class LimiteRecuperacion(LimitePorIP):
-    scope = "identidad_recuperacion"
-
-
 def _servicio_sesion():
     return servicios.ServicioSesion(RepositorioUsuariosDjango())
-
-
-def _servicio_acceso():
-    return servicios.crear_servicio_acceso()
 
 
 def _validar(serializer_cls, datos) -> dict:
@@ -85,7 +64,7 @@ def _validar(serializer_cls, datos) -> dict:
 
 
 def _desafio(emitido) -> Response:
-    return Response(DesafioSerializer(emitido).data)
+    return Response(asdict(emitido))
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -94,6 +73,9 @@ class VistaAccesoPublica(APIView):
 
     permission_classes = [AllowAny]
     http_method_names = ["post", "options"]
+    # Límite por IP (sin sesión) para las vistas con ``throttle_scope``. Tasas en
+    # REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] (config/settings/base.py).
+    throttle_classes = [ScopedRateThrottle]
 
     def throttled(self, request, wait):
         segundos = math.ceil(wait) if wait else 60
@@ -129,11 +111,11 @@ class SesionView(APIView):
 class AccesoView(VistaAccesoPublica):
     """Paso 1: correo + contraseña → desafío y código al correo."""
 
-    throttle_classes = [LimiteAcceso]
+    throttle_scope = "identidad_acceso"
 
     def post(self, request):
         d = _validar(AccesoSerializer, request.data)
-        return _desafio(_servicio_acceso().iniciar_acceso(d["correo"], d["password"]))
+        return _desafio(servicios.crear_servicio_acceso().iniciar_acceso(d["correo"], d["password"]))
 
 
 class VerificarAccesoView(VistaAccesoPublica):
@@ -141,7 +123,7 @@ class VerificarAccesoView(VistaAccesoPublica):
 
     def post(self, request):
         d = _validar(VerificarSerializer, request.data)
-        usuario = _servicio_acceso().verificar_acceso(d["desafio_id"], d["codigo"])
+        usuario = servicios.crear_servicio_acceso().verificar_acceso(d["desafio_id"], d["codigo"])
         login(request, usuario, backend=BACKEND_AUTENTICACION)
         return Response(asdict(_servicio_sesion().perfil(usuario)))
 
@@ -149,25 +131,21 @@ class VerificarAccesoView(VistaAccesoPublica):
 class ReenviarAccesoView(VistaAccesoPublica):
     def post(self, request):
         d = _validar(DesafioIdSerializer, request.data)
-        return _desafio(_servicio_acceso().reenviar_codigo(d["desafio_id"]))
+        return _desafio(servicios.crear_servicio_acceso().reenviar_codigo(d["desafio_id"]))
 
 
 class RecuperacionView(VistaAccesoPublica):
     """Responde igual exista o no la cuenta (no revela correos registrados)."""
 
-    throttle_classes = [LimiteRecuperacion]
+    throttle_scope = "identidad_recuperacion"
 
     def post(self, request):
         d = _validar(RecuperacionSerializer, request.data)
-        return _desafio(_servicio_acceso().solicitar_recuperacion(d["correo"]))
-
-
-class ReenviarRecuperacionView(ReenviarAccesoView):
-    pass
+        return _desafio(servicios.crear_servicio_acceso().solicitar_recuperacion(d["correo"]))
 
 
 class RestablecerView(VistaAccesoPublica):
     def post(self, request):
         d = _validar(RestablecerSerializer, request.data)
-        _servicio_acceso().restablecer_contrasena(d["desafio_id"], d["codigo"], d["password_nueva"])
+        servicios.crear_servicio_acceso().restablecer_contrasena(d["desafio_id"], d["codigo"], d["password_nueva"])
         return Response(status=status.HTTP_204_NO_CONTENT)

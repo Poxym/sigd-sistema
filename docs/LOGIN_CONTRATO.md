@@ -66,14 +66,16 @@ Errores: `{"codigo": "...", "mensaje": "texto para mostrar", "detalle": {...}}` 
 
 ### JSON `Desafio`
 
+Las fechas son ISO 8601 en UTC (`Z`).
+
 ```json
 {
   "desafio_id": "0193…",
   "proposito": "ACCESO",
   "correo_enmascarado": "an***@unistmo.example",
-  "expira_en": "2026-11-30T19:05:00-06:00",
+  "expira_en": "2026-12-01T01:05:00Z",
   "intentos_restantes": 3,
-  "reenviar_desde": "2026-11-30T18:51:00-06:00",
+  "reenviar_desde": "2026-12-01T00:51:00Z",
   "reenvios_restantes": 3
 }
 ```

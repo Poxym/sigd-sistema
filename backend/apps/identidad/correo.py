@@ -1,15 +1,8 @@
-"""Envío de correos del acceso (código de verificación y recuperación de contraseña).
+"""Textos de los correos del acceso (código de verificación y recuperación de contraseña).
 
-El servicio recibe un ``EnviadorCorreo`` por constructor: en producción ``EnviadorCorreoDjango``
-(usa el EMAIL_BACKEND de settings: consola en desarrollo, Mailpit con Docker, SMTP en producción)
-y en pruebas ``EnviadorCorreoMemoria``.
+El envío lo hace ``send_mail`` de Django con el EMAIL_BACKEND de settings: consola en desarrollo,
+Mailpit con Docker, SMTP en producción y locmem en pruebas (``django.core.mail.outbox``).
 """
-from dataclasses import dataclass
-from typing import Protocol
-
-from django.conf import settings
-from django.core.mail import send_mail
-
 from .dominio_acceso import DURACION_CODIGO, Proposito
 
 ASUNTOS = {
@@ -37,30 +30,3 @@ def redactar_codigo(proposito: str, codigo: str, nombre: str = "") -> tuple[str,
         "— SIGD · Universidad del Istmo\n"
     )
     return ASUNTOS[proposito], cuerpo
-
-
-class EnviadorCorreo(Protocol):
-    def enviar(self, destinatario: str, asunto: str, cuerpo: str) -> None: ...
-
-
-class EnviadorCorreoDjango:
-    def enviar(self, destinatario: str, asunto: str, cuerpo: str) -> None:
-        # fail_silently=False: si el correo no sale, que se note (el usuario no recibiría su código).
-        send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [destinatario], fail_silently=False)
-
-
-@dataclass(frozen=True)
-class CorreoEnviado:
-    destinatario: str
-    asunto: str
-    cuerpo: str
-
-
-class EnviadorCorreoMemoria:
-    """Doble de pruebas: guarda los mensajes en ``enviados``."""
-
-    def __init__(self):
-        self.enviados: list[CorreoEnviado] = []
-
-    def enviar(self, destinatario: str, asunto: str, cuerpo: str) -> None:
-        self.enviados.append(CorreoEnviado(destinatario, asunto, cuerpo))

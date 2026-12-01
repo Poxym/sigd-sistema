@@ -11,3 +11,5 @@ prototipo-referencia/
 /public/
 /test/
 /package.json
+# Documentación: el grafo es solo de código (graphify >= 0.9 también indexa .md)
+*.md

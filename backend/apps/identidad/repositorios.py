@@ -13,7 +13,6 @@ from .models import AsignacionRol, DesafioVerificacion, Usuario
 
 class RepositorioUsuarios(Protocol):
     def buscar(self, id: str) -> Optional[Usuario]: ...
-    def buscar_por_identificador(self, identificador: str) -> Optional[Usuario]: ...
     def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]: ...
     def codigos_de_rol_vigentes(self, usuario_id: str, fecha: date) -> list[str]: ...
     def guardar_contrasena(self, usuario: Usuario, password: str) -> None: ...
@@ -21,11 +20,6 @@ class RepositorioUsuarios(Protocol):
 
 class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
     modelo = Usuario
-
-    def buscar_por_identificador(self, identificador: str) -> Optional[Usuario]:
-        """Número de empleado o correo institucional (como en la pantalla de acceso)."""
-        ident = identificador.strip()
-        return self._qs().filter(Q(numero_empleado=ident) | Q(correo__iexact=ident)).first()
 
     def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]:
         """Solo por correo (sin distinguir mayúsculas) y solo cuentas activas."""
@@ -47,13 +41,6 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
     def __init__(self, iniciales: Iterable[Usuario] = (), roles: dict[str, list[str]] | None = None):
         super().__init__(iniciales)
         self._roles = roles or {}
-
-    def buscar_por_identificador(self, identificador):
-        ident = identificador.strip()
-        return next(
-            (u for u in self._datos.values() if u.numero_empleado == ident or u.correo.lower() == ident.lower()),
-            None,
-        )
 
     def buscar_por_correo_activo(self, correo):
         c = correo.strip().lower()

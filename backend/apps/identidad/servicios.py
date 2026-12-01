@@ -6,13 +6,15 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Callable
 
+from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
-from .correo import EnviadorCorreo, EnviadorCorreoDjango, redactar_codigo
+from .correo import redactar_codigo
 from .dominio_acceso import (
     DURACION_CODIGO,
     ESPERA_REENVIO,
@@ -111,21 +113,20 @@ MSJ_AGOTADOS = f"Agotaste los {INTENTOS_MAXIMOS} intentos. Vuelve a empezar para
 class ServicioAcceso:
     """Acceso por correo + contraseña + código de verificación, y recuperación de contraseña.
 
-    Reglas: docs/LOGIN_CONTRATO.md. Todo lo externo llega por constructor para poder probarlo:
-    repositorios, enviador de correo, reloj (``datetime`` con zona) y generador de códigos.
+    Reglas: docs/LOGIN_CONTRATO.md. Lo externo llega por constructor para poder probarlo:
+    repositorios, reloj (``datetime`` con zona) y generador de códigos. El correo sale con
+    ``send_mail`` (en pruebas queda en ``django.core.mail.outbox``).
     """
 
     def __init__(
         self,
         usuarios: RepositorioUsuarios,
         desafios: RepositorioDesafios,
-        enviador: EnviadorCorreo,
         reloj: Callable[[], datetime] = timezone.now,
         generar_codigo: Callable[[], str] = generar_codigo_seguro,
     ):
         self.usuarios = usuarios
         self.desafios = desafios
-        self.enviador = enviador
         self.reloj = reloj
         self.generar_codigo = generar_codigo
 
@@ -225,7 +226,8 @@ class ServicioAcceso:
         if usuario is None:
             return
         asunto, cuerpo = redactar_codigo(desafio.proposito, codigo, usuario.nombres)
-        self.enviador.enviar(usuario.correo, asunto, cuerpo)
+        # Si el correo no sale, que se note: el usuario no recibiría su código.
+        send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo])
 
     def _abierto(self, desafio_id: str, proposito: str | None = None) -> DesafioVerificacion:
         desafio = self.desafios.buscar(str(desafio_id or ""))
@@ -274,5 +276,5 @@ def _normalizar(correo: str) -> str:
 
 
 def crear_servicio_acceso() -> ServicioAcceso:
-    """Fábrica con las implementaciones de producción (repositorios Django + correo de Django)."""
-    return ServicioAcceso(RepositorioUsuariosDjango(), RepositorioDesafiosDjango(), EnviadorCorreoDjango())
+    """Fábrica con los repositorios Django."""
+    return ServicioAcceso(RepositorioUsuariosDjango(), RepositorioDesafiosDjango())

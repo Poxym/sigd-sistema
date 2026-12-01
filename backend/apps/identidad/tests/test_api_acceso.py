@@ -9,8 +9,8 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
+from rest_framework.throttling import ScopedRateThrottle
 
-from ..api.views import LimiteAcceso, LimiteRecuperacion
 from ..models import AsignacionRol, Rol, Usuario
 
 CORREO = "luis@unistmo.example"
@@ -149,7 +149,7 @@ class CsrfTest(BaseAcceso):
 
 class LimitePorIPTest(BaseAcceso):
     def test_acceso_limitado_por_ip(self):
-        with mock.patch.object(LimiteAcceso, "rate", "2/min", create=True):
+        with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {"identidad_acceso": "2/min"}):
             self.post("acceso", {"correo": CORREO, "password": "mal"})
             self.post("acceso", {"correo": CORREO, "password": "mal"})
             r = self.post("acceso", {"correo": CORREO, "password": PASSWORD})
@@ -158,7 +158,7 @@ class LimitePorIPTest(BaseAcceso):
         self.assertGreater(r.json()["detalle"]["segundos"], 0)
 
     def test_recuperacion_limitada_por_ip(self):
-        with mock.patch.object(LimiteRecuperacion, "rate", "1/min", create=True):
+        with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {"identidad_recuperacion": "1/min"}):
             self.post("recuperacion", {"correo": CORREO})
             r = self.post("recuperacion", {"correo": CORREO})
         self.assertEqual(r.status_code, 429)

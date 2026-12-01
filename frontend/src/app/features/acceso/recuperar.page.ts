@@ -2,8 +2,7 @@ import { ChangeDetectionStrategy, Component, afterNextRender, inject, signal } f
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { SesionService } from '../../core/sesion/sesion.service';
-import { PATRON_CORREO } from './comun/correo';
-import { leerError } from './comun/errores';
+import { errorDeCorreo, leerError } from './comun/errores';
 import { MarcoAcceso } from './comun/marco-acceso';
 
 /** Recuperar contraseña, paso 1: pedir el correo. La respuesta es la misma exista o no la cuenta. */
@@ -17,7 +16,7 @@ export class RecuperarPage {
   private sesion = inject(SesionService);
   private router = inject(Router);
   protected form = inject(FormBuilder).nonNullable.group({
-    correo: ['', [Validators.required, Validators.pattern(PATRON_CORREO)]],
+    correo: ['', [Validators.required, Validators.email]],
   });
   protected enviando = signal(false);
   protected error = signal<string | null>(null);
@@ -29,9 +28,7 @@ export class RecuperarPage {
   }
 
   protected errorCorreo(): string | null {
-    const c = this.form.controls.correo;
-    if (!this.intentado() || c.valid) return null;
-    return c.hasError('required') ? 'Escribe tu correo institucional.' : 'Escribe un correo válido, p. ej. nombre@unistmo.example.';
+    return errorDeCorreo(this.form.controls.correo, this.intentado());
   }
 
   enviar(): void {

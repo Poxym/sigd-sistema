@@ -4,10 +4,9 @@ import { Router } from '@angular/router';
 import { ErrorAcceso } from '../../core/sesion/perfil.model';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { CampoCodigo } from './comun/campo-codigo';
-import { leerError } from './comun/errores';
+import { falloDeCodigo, leerError } from './comun/errores';
 import { EstadoDesafio } from './comun/estado-desafio';
 import { MarcoAcceso } from './comun/marco-acceso';
-import { relojPorSegundo, segundosHasta } from './comun/tiempo';
 
 /** Paso 2 del acceso: el código de 6 dígitos que llegó al correo. Al verificarlo se inicia la sesión. */
 @Component({
@@ -19,8 +18,8 @@ import { relojPorSegundo, segundosHasta } from './comun/tiempo';
 export class VerificarPage {
   private sesion = inject(SesionService);
   private router = inject(Router);
-  private ahora = relojPorSegundo();
   private campo = viewChild(CampoCodigo);
+  private estado = viewChild(EstadoDesafio);
 
   protected desafio = this.sesion.desafio;
   protected form = inject(FormBuilder).nonNullable.group({ codigo: '' });
@@ -31,7 +30,7 @@ export class VerificarPage {
   protected aviso = signal<string | null>(null);
   private agotado = signal(false);
 
-  protected vencido = computed(() => !!this.desafio() && segundosHasta(this.desafio()!.expira_en, this.ahora()) <= 0);
+  protected vencido = computed(() => this.estado()?.vencido() ?? false);
   protected bloqueado = computed(() => this.agotado() || this.desafio()?.intentos_restantes === 0);
 
   constructor() {
@@ -68,25 +67,13 @@ export class VerificarPage {
 
   protected alFallar(e: ErrorAcceso): void {
     this.aviso.set(null);
-    switch (e.codigo) {
-      case 'codigo_incorrecto': {
-        const quedan = e.detalle?.intentos_restantes ?? this.desafio()?.intentos_restantes;
-        if (quedan === 0) { this.agotado.set(true); this.error.set('Agotaste los intentos para este código.'); return; }
-        this.errorCodigo.set(`El código no es correcto.${quedan != null ? ` Te ${quedan === 1 ? 'queda 1 intento' : `quedan ${quedan} intentos`}.` : ''}`);
-        this.codigo.reset();
-        this.campo()?.enfocar();
-        return;
-      }
-      case 'intentos_agotados':
-      case 'desafio_invalido':
-        this.agotado.set(true);
-        this.error.set(e.mensaje);
-        return;
-      case 'codigo_expirado':
-        this.error.set(`${e.mensaje} Pide uno nuevo con «Reenviar código» o vuelve a empezar.`);
-        return;
-      default:
-        this.error.set(e.mensaje);
+    const f = falloDeCodigo(e, this.desafio()?.intentos_restantes);
+    if (f.agotado) this.agotado.set(true);
+    this.error.set(f.error ?? null);
+    if (f.errorCodigo) {
+      this.errorCodigo.set(f.errorCodigo);
+      this.codigo.reset();
+      this.campo()?.enfocar();
     }
   }
 

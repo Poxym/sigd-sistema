@@ -3,7 +3,6 @@ from django.urls import path
 from .views import (
     AccesoView,
     ReenviarAccesoView,
-    ReenviarRecuperacionView,
     RecuperacionView,
     RestablecerView,
     SesionView,
@@ -16,6 +15,6 @@ urlpatterns = [
     path("acceso/verificar/", VerificarAccesoView.as_view(), name="acceso-verificar"),
     path("acceso/reenviar/", ReenviarAccesoView.as_view(), name="acceso-reenviar"),
     path("recuperacion/", RecuperacionView.as_view(), name="recuperacion"),
-    path("recuperacion/reenviar/", ReenviarRecuperacionView.as_view(), name="recuperacion-reenviar"),
+    path("recuperacion/reenviar/", ReenviarAccesoView.as_view(), name="recuperacion-reenviar"),
     path("recuperacion/restablecer/", RestablecerView.as_view(), name="recuperacion-restablecer"),
 ]

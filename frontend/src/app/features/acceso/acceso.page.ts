@@ -4,8 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { MarcoAcceso } from './comun/marco-acceso';
-import { PATRON_CORREO } from './comun/correo';
-import { leerError } from './comun/errores';
+import { errorDeCorreo, leerError } from './comun/errores';
 
 /** Paso 1 del acceso: correo institucional y contraseña. Si son correctos, se envía un código y se pasa a /acceso/verificar. */
 @Component({
@@ -18,7 +17,7 @@ export class AccesoPage {
   private sesion = inject(SesionService);
   private router = inject(Router);
   protected form = inject(FormBuilder).nonNullable.group({
-    correo: ['', [Validators.required, Validators.pattern(PATRON_CORREO)]],
+    correo: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
   protected verClave = signal(false);
@@ -41,8 +40,7 @@ export class AccesoPage {
   }
 
   protected errorCorreo(): string | null {
-    if (!this.falta('correo')) return null;
-    return this.form.controls.correo.hasError('required') ? 'Escribe tu correo institucional.' : 'Escribe un correo válido, p. ej. nombre@unistmo.example.';
+    return errorDeCorreo(this.form.controls.correo, this.intentado());
   }
 
   entrar() {

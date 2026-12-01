@@ -1,20 +1,34 @@
+import { AbstractControl } from '@angular/forms';
 import { ErrorAcceso } from '../../../core/sesion/perfil.model';
-
-/** Textos de respaldo por si el servidor no manda `mensaje` (o el error no viene del backend). */
-const TEXTOS: Record<string, string> = {
-  credenciales: 'Correo o contraseña incorrectos.',
-  desafio_invalido: 'Esta solicitud ya no es válida. Vuelve a empezar.',
-  codigo_incorrecto: 'El código no es correcto.',
-  codigo_expirado: 'El código venció.',
-  intentos_agotados: 'Agotaste los intentos para este código.',
-  reenvio_no_permitido: 'Todavía no puedes pedir otro código.',
-  contrasena_invalida: 'La contraseña nueva no cumple los requisitos.',
-};
 
 /** Normaliza cualquier error (HttpErrorResponse u objeto del repositorio en memoria) a `ErrorAcceso`. */
 export function leerError(e: unknown): ErrorAcceso {
   const cuerpo = (e as { error?: Partial<ErrorAcceso> } | null)?.error;
   const codigo = typeof cuerpo?.codigo === 'string' ? cuerpo.codigo : 'desconocido';
-  const mensaje = cuerpo?.mensaje || TEXTOS[codigo] || 'No fue posible completar la operación. Intenta de nuevo.';
+  const mensaje = cuerpo?.mensaje || 'No fue posible completar la operación. Intenta de nuevo.';
   return { codigo, mensaje, detalle: cuerpo?.detalle };
+}
+
+/** Error del campo de correo de `acceso` y `recuperar`, o `null` si no hay que mostrar nada. */
+export function errorDeCorreo(c: AbstractControl, intentado: boolean): string | null {
+  if (!intentado || c.valid) return null;
+  return c.hasError('required') ? 'Escribe tu correo institucional.' : 'Escribe un correo válido, p. ej. nombre@unistmo.example.';
+}
+
+/** Qué mostrar cuando falla el código en `verificar` o `restablecer`. */
+export function falloDeCodigo(e: ErrorAcceso, intentosAntes?: number): { agotado?: true; error?: string; errorCodigo?: string } {
+  switch (e.codigo) {
+    case 'codigo_incorrecto': {
+      const quedan = e.detalle?.intentos_restantes ?? intentosAntes;
+      if (quedan === 0) return { agotado: true, error: 'Agotaste los intentos para este código.' };
+      return { errorCodigo: `El código no es correcto.${quedan != null ? ` Te ${quedan === 1 ? 'queda 1 intento' : `quedan ${quedan} intentos`}.` : ''}` };
+    }
+    case 'intentos_agotados':
+    case 'desafio_invalido':
+      return { agotado: true, error: e.mensaje };
+    case 'codigo_expirado':
+      return { error: `${e.mensaje} Pide uno nuevo con «Reenviar código» o vuelve a empezar.` };
+    default:
+      return { error: e.mensaje };
+  }
 }
