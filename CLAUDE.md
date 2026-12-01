@@ -96,6 +96,7 @@ Antes de un cambio grande, lee lo que aplique:
 | `docs/FLUJO_TRABAJO.md` | Ramas, commits y revisión |
 | `docs/DECISIONES.md` | Por qué se eligió cada cosa |
 | `docs/LOGIN_CONTRATO.md` | API de inicio de sesión, código y recuperación |
+| `docs/USUARIOS_CONTRATO.md` | API de alta de usuarios (`POST /api/identidad/usuarios/`), en construcción |
 | `docs/PROBAR.md` | Cómo levantar y probar el sistema |
 
 Reglas que no se rompen:
