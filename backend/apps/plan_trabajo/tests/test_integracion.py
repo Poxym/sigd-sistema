@@ -192,3 +192,17 @@ class IntegracionPlanTest(SimpleTestCase):
         data['clave']='2030-2031 B'
         self.assertEqual(self.post(admin,'/api/estructura/periodos/',data).status_code,422)
         self.assertTrue(any(p['id']==created.json()['id'] for p in c.get('/api/estructura/periodos/').json()))
+
+    def test_contrasena_temporal_bloquea_captura_hasta_cambiar(self):
+        admin,_=self.cliente('001')
+        new={'employee_number':'999','first_name':'Prueba','last_name':'Temporal','email':'temporal999@unistmo.example','password':'Temporal#2026!','role':'teacher','career':'comp'}
+        self.assertEqual(self.post(admin,'/api/admin/user',new).status_code,201)
+        c=Client(enforce_csrf_checks=True);c.get('/api/identidad/sesion/')
+        r=self.post(c,'/api/identidad/sesion/',{'identificador':'999','password':'Temporal#2026!'})
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertTrue(r.json()['must_change'])
+        c.cookies.load(r.headers['Set-Cookie'])
+        self.assertEqual(self.post(c,'/api/documents',{'kind':'PLAN'}).status_code,403)
+        self.assertEqual(self.post(c,'/api/password',{'current':'Temporal#2026!','next':'NuevaClave#2026!'}).status_code,200)
+        self.assertFalse(c.get('/api/identidad/sesion/').json()['must_change'])
+        self.assertEqual(self.post(c,'/api/documents',{'kind':'PLAN'}).status_code,201)
