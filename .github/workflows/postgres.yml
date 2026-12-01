@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Poxym/sigd-postgres
-          ref: 87f58b94519781d596e95e6d586f6c7a9a4d8c8c
+          ref: 9764c6803ee4a50f61564d379f5cbd7479c11b0c
           path: sigd-postgres
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Poxym/sigd-firebase
-          ref: bfb3456641c8e79ed27a707636b58f869ef9dd53
+          ref: b5c72e38a50e02cf2169a8aa7c487870a869ebb9
           path: sigd-firebase
       - name: Contrato de los tres repositorios e independencia de los esquemas
         run: python sistema/tools/check_contract.py sigd-postgres sigd-firebase
@@ -74,3 +74,4 @@ jobs:
           path: |
             sistema/evidence-browser/
             sistema/*-browser.log
+

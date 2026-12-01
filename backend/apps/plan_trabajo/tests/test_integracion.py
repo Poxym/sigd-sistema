@@ -90,7 +90,7 @@ class IntegracionPlanTest(SimpleTestCase):
         c.get('/api/identidad/sesion/')
         for _ in range(5):
             self.assertEqual(self.post(c,'/api/identidad/sesion/',{'identificador':'bloqueo-prueba','password':'x'}).status_code,401)
-        self.assertEqual(self.post(c,'/api/identidad/sesion/',{'identificador':'bloqueo-prueba','password':'x'}).status_code,429)
+        self.assertEqual(self.post(c,'/api/identidad/sesion/',{'identificador':'  BLOQUEO-PRUEBA  ','password':'x'}).status_code,429)
 
     def test_csrf_rota_despues_del_login(self):
         c=Client(enforce_csrf_checks=True)
