@@ -1,0 +1,269 @@
+# Reporte de cambios
+
+Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
+
+---
+
+## 2026-11-30 · Unión con `main`: queda una sola rama
+
+Por decisión de Carlos, la rama del login (`login-correo-verificacion`, que ya incluía `esqueleto-django-angular`) se unió con `main`. En la misma tarde había entrado a `main` el PR #2 (`integracion/plan-django-postgres`, ADR-010). Ese PR proponía otra forma de manejar la identidad: Django reenvía el login y los periodos al sistema Node, y el Plan se integra en un iframe con la cookie `sigd`. Las dos formas no se pueden tener a la vez, así que se eligió **la de esta rama**: Django es dueño de los usuarios, con login por correo, activación y recuperación. Se hizo con un **merge real**, así que el historial del PR #2 queda completo en Git.
+
+| De `main` (PR #2) | Qué pasó |
+|---|---|
+| Mejoras de la versión Node (`src/`, `public/`, `test/`, `package.json`, `Dockerfile.domain`) | **Se conservan.** Sus pruebas pasan: 33 y 2 omitidas |
+| ADR-010, ADR-011, diagramas E-R (`modelo/integracion/`), `docs/REVISION_DJANGO.md`, `docs/VALIDACION_INTEGRACION.md`, `tools/` | **Se conservan** como documentos. Lo que dice ADR-010 sobre el acceso **no** es lo que quedó implementado |
+| Validación de `DJANGO_SECRET_KEY` en `settings/prod.py` | **Se conserva**: producción no arranca con la clave de desarrollo ni con una de menos de 32 caracteres |
+| Paso de `setup-node` en `ci.yml` | Se conserva |
+| Login y sesión vía Node (`identidad/api/views.py`), `apps/core/dominio.py`, rutas de `config/urls.py`, periodos vía Node, `plan-frame.ts` (iframe del Plan), `test_integracion.py` | **Se quedan fuera.** Dependen de la identidad en Node |
+| `docker-compose.yml` y `.env.example` con el servicio `dominio` | Se quedan los de esta rama (con Mailpit) |
+| `.github/workflows/postgres.yml` | **Fuera**: probaba el esquema compartido y la integración por Node |
+| Avisos agregados a `ARQUITECTURA.md`, `DECISIONES.md`, `MODULOS.md` y `PROBAR.md` | Fuera, porque decían que `sembrar_demo` estaba deshabilitado y que la identidad vive en Node |
+
+**Qué deja de funcionar:** el **Plan de Trabajo integrado del PR #2**, que era el iframe del Plan original. Sin el reenvío a Node, el Plan no tiene sesión. Las rutas `/plan/*` vuelven a mostrar las pantallas pendientes del esqueleto. Para recuperarlo hay que adaptar el Plan a la sesión de Django, o decidir en equipo otra forma de integración.
+
+**Cómo deshacerlo si hace falta:** `git revert -m 1 <commit del merge>` regresa `main` a como estaba con el PR #2. Ningún commit se perdió. También se puede tomar solo una parte con `git checkout 75721ff -- <archivo>`.
+
+**Verificación sobre el resultado:** backend 69/69, frontend 46/46, `npm run build` sin avisos, versión Node 33/35 (2 omitidas, igual que antes).
+
+---
+
+## 2026-11-30 · La cuenta demo de activación se reinicia sola
+
+`diana.cruz@unistmo.example` vuelve a quedar **sin activar** 10 minutos después de activarla. Así se puede probar «Activar mi cuenta» varias veces sin correr comandos.
+
+- Lo hace `apps/identidad/demo.py`: un middleware que, antes de `acceso/` o `activacion/`, revisa cuándo se usó el último código de esa cuenta. Si ya pasó el tiempo, le quita la contraseña. Solo afecta a esa cuenta.
+- **Solo en desarrollo:** está en `config/settings/dev.py` y no en producción (se comprobó con `settings.prod`).
+- El tiempo se cambia con `SIGD_DEMO_REINICIO_MINUTOS` en `.env` (0 = nunca). Para reiniciarla al momento sigue existiendo `python manage.py sembrar_demo --reiniciar-pendiente`.
+- `sembrar_demo` toma los datos de la cuenta de `demo.py` (`CUENTA_PENDIENTE`), así que están en un solo lugar.
+- Pruebas: 5 nuevas en `tests/test_demo.py`. Backend 69/69.
+
+---
+
+## 2026-11-30 · Inicio de sesión sin código; el código queda solo para activar y recuperar
+
+Por decisión del equipo, **para iniciar sesión basta el correo y la contraseña**. El código de 6 dígitos por correo se usa solo para **activar una cuenta nueva** y para **recuperar la contraseña**. Las pantallas siguen el diseño que pasó Carlos.
+
+**Así queda el flujo:**
+- **Iniciar sesión** (`/acceso`). Pantalla «Bienvenido a tu espacio.»: correo + contraseña → «Entrar a mi espacio». Abajo están los enlaces «Activar mi cuenta» y «¿Olvidaste tu contraseña?».
+- **Activar cuenta, paso 1 de 2** (`/acceso/activar`): se escribe el correo y se presiona «Enviar código». Un aviso explica que solo se activan las cuentas que ya registró el administrador.
+- **Activar cuenta, paso 2 de 2** (`/acceso/activar/contrasena`):
+  - se escriben el código, la contraseña nueva y su confirmación;
+  - la contraseña lleva una lista de requisitos que se va marcando mientras se escribe: mínimo 8 caracteres, una mayúscula, una minúscula, un número, un carácter especial y que no sea común;
+  - abajo están «Volver» y «Podrás reenviar el código en N s», que cambia a «Reenviar código» cuando ya se puede;
+  - si algo falla, aparece arriba «No pudimos activar la cuenta. Corrige los campos marcados.», y en la lista lo que falta sale en rojo.
+- **«Tu cuenta está activa»**: muestra el correo y avisa que el código quedó usado. El botón «Iniciar sesión» lleva al acceso con el correo ya escrito. Activar la cuenta **no** inicia sesión.
+
+| Qué cambió | Dónde |
+|---|---|
+| `acceso/` inicia sesión directo y responde el perfil. Se quitaron `acceso/verificar/` y `acceso/reenviar/`, y el propósito `ACCESO` | `identidad/api/`, `servicios.py`, `dominio_acceso.py`, `correo.py` |
+| Activación: `activacion/` recibe solo `{correo}` y `activacion/activar/` recibe `{desafio_id, codigo, password}` y responde 204. Se quitó `password_pendiente` (migración `0005_login_sin_codigo`) | `servicios.py`, `models.py`, `migrations/` |
+| Activar y restablecer comparten la misma lógica (`_cambiar_contrasena`): primero el código, después la contraseña | `servicios.py` |
+| Reglas nuevas de contraseña: mayúscula, minúscula, número y carácter especial. Aplican también al restablecer | `identidad/validadores.py`, `config/settings/base.py` |
+| La misma lista de reglas en el front, usada por la lista de requisitos y por el modo demo | `core/sesion/reglas-contrasena.ts`, `features/acceso/comun/reglas-contrasena.ts` |
+| Pantallas nuevas `activar` y `crear-contrasena`. Se borró `verificar.page`. `restablecer` ahora muestra la lista de requisitos | `features/acceso/`, `app.routes.ts`, `_sigd.scss` |
+| `CampoCodigo` acepta etiqueta, ayuda e ícono. Errores del código: «Código incorrecto. Te quedan N intentos.» | `features/acceso/comun/` |
+
+**Diferencia con el diseño:** las imágenes decían «Código de 5 dígitos» y «Te quedan 4 intentos» (es decir, 5 intentos). Se dejaron **6 dígitos y 3 intentos**, porque esa regla se pidió explícitamente antes. Cambiarla es tocar `LONGITUD_CODIGO` e `INTENTOS_MAXIMOS` en `dominio_acceso.py`, y las mismas constantes en el front.
+
+**Para tu base local:** `python manage.py migrate` (se aplica la `0005`) y `python manage.py sembrar_demo`. Las contraseñas que ya existen siguen sirviendo; las reglas nuevas solo se piden al crear o cambiar una contraseña.
+
+**Cómo se prueba.**
+- Backend: 64/64. Frontend: 46/46. `npm run build` compila sin avisos.
+- Recorrido en el navegador contra Django:
+  - Ana entra sin código (0 correos enviados);
+  - Diana, que todavía no activa su cuenta, no puede entrar;
+  - al activar, el paso 1 envía 1 correo;
+  - en el paso 2, una contraseña que no cumple no se envía y la lista marca lo que falta;
+  - un código incorrecto avisa «Te quedan 2 intentos»;
+  - el código correcto muestra «Tu cuenta está activa»;
+  - «Iniciar sesión» trae el correo ya escrito y Diana entra;
+  - activar otra vez la misma cuenta no envía nada;
+  - restablecer contraseña también muestra la lista;
+  - en móvil (390 px) no hay desplazamiento horizontal;
+  - 0 errores de JS.
+
+**Pendiente que conviene decidir:** sin código, el inicio de sesión solo tiene el límite de 10 intentos por minuto por IP. Convendría agregar un bloqueo por cuenta tras varios intentos fallidos (por ejemplo, 5 fallos → 15 minutos).
+
+---
+
+## 2026-11-30 · Activar cuenta (correo + contraseña + código)
+
+Para la persona que ya fue dada de alta pero todavía no tiene contraseña. En `/acceso` hay un enlace nuevo, «¿Primera vez en el SIGD? Activa tu cuenta». Ahí se escriben el correo, la contraseña y su confirmación, y llega un código al correo. Al confirmarlo, la contraseña queda guardada y la persona entra. Desde entonces entra como todos: correo, contraseña y código.
+
+| Qué | Dónde |
+|---|---|
+| Propósito nuevo `ACTIVACION` y campo `password_pendiente` en el desafío. El campo guarda el *hash* de la contraseña elegida hasta confirmar el código; después se vacía. Migración `0004_activacion_cuenta` | `identidad/dominio_acceso.py`, `models.py`, `migrations/` |
+| `solicitar_activacion()` y `activar_cuenta()`. Responden igual si la cuenta no existe, si ya estaba activada o si está dada de baja, y la contraseña se valida antes de buscar la cuenta | `identidad/servicios.py`, `repositorios.py` (`guardar_hash_contrasena`) |
+| Endpoints `activacion/`, `activacion/reenviar/` y `activacion/verificar/` (este último inicia sesión) | `identidad/api/` |
+| Correo «SIGD · Activa tu cuenta» | `identidad/correo.py` |
+| Cuenta demo pendiente `diana.cruz@unistmo.example` y la opción `--reiniciar-pendiente` | `sembrar_demo.py` |
+| Pantalla `/acceso/activar` y `/acceso/activar/verificar`; esta última reutiliza la pantalla del código con otros textos | `features/acceso/activar.page.*`, `verificar.page.*`, `app.routes.ts`, `_sigd.scss` |
+| Repositorios Http y Memoria y el servicio: `solicitarActivacion` y `activarCuenta`. Diana también existe en modo demo | `core/sesion/*` |
+
+**Cómo dar de alta a alguien hoy:** `Usuario.objects.create_user("correo@…", None, numero_empleado=…, nombres=…)` desde `python manage.py shell`. Sin contraseña, la cuenta queda pendiente de activar. Falta la API para que Administración lo haga desde su pantalla.
+
+**Se corrigió de paso:** el comando de pruebas del backend en `CLAUDE.md` ahora lleva `--settings=config.settings.test` (sin Docker, el que estaba buscaba PostgreSQL). En `docs/PROBAR.md` se actualizaron los números de pruebas.
+
+**Cómo se prueba.**
+- Backend: 57/57, de las cuales 13 son nuevas, en `tests/test_activacion.py`.
+- Frontend: 44/44, con 6 nuevas en `sesion.service.spec.ts`. `npm run build` compila sin avisos.
+- Recorrido en el navegador contra Django:
+  - una cuenta sin activar no entra por el acceso;
+  - una contraseña débil se rechaza con sus motivos, y si no coinciden también;
+  - llega 1 correo;
+  - con un código incorrecto quedan 2 intentos;
+  - el código correcto activa la cuenta y entra;
+  - después entra normal con la contraseña nueva;
+  - activar otra vez la misma cuenta, o un correo que no existe, muestra la misma pantalla y no envía correo;
+  - en móvil (390 px) no hay desplazamiento horizontal.
+
+---
+
+## 2026-11-30 · Limpieza del login: menos código, mismo comportamiento
+
+Se revisó el login buscando código de más y se quitó lo que sobraba. Para quien usa el sistema no cambia nada.
+
+| Qué se quitó o simplificó | Por qué | Archivos |
+|---|---|---|
+| `manifest.json` del grafo ya no se sube | Guarda las fechas de cada máquina: cambiaba en cada `graphify update` y daba conflictos | `.gitignore`, `CLAUDE.md` |
+| `buscar_por_identificador` | Nadie lo usaba desde que se entra solo por correo | `identidad/repositorios.py` |
+| `ReenviarRecuperacionView` | Era igual a `ReenviarAccesoView`; las dos rutas siguen existiendo y usan la misma vista | `identidad/api/views.py`, `urls.py` |
+| `_servicio_acceso()` en las vistas | Solo llamaba a `crear_servicio_acceso()` | `identidad/api/views.py` |
+| Lógica de errores del código repetida en `verificar` y `restablecer` | Ahora está en `falloDeCodigo()`, y «¿ya venció?» se lee de `EstadoDesafio` en vez de llevar otro reloj por página | `features/acceso/comun/errores.ts`, `verificar.page.ts`, `restablecer.page.ts` |
+| `EnviadorCorreo` y sus dos versiones | El servicio usa `send_mail` de Django directamente; en las pruebas el correo queda en `django.core.mail.outbox` | `identidad/correo.py`, `servicios.py`, `tests/test_acceso.py` |
+| `LimitePorIP`, `LimiteAcceso` y `LimiteRecuperacion` | DRF ya trae `ScopedRateThrottle`: cada vista declara su `throttle_scope`. Las tasas y la respuesta 429 no cambian | `identidad/api/views.py`, `tests/test_api_acceso.py` |
+| `DesafioSerializer` | Se responde con `asdict()`, como ya hacía `GET sesion/`. **Las fechas ahora salen en UTC** (`…Z`) en lugar de `-06:00`; el front las lee igual | `identidad/api/serializers.py`, `views.py`, `docs/LOGIN_CONTRATO.md` |
+| Textos de respaldo de `leerError` | El servidor y el modo demo siempre mandan `mensaje`; si no llega, se muestra el texto genérico | `features/acceso/comun/errores.ts` |
+| `comun/correo.ts` (`PATRON_CORREO`) | Se usa `Validators.email` de Angular; el backend vuelve a validar | `acceso.page.ts`, `recuperar.page.ts` |
+| `errorCorreo()` repetido | Ahora es `errorDeCorreo()` en `comun/errores.ts` | `acceso.page.ts`, `recuperar.page.ts` |
+
+**Grafo.** graphify 0.9.124 también mete los `.md` al mapa, así que se agregó `*.md` a `.graphifyignore` para que siga siendo solo de código. Los respaldos que ahora deja (`graphify-out/AAAA-MM-DD/`) y los `.sig` quedan fuera por `.gitignore`. Resultado: 1489 nodos, 2658 aristas y 159 comunidades, y se renombraron a mano las comunidades del login que salieron sin nombre.
+
+**Cómo se prueba.** `cd backend && python manage.py test` (44/44) · `cd frontend && npm test` (38/38, con 2 nuevas de `falloDeCodigo`) · `npm run build` (compila sin avisos).
+
+---
+
+## 2026-11-30 · Inicio de sesión por correo con código de verificación
+
+Rama `login-correo-verificacion`, que sale de `main` (56e7aaf). El trabajo se repartió entre tres agentes que siguieron un mismo contrato, [`docs/LOGIN_CONTRATO.md`](LOGIN_CONTRATO.md), y después se integró y probó de punta a punta.
+
+### Qué cambia para quien usa el sistema
+
+| Antes | Ahora |
+|---|---|
+| Se entraba con número de empleado **o** correo, más la contraseña | Se entra **solo con el correo institucional** y la contraseña |
+| Con la contraseña correcta ya se entraba | Después llega un **código de 6 dígitos al correo**: dura **15 minutos** y admite **3 intentos**. Al tercer error se bloquea y hay que empezar de nuevo |
+| No había forma de recuperar la contraseña | **«¿Olvidaste tu contraseña?»**: se escribe el correo, llega un código y se captura junto con la contraseña nueva |
+| — | El código se puede **reenviar** un minuto después del último envío, hasta 3 veces. Cada reenvío trae un código nuevo, vuelve a dar 15 minutos y 3 intentos |
+| — | La recuperación responde igual exista o no el correo, para no revelar qué cuentas existen |
+
+**¿Dónde llega el código?** Sin Docker aparece en la terminal de `python manage.py runserver`. Con Docker llega a Mailpit (http://localhost:8025). En `npm run start:demo` siempre es `246810`.
+
+### Quién hizo qué
+
+| Agente | Parte | Reporte detallado |
+|---|---|---|
+| Coordinación | Contrato compartido (`LOGIN_CONTRATO.md`, `dominio_acceso.py`, tipos de `perfil.model.ts`), integración, prueba de punta a punta, documentación y este reporte | — |
+| **Mari** | Backend: el modelo del código, los repositorios, el correo, el servicio de acceso y recuperación, y sus pruebas | [reporte-cambios/mari.md](reporte-cambios/mari.md) |
+| **Mateo** | La conexión: la API de Django, la configuración del correo, Mailpit, el repositorio y el servicio de sesión de Angular, y el interceptor | [reporte-cambios/mateo.md](reporte-cambios/mateo.md) |
+| **Agente de Front** | Las cuatro pantallas de acceso, los componentes comunes, las rutas y los guards | [reporte-cambios/front.md](reporte-cambios/front.md) |
+
+### Archivos
+
+**Backend** (`backend/`)
+| Archivo | Cambio |
+|---|---|
+| `apps/identidad/dominio_acceso.py` | **Nuevo.** Las reglas (15 min, 3 intentos, 60 s, 3 reenvíos), `DesafioEmitido` y los 7 errores del contrato |
+| `apps/identidad/models.py` | **Nuevo modelo** `DesafioVerificacion` (tabla `verification_challenges`) |
+| `apps/identidad/migrations/0003_desafios_verificacion.py` | **Nueva migración.** Hay que correr `python manage.py migrate` |
+| `apps/identidad/repositorios.py` | Repositorio de desafíos (Django y memoria); el de usuarios ahora busca por correo y guarda la contraseña |
+| `apps/identidad/correo.py` | **Nuevo.** Envío de correos con los textos del código |
+| `apps/identidad/servicios.py` | `ServicioAcceso` y `crear_servicio_acceso()` |
+| `apps/identidad/api/{serializers,views,urls}.py` | 6 endpoints nuevos. **`POST sesion/` ya no existe** (responde 405) |
+| `apps/identidad/management/commands/sembrar_demo.py` | Ajusta el correo de las cuentas demo y avisa dónde llega el código |
+| `apps/identidad/tests/test_acceso.py`, `test_api_acceso.py`, `test_sesion.py` | 40 pruebas nuevas o ajustadas (19 del servicio, 17 de la API y 4 de sesión) |
+| `config/settings/{base,dev,test,prod}.py` | El correo se configura por variables de entorno, validadores de contraseña, límite de solicitudes por IP |
+
+**Frontend** (`frontend/src/`)
+| Archivo | Cambio |
+|---|---|
+| `app/core/sesion/perfil.model.ts` | Tipos `CredencialesAcceso`, `Desafio` y `ErrorAcceso` |
+| `app/core/sesion/sesion.repository.ts` | Contrato, versión HTTP y versión en memoria (demo); se quitó el viejo `iniciar` |
+| `app/core/sesion/sesion.service.ts` | `desafio`, `iniciarAcceso`, `verificarCodigo`, `reenviarCodigo`, `solicitarRecuperacion`, `restablecerContrasena` y `olvidarDesafio` |
+| `app/core/http/errores.interceptor.ts` | Ya no saca al usuario por los errores propios del acceso |
+| `app/features/acceso/*` | `acceso`, `verificar`, `recuperar` y `restablecer`, más `comun/` (marco, campo del código, estado del desafío, guard y utilidades) |
+| `app/app.routes.ts` | Las 4 rutas bajo `/acceso` |
+| `styles/_sigd.scss` | Sección nueva al final: «Acceso: verificación y recuperación» |
+
+**Infraestructura y documentación**
+| Archivo | Cambio |
+|---|---|
+| `docker-compose.yml` | Servicio **Mailpit**: web en 8025 y SMTP en 1025 |
+| `.env.example` | Variables del correo y del límite por IP |
+| `docs/LOGIN_CONTRATO.md` | **Nuevo.** El contrato del acceso |
+| `docs/PROBAR.md`, `README.md` | Las cuentas ahora van por correo y se explica dónde ver el código |
+| `docs/reporte-cambios/` | Reportes de cada agente y capturas |
+
+### Seguridad
+- **El código nunca se guarda en claro.** Se guarda un HMAC-SHA256 hecho con `SECRET_KEY` y el id del desafío, y se compara en tiempo constante.
+- **Los intentos no se pueden saltar.** Restar un intento y marcar un código como usado se hace en la base de datos de forma atómica, así que dos peticiones simultáneas no pasan del límite.
+- **Un solo mensaje de error** («Correo o contraseña incorrectos») sirve para correo inexistente, cuenta inactiva o contraseña mala. Así no se puede adivinar cuál falló.
+- **CSRF obligatorio** en todo el flujo: sin la cookie y la cabecera `X-CSRFToken` responde 403.
+- **Límite por IP:** 10 solicitudes por minuto para entrar y 5 por minuto para recuperar. Al pasarse responde `429 demasiadas_solicitudes`.
+- **Contraseña nueva** revisada con los validadores de Django: mínimo 8 caracteres, que no sea común, que no sea solo números y que no se parezca al nombre o al correo.
+- Al restablecer la contraseña se anulan los demás códigos abiertos y se cierran las sesiones anteriores.
+
+### Verificación
+| Prueba | Resultado |
+|---|---|
+| Backend `manage.py test` | **44/44** |
+| `makemigrations --check` | Sin migraciones pendientes |
+| Frontend `ng test` | **36/36** (8 archivos) |
+| `ng build` de producción | Compila sin avisos (600 kB inicial) |
+| Sistema en Node `npm test` | 31 pasan y 2 se omiten, igual que antes |
+| **De punta a punta contra Django** (Chrome, con el correo por consola) | Contraseña mala → rechazada · código incorrecto → «Te quedan 2 intentos» · código correcto → entra · 3 errores → bloqueo · recuperar → contraseña débil rechazada con los mensajes de Django → contraseña nueva → aviso verde → entra con la nueva · correo inexistente → misma respuesta · móvil a 390 px sin desborde · 0 errores de JS |
+
+Capturas en `docs/reporte-cambios/capturas/`: las `0N-…` son del agente de Front (modo demo) y las `e2e-django-…` de la prueba contra el backend real.
+
+### Grafo del código (graphify)
+Lo regeneré con este cambio. Solo cubre el código: AST, sin IA y sin costo de tokens. `.graphifyignore` (nuevo, en la raíz) deja fuera el compilado de Administración, los `package-lock`, las capturas de las pruebas, el prototipo v17 y la versión Node.
+
+| | Antes del login | Ahora |
+|---|---|---|
+| Nodos · aristas | 1179 · 1843 | **1514 · 2711** |
+| Comunidades | 154 | 162, de ellas **14 nuevas del login** («Login · …») |
+| Nodos más conectados | `nxApp()`, `Periodo`, `enviarAcceso()` | `nxApp()` 49, `Usuario` 39, `@angular/core` 37, **`ServicioAcceso` 34**, `ServicioAccesoTest` 33, **`SesionService` 33** |
+| Importaciones circulares | Ninguna | Ninguna |
+
+El login ya es el centro del backend de identidad: `Usuario` pasó de 20 a 39 conexiones y `SesionService` de 19 a 33.
+
+### Cómo actualizar tu copia
+```powershell
+git pull
+cd backend
+.venv\Scripts\activate
+$env:DB_ENGINE="sqlite"
+python manage.py migrate        # crea la tabla de códigos
+python manage.py sembrar_demo
+python manage.py runserver      # el código del correo aparece en ESTA terminal
+```
+En otra terminal: `cd frontend` y `npm start`. Luego entra con `ana.ramirez@unistmo.example` / `Unistmo#2026`.
+
+### Pendientes y riesgos (de los tres reportes)
+| Tema | Detalle | Sugerencia |
+|---|---|---|
+| Correo dentro de la petición | Si el SMTP falla responde 500. Además, recuperar con un correo que sí existe tarda un poco más que con uno que no existe, y por ese tiempo se podría adivinar si la cuenta existe | Mandar el correo en segundo plano (cola de tareas) y responder `503 correo_no_disponible` |
+| Límite por IP en producción | La caché local de cada proceso multiplica el límite cuando hay varios workers | Usar Redis o la BD como caché y poner `SIGD_NUM_PROXIES=1` detrás de nginx |
+| Códigos vencidos | Se acumulan en la tabla | Una tarea programada de limpieza (ya hay índice en `expira_en`) |
+| Correos por cuenta | No hay límite de desafíos por correo; solo el límite por IP | Limitar por correo y hora |
+| Reenvío por propósito | `acceso/reenviar/` también acepta desafíos de recuperación. El impacto es bajo | Pasar el propósito a `reenviar_codigo` |
+| Recargar la página | En `verificar` y `restablecer`, al recargar se pierde el desafío y regresa a `/acceso` | Guardarlo en `sessionStorage` si se quiere conservar |
+| Sistema en Node | Sigue entrando con número de empleado y sin código. Este cambio es solo del esqueleto | Se retira cuando se migre |
+
+---
+
+## 2026-11-30 · Grafo en el repo e instrucciones de trabajo
+
+- Se agregó `CLAUDE.md`, con `AGENTS.md` como versión corta: antes de trabajar se lee el grafo, después se trabaja respetando la arquitectura, y al final se anota el cambio aquí y se corre `graphify update .`.
+- Se agregó `graphify-out/` (`graph.json`, `graph.html`, `GRAPH_REPORT.md`, `.graphify_labels.json`). La caché y `manifest.json` quedan fuera por `.gitignore`.
+- `frontend/package-lock.json`: el nombre del paquete ahora coincide con `package.json` (`sigd-frontend`). Así `npm install` ya no lo marca como modificado.

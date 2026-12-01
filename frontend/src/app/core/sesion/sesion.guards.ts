@@ -6,11 +6,10 @@ import { SesionService } from './sesion.service';
 // Importante: todo inject() va ANTES del primer await (después ya no hay contexto de inyección).
 
 /** Requiere sesión iniciada. */
-export const sesionGuard: CanActivateFn = async (route) => {
+export const sesionGuard: CanActivateFn = async () => {
   const s = inject(SesionService);
   const router = inject(Router);
   await s.asegurarCargada();
-  if (s.perfil()?.must_change && route.routeConfig?.path !== 'cambiar-clave') return router.parseUrl('/cambiar-clave');
   return s.autenticado() || router.parseUrl('/acceso');
 };
 
@@ -27,6 +26,5 @@ export const moduloGuard = (id: ModuloId): CanMatchFn => async () => {
   const s = inject(SesionService);
   const router = inject(Router);
   await s.asegurarCargada();
-  if (s.perfil()?.must_change) return router.parseUrl('/cambiar-clave');
   return s.modulos().some((m) => m.id === id) || router.parseUrl(s.rutaInicial());
 };

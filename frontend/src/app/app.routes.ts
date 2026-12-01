@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { invitadoGuard, moduloGuard, sesionGuard } from './core/sesion/sesion.guards';
 import { SesionService } from './core/sesion/sesion.service';
+import { desafioGuard } from './features/acceso/comun/desafio.guard';
 import { Shell } from './layout/shell/shell';
 
 /**
@@ -9,8 +10,20 @@ import { Shell } from './layout/shell/shell';
  * y solo si el perfil lo incluye (moduloGuard). Los segmentos coinciden con MODULOS[].ruta.
  */
 export const routes: Routes = [
-  { path: 'acceso', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/acceso.page').then((m) => m.AccesoPage) },
-  { path: 'cambiar-clave', canActivate: [sesionGuard], loadComponent: () => import('./features/plan-trabajo/plan-frame').then(m => m.PlanFrame), data: { pantalla: 'clave' } },
+  {
+    // Acceso por correo + contraseña; código solo para activar o recuperar (docs/LOGIN_CONTRATO.md). Todo solo para invitados; activar/contrasena y restablecer
+    // además exigen un desafío en curso del propósito correcto (si no, regresan a /acceso).
+    path: 'acceso',
+    children: [
+      { path: '', pathMatch: 'full', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/acceso.page').then((m) => m.AccesoPage) },
+      { path: 'recuperar', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/recuperar.page').then((m) => m.RecuperarPage) },
+      { path: 'restablecer', canActivate: [invitadoGuard, desafioGuard('RECUPERACION')], loadComponent: () => import('./features/acceso/restablecer.page').then((m) => m.RestablecerPage) },
+      // Activar cuenta: paso 1 (correo) y paso 2 (código + contraseña nueva, y la pantalla de «cuenta activa»).
+      { path: 'activar', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/activar.page').then((m) => m.ActivarPage) },
+      { path: 'activar/contrasena', canActivate: [invitadoGuard, desafioGuard('ACTIVACION')], loadComponent: () => import('./features/acceso/crear-contrasena.page').then((m) => m.CrearContrasenaPage) },
+      { path: '**', redirectTo: '' },
+    ],
+  },
   { path: 'modulos', canActivate: [sesionGuard], loadComponent: () => import('./layout/selector-modulo/selector-modulo').then((m) => m.SelectorModulo) },
   {
     path: '',

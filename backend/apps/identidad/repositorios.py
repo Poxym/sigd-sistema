@@ -1,27 +1,126 @@
-from datetime import date
-from typing import Optional, Protocol
+from datetime import date, datetime
+from typing import Iterable, Optional, Protocol
 
-from django.db.models import Q
+from django.db.models import Case, F, Q, Value, When
 
-from apps.core.repositorios import RepositorioDjango
+from apps.core.repositorios import RepositorioDjango, RepositorioMemoria
 
-from .models import AsignacionRol, Usuario
+from .models import AsignacionRol, DesafioVerificacion, Usuario
+
+
+# ---------------------------------------------------------------- usuarios
 
 
 class RepositorioUsuarios(Protocol):
-    def buscar_por_identificador(self, identificador: str) -> Optional[Usuario]: ...
+    def buscar(self, id: str) -> Optional[Usuario]: ...
+    def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]: ...
     def codigos_de_rol_vigentes(self, usuario_id: str, fecha: date) -> list[str]: ...
+    def guardar_contrasena(self, usuario: Usuario, password: str) -> None: ...
 
 
 class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
     modelo = Usuario
 
-    def buscar_por_identificador(self, identificador: str) -> Optional[Usuario]:
-        """Número de empleado o correo institucional (como en la pantalla de acceso)."""
-        ident = identificador.strip()
-        return self._qs().filter(Q(numero_empleado=ident) | Q(correo__iexact=ident)).first()
+    def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]:
+        """Solo por correo (sin distinguir mayúsculas) y solo cuentas activas."""
+        return self._qs().filter(correo__iexact=correo.strip(), is_active=True).first()
 
     def codigos_de_rol_vigentes(self, usuario_id: str, fecha: date) -> list[str]:
         qs = AsignacionRol.objects.filter(usuario_id=usuario_id, inicio__lte=fecha, rol__activo=True)
         qs = qs.filter(Q(fin__isnull=True) | Q(fin__gte=fecha))
         return sorted(set(qs.values_list("rol__codigo", flat=True)))
+
+    def guardar_contrasena(self, usuario: Usuario, password: str) -> None:
+        usuario.set_password(password)
+        usuario.save(update_fields=["password"])
+
+
+class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
+    """Para pruebas de servicio sin base de datos. ``roles``: {usuario_id: [códigos]}."""
+
+    def __init__(self, iniciales: Iterable[Usuario] = (), roles: dict[str, list[str]] | None = None):
+        super().__init__(iniciales)
+        self._roles = roles or {}
+
+    def buscar_por_correo_activo(self, correo):
+        c = correo.strip().lower()
+        return next((u for u in self._datos.values() if u.correo.lower() == c and u.is_active), None)
+
+    def codigos_de_rol_vigentes(self, usuario_id, fecha):
+        return sorted(set(self._roles.get(usuario_id, [])))
+
+    def guardar_contrasena(self, usuario, password):
+        usuario.set_password(password)
+        self._datos[usuario.id] = usuario
+
+
+# ---------------------------------------------------------------- desafíos de verificación
+
+
+class RepositorioDesafios(Protocol):
+    def buscar(self, id: str) -> Optional[DesafioVerificacion]: ...
+    def guardar(self, desafio: DesafioVerificacion) -> DesafioVerificacion: ...
+
+    def consumir_intento(self, id: str) -> int:
+        """Resta un intento de forma atómica y bloquea el desafío si llega a 0.
+        Devuelve los intentos que quedan (0 si ya no quedaba ninguno)."""
+        ...
+
+    def marcar_usado(self, id: str, cuando: datetime) -> bool:
+        """Marca el desafío como usado solo si sigue abierto. ``False`` si alguien lo usó antes."""
+        ...
+
+    def invalidar_abiertos(self, usuario_id: str, cuando: datetime, proposito: str | None = None) -> int:
+        """Marca como usados los desafíos abiertos del usuario (de un propósito o de todos)."""
+        ...
+
+
+class RepositorioDesafiosDjango(RepositorioDjango[DesafioVerificacion]):
+    modelo = DesafioVerificacion
+
+    def consumir_intento(self, id):
+        abiertos = self._qs().filter(pk=id, intentos_restantes__gt=0, bloqueado=False, usado_en__isnull=True)
+        # En el UPDATE, F() y When() leen el valor anterior de la fila: sin carreras entre peticiones.
+        abiertos.update(
+            intentos_restantes=F("intentos_restantes") - 1,
+            bloqueado=Case(When(intentos_restantes__lte=1, then=Value(True)), default=Value(False)),
+        )
+        restantes = self._qs().filter(pk=id).values_list("intentos_restantes", flat=True).first()
+        return restantes or 0
+
+    def marcar_usado(self, id, cuando):
+        return self._qs().filter(pk=id, usado_en__isnull=True, bloqueado=False).update(usado_en=cuando) == 1
+
+    def invalidar_abiertos(self, usuario_id, cuando, proposito=None):
+        qs = self._qs().filter(usuario_id=usuario_id, usado_en__isnull=True)
+        if proposito:
+            qs = qs.filter(proposito=proposito)
+        return qs.update(usado_en=cuando)
+
+
+class RepositorioDesafiosMemoria(RepositorioMemoria[DesafioVerificacion]):
+    """Para pruebas de servicio sin base de datos."""
+
+    def consumir_intento(self, id):
+        d = self._datos.get(id)
+        if d is None or d.bloqueado or d.usado_en is not None or d.intentos_restantes <= 0:
+            return d.intentos_restantes if d else 0
+        d.intentos_restantes -= 1
+        if d.intentos_restantes == 0:
+            d.bloqueado = True
+        return d.intentos_restantes
+
+    def marcar_usado(self, id, cuando):
+        d = self._datos.get(id)
+        if d is None or d.usado_en is not None or d.bloqueado:
+            return False
+        d.usado_en = cuando
+        return True
+
+    def invalidar_abiertos(self, usuario_id, cuando, proposito=None):
+        n = 0
+        for d in self._datos.values():
+            if d.usuario_id == usuario_id and d.usado_en is None and (proposito is None or d.proposito == proposito):
+                d.usado_en = cuando
+                n += 1
+        return n

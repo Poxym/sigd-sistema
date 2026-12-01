@@ -1,5 +1,25 @@
 from django.urls import path
 
-from .views import SesionView
+from .views import (
+    AccesoView,
+    ActivacionView,
+    ActivarView,
+    RecuperacionView,
+    ReenviarCodigoView,
+    RestablecerView,
+    SesionView,
+)
 
-urlpatterns = [path("sesion/", SesionView.as_view(), name="sesion")]
+urlpatterns = [
+    path("sesion/", SesionView.as_view(), name="sesion"),
+    # Iniciar sesión: correo + contraseña (sin código).
+    path("acceso/", AccesoView.as_view(), name="acceso"),
+    # Activar cuenta (dada de alta sin contraseña): correo → código + contraseña nueva.
+    path("activacion/", ActivacionView.as_view(), name="activacion"),
+    path("activacion/reenviar/", ReenviarCodigoView.as_view(), name="activacion-reenviar"),
+    path("activacion/activar/", ActivarView.as_view(), name="activacion-activar"),
+    # Recuperar contraseña: correo → código + contraseña nueva.
+    path("recuperacion/", RecuperacionView.as_view(), name="recuperacion"),
+    path("recuperacion/reenviar/", ReenviarCodigoView.as_view(), name="recuperacion-reenviar"),
+    path("recuperacion/restablecer/", RestablecerView.as_view(), name="recuperacion-restablecer"),
+]

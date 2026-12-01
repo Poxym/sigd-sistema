@@ -1,8 +1,11 @@
-"""Identidad y acceso. Tablas: users, roles, role_assignments (el resto, pendiente; ver __init__)."""
+"""Identidad y acceso. Tablas: users, roles, role_assignments, verification_challenges
+(el resto, pendiente; ver __init__)."""
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 
 from apps.core.models import ConVigencia, ModeloBase
+
+from .dominio_acceso import Proposito
 
 
 class GestorUsuarios(BaseUserManager):
@@ -72,3 +75,38 @@ class AsignacionRol(ModeloBase, ConVigencia):
 
     class Meta:
         db_table = "role_assignments"
+
+
+class DesafioVerificacion(ModeloBase):
+    """Código de verificación enviado por correo (activación de cuenta o recuperación de contraseña).
+
+    Reglas en docs/LOGIN_CONTRATO.md. El código nunca se guarda en claro: solo ``codigo_hash``.
+    ``usuario`` es nulo en los desafíos «vacíos» (correo que no existe, o cuenta que no se puede
+    activar): esos nunca aceptan un código, pero responden igual para no revelar qué cuentas existen.
+    """
+
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, null=True, blank=True, related_name="desafios"
+    )
+    proposito = models.CharField(max_length=20, choices=Proposito.choices)
+    correo = models.CharField(max_length=254)  # tal como se pidió (normalizado)
+    codigo_hash = models.CharField(max_length=128, blank=True)
+    creado_en = models.DateTimeField()
+    enviado_en = models.DateTimeField()
+    expira_en = models.DateTimeField()
+    intentos_restantes = models.PositiveSmallIntegerField()
+    reenvios_restantes = models.PositiveSmallIntegerField()
+    bloqueado = models.BooleanField(default=False)
+    usado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "verification_challenges"
+        indexes = [
+            # Invalidar los desafíos abiertos de un usuario al iniciar uno nuevo.
+            models.Index(fields=["usuario", "proposito", "usado_en"], name="vc_usuario_prop_usado_idx"),
+            # Limpieza periódica de desafíos vencidos.
+            models.Index(fields=["expira_en"], name="vc_expira_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.proposito} · {self.correo}"

@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, firstValueFrom, tap } from 'rxjs';
+import { MonoTypeOperatorFunction, Observable, catchError, defer, firstValueFrom, tap, throwError } from 'rxjs';
 import { MODULOS } from '../modulos/modulos.registry';
-import { Credenciales, Perfil } from './perfil.model';
+import { CredencialesAcceso, Desafio, ErrorAcceso, Perfil } from './perfil.model';
 import { SesionRepository } from './sesion.repository';
 
 /** Nombre visible de cada rol (mismos textos del prototipo v17). */
@@ -20,11 +21,14 @@ export const NOMBRE_ROL: Record<string, string> = {
 export class SesionService {
   private repo = inject(SesionRepository);
   private _perfil = signal<Perfil | null>(null);
+  private _desafio = signal<Desafio | null>(null);
   private cargada = false;
   /** Cuenta del último inicio de sesión, aún no avisado a los módulos integrados. */
   private accesoPendiente: string | null = null;
 
   readonly perfil = this._perfil.asReadonly();
+  /** Desafío en curso (activación o recuperación). Las pantallas de código lo leen; `null` si no hay. */
+  readonly desafio = this._desafio.asReadonly();
   readonly autenticado = computed(() => this._perfil() !== null);
   /** Módulos visibles, en el orden del registro. */
   readonly modulos = computed(() => {
@@ -43,14 +47,88 @@ export class SesionService {
     this.cargada = true;
   }
 
-  iniciar(c: Credenciales): Observable<Perfil> {
-    return this.repo.iniciar(c).pipe(
+  // ─────────────────────────── Acceso, activación y recuperación (docs/LOGIN_CONTRATO.md)
+
+  /** Correo + contraseña. Al ok: perfil y aviso pendiente a los módulos. Sin código. */
+  iniciarAcceso(c: CredencialesAcceso): Observable<Perfil> {
+    return this.repo.iniciarAcceso(c).pipe(
       tap((p) => {
         this._perfil.set(p);
         this.cargada = true;
         this.accesoPendiente = p.numero_empleado;
+        this._desafio.set(null);
       }),
     );
+  }
+
+  /** Código nuevo para el desafío en curso (activación o recuperación). Reinicia los 15 min y los 3 intentos. */
+  reenviarCodigo(): Observable<Desafio> {
+    return this.conDesafio(null, (d) =>
+      this.repo.reenviarCodigo(d).pipe(
+        tap((nuevo) => this._desafio.set(nuevo)),
+        this.reflejarIntentos(),
+      ),
+    );
+  }
+
+  /** Pide el código para restablecer la contraseña. Responde igual exista o no la cuenta. */
+  solicitarRecuperacion(correo: string): Observable<Desafio> {
+    return this.repo.solicitarRecuperacion(correo).pipe(tap((d) => this._desafio.set(d)));
+  }
+
+  /** Código + contraseña nueva del desafío de recuperación en curso. Limpia el desafío al ok. */
+  restablecerContrasena(codigo: string, passwordNueva: string): Observable<void> {
+    return this.conDesafio('RECUPERACION', (d) =>
+      this.repo.restablecerContrasena(d.desafio_id, codigo, passwordNueva).pipe(
+        tap(() => this._desafio.set(null)),
+        this.reflejarIntentos(),
+      ),
+    );
+  }
+
+  /** Activar cuenta, paso 1: correo. Guarda el desafío para la pantalla de código + contraseña. */
+  solicitarActivacion(correo: string): Observable<Desafio> {
+    return this.repo.solicitarActivacion(correo).pipe(tap((d) => this._desafio.set(d)));
+  }
+
+  /** Activar cuenta, paso 2: código + contraseña nueva. Limpia el desafío al ok. No inicia sesión. */
+  activarCuenta(codigo: string, password: string): Observable<void> {
+    return this.conDesafio('ACTIVACION', (d) =>
+      this.repo.activarCuenta(d.desafio_id, codigo, password).pipe(
+        tap(() => this._desafio.set(null)),
+        this.reflejarIntentos(),
+      ),
+    );
+  }
+
+  /** Descarta el desafío en curso («volver», «usar otra cuenta»). */
+  olvidarDesafio(): void {
+    this._desafio.set(null);
+  }
+
+  /** Ejecuta `fn` con el desafío en curso; si no hay (o es de otro propósito) falla como `desafio_invalido`. */
+  private conDesafio<T>(proposito: Desafio['proposito'] | null, fn: (d: Desafio) => Observable<T>): Observable<T> {
+    return defer(() => {
+      const d = this._desafio();
+      if (!d || (proposito && d.proposito !== proposito)) {
+        const error: ErrorAcceso = { codigo: 'desafio_invalido', mensaje: 'No hay una solicitud en curso. Vuelve a empezar.', detalle: {} };
+        return throwError(() => new HttpErrorResponse({ status: 400, error }));
+      }
+      return fn(d);
+    });
+  }
+
+  /** Si el error trae `detalle.intentos_restantes` (o agotó los intentos), lo refleja en el desafío. */
+  private reflejarIntentos<T>(): MonoTypeOperatorFunction<T> {
+    return catchError((e: unknown) => {
+      const err = (e as HttpErrorResponse | undefined)?.error as ErrorAcceso | undefined;
+      const actual = this._desafio();
+      if (actual && err) {
+        const restantes = err.codigo === 'intentos_agotados' ? 0 : err.detalle?.intentos_restantes;
+        if (typeof restantes === 'number') this._desafio.set({ ...actual, intentos_restantes: restantes });
+      }
+      return throwError(() => e);
+    });
   }
 
   async cerrar(): Promise<void> {
@@ -69,8 +147,7 @@ export class SesionService {
 
   limpiar(): void {
     this._perfil.set(null);
-    this.cargada = true;
-    this.accesoPendiente = null;
+    this._desafio.set(null);
   }
 
   /** Texto bajo el nombre del usuario (U.r en el prototipo): «Docente», «Jefe de carrera», «Todos los módulos»… */
@@ -92,7 +169,6 @@ export class SesionService {
   rutaInicial(): string {
     const mods = this.modulos();
     if (!this.autenticado()) return '/acceso';
-    if (this._perfil()?.must_change) return '/cambiar-clave';
     return mods.length === 1 ? `/${mods[0].ruta}` : '/modulos';
   }
 }
