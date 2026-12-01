@@ -107,6 +107,8 @@ Los errores llegan como `HttpErrorResponse` con `error = {codigo, mensaje, detal
 
 El repositorio en **memoria** (`npm run start:demo`) usa siempre el código `246810` y lo devuelve en `codigo_demo` para que la pantalla lo muestre. Tiene la cuenta pendiente `diana.cruz@unistmo.example`. El de **http** nunca trae `codigo_demo`.
 
+**Cuenta demo con Django (solo desarrollo):** `diana.cruz@unistmo.example` vuelve a quedar sin activar cuando lleva `SIGD_DEMO_REINICIO_MINUTOS` (10 por defecto) activada. Lo hace `apps/identidad/demo.py` (middleware que solo está en `config/settings/dev.py`), para poder probar la activación varias veces.
+
 ## Frontend · pantallas (`features/acceso/`)
 
 | Ruta | Pantalla |

@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.estructura.models import Periodo
+from apps.identidad.demo import CUENTA_PENDIENTE
 from apps.identidad.models import AsignacionRol, Rol, Usuario
 
 CLAVE = "Unistmo#2026"
@@ -15,8 +16,9 @@ CUENTAS = [
     ("001", "administracion@unistmo.example", "Carlos", "Mendoza", ["ADMINISTRADOR"]),
     ("000", "coordinacion.sigd@unistmo.example", "Coordinación", "SIGD", ["ADMINISTRADOR", "JEFE_CARRERA"]),
 ]
-# Cuenta dada de alta pero sin contraseña: sirve para probar «Activar cuenta».
-PENDIENTE = ("301", "diana.cruz@unistmo.example", "Diana", "Cruz", ["DOCENTE"])
+# Cuenta dada de alta pero sin contraseña: sirve para probar «Activar mi cuenta». En desarrollo vuelve
+# a quedar sin activar sola cada SIGD_DEMO_REINICIO_MINUTOS (apps/identidad/demo.py).
+PENDIENTE = CUENTA_PENDIENTE
 
 
 class Command(BaseCommand):

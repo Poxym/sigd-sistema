@@ -4,6 +4,18 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-11-30 · La cuenta demo de activación se reinicia sola
+
+`diana.cruz@unistmo.example` vuelve a quedar **sin activar** 10 minutos después de activarla. Así se puede probar «Activar mi cuenta» varias veces sin correr comandos.
+
+- Lo hace `apps/identidad/demo.py`: un middleware que, antes de `acceso/` o `activacion/`, revisa cuándo se usó el último código de esa cuenta. Si ya pasó el tiempo, le quita la contraseña. Solo afecta a esa cuenta.
+- **Solo en desarrollo:** está en `config/settings/dev.py` y no en producción (se comprobó con `settings.prod`).
+- El tiempo se cambia con `SIGD_DEMO_REINICIO_MINUTOS` en `.env` (0 = nunca). Para reiniciarla al momento sigue existiendo `python manage.py sembrar_demo --reiniciar-pendiente`.
+- `sembrar_demo` toma los datos de la cuenta de `demo.py` (`CUENTA_PENDIENTE`), así que están en un solo lugar.
+- Pruebas: 5 nuevas en `tests/test_demo.py`. Backend 69/69.
+
+---
+
 ## 2026-11-30 · Inicio de sesión sin código; el código queda solo para activar y recuperar
 
 Por decisión del equipo, **para iniciar sesión basta el correo y la contraseña**. El código de 6 dígitos por correo se usa solo para **activar una cuenta nueva** y para **recuperar la contraseña**. Las pantallas siguen el diseño que pasó Carlos.

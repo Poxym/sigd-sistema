@@ -10,7 +10,7 @@ El código de 6 dígitos (15 minutos, 3 intentos) solo se usa para **activar una
 | `luis.lopez@unistmo.example` | Plan, Informe y Reportes (docente + jefatura) |
 | `ana.ramirez@unistmo.example` | Plan e Informe (docente) |
 | `vicerrectoria@unistmo.example` | Solo Reportes (entra directo, sin selector) |
-| `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar cuenta» (en `/acceso`, «¿Primera vez en el SIGD?»). Para volver a dejarla pendiente: `python manage.py sembrar_demo --reiniciar-pendiente` |
+| `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar mi cuenta». En desarrollo vuelve sola a «sin activar» **10 minutos** después de activarla (cámbialo con `SIGD_DEMO_REINICIO_MINUTOS` en `.env`; 0 = nunca). Para reiniciarla al momento: `python manage.py sembrar_demo --reiniciar-pendiente` |
 
 **¿Dónde veo el código (al activar o recuperar)?**
 
@@ -91,7 +91,7 @@ npm start
 ## Pruebas automáticas
 
 ```bash
-# Backend (64 pruebas)
+# Backend (69 pruebas)
 docker compose exec backend python manage.py test --settings=config.settings.test
 # sin Docker: cd backend && python manage.py test --settings=config.settings.test
 
