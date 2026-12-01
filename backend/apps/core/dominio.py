@@ -3,7 +3,7 @@ import json
 import re
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 from django.conf import settings
@@ -27,7 +27,7 @@ class SinRedireccion(HTTPRedirectHandler):
 class RepositorioDominio:
     """Destino fijo de configuración; el cliente no puede elegir host ni URL arbitraria."""
 
-    def solicitar(self, ruta, metodo='GET', cuerpo=None, cookie='', cabeceras=None):
+    def solicitar(self, ruta, metodo='GET', cuerpo=None, cookie='', cabeceras=None, query=None):
         base = settings.SIGD_DOMAIN_URL.rstrip('/')
         destino = urlsplit(base)
         if destino.scheme not in ('http', 'https') or not destino.hostname or destino.path or destino.username:
@@ -40,7 +40,8 @@ class RepositorioDominio:
         for k, v in (cabeceras or {}).items():
             if k.lower() in ('content-type', 'idempotency-key', 'x-filename'):
                 headers[k] = v
-        req = Request(base + ruta, data=cuerpo, headers=headers, method=metodo)
+        suffix = '?' + urlencode(query, doseq=True) if query else ''
+        req = Request(base + ruta + suffix, data=cuerpo, headers=headers, method=metodo)
         try:
             with build_opener(SinRedireccion).open(req, timeout=settings.SIGD_DOMAIN_TIMEOUT) as r:
                 return Resultado(r.status, r.read(), dict(r.headers))

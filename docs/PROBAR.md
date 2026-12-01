@@ -1,3 +1,5 @@
+> Actualización de integración 30/11/2026: este documento conserva las decisiones del esqueleto. Para el acceso institucional, Plan operativo, periodos compartidos y aislamiento de PostgreSQL prevalecen el README actual y ADR-010/ADR-011. El ORM experimental no es la identidad canónica y sembrar_demo de Django está deshabilitado.
+
 # Cómo probar lo que hay
 
 Contraseña de todas las cuentas: `Unistmo#2026`

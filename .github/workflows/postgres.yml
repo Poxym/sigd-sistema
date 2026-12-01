@@ -40,8 +40,13 @@ jobs:
         working-directory: sistema/backend
       - run: python manage.py migrate --noinput
         working-directory: sistema/backend
-      - name: Contrato de esquema e independencia de los esquemas
-        run: python sistema/tools/check_contract.py sigd-postgres
+      - uses: actions/checkout@v4
+        with:
+          repository: Poxym/sigd-firebase
+          ref: bfb3456641c8e79ed27a707636b58f869ef9dd53
+          path: sigd-firebase
+      - name: Contrato de los tres repositorios e independencia de los esquemas
+        run: python sistema/tools/check_contract.py sigd-postgres sigd-firebase
       - run: npm run test:provider
         working-directory: sistema
       - run: python manage.py test --verbosity=2

@@ -206,3 +206,10 @@ class IntegracionPlanTest(SimpleTestCase):
         self.assertEqual(self.post(c,'/api/password',{'current':'Temporal#2026!','next':'NuevaClave#2026!'}).status_code,200)
         self.assertFalse(c.get('/api/identidad/sesion/').json()['must_change'])
         self.assertEqual(self.post(c,'/api/documents',{'kind':'PLAN'}).status_code,201)
+
+    def test_filtro_de_periodo_de_reportes_se_conserva(self):
+        c,_=self.cliente('100')
+        period=c.get('/api/bootstrap').json()['period']['id']
+        r=c.get('/api/statistics',{'period':period})
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(c.get('/api/statistics',{'url':'https://ajeno.example'}).status_code,400)

@@ -7,6 +7,12 @@ pg=Path(sys.argv[1])
 schema=(system/'src/schema.json').read_bytes()
 assert schema==(pg/'src/schema.json').read_bytes(), 'Contratos de sistema/PostgreSQL diferentes'
 assert schema==(pg/'modelo/schema.json').read_bytes(), 'Modelo y adaptador PostgreSQL diferentes'
+if len(sys.argv)>2:
+    firebase=Path(sys.argv[2])
+    assert schema==(firebase/'src/schema.json').read_bytes(), 'Contrato Firebase diferente'
+    assert schema==(firebase/'modelo/schema.json').read_bytes(), 'Modelo Firebase diferente'
+    for name in ['src/ids.mjs','src/service.mjs','src/server.mjs']:
+        assert (system/name).read_bytes()==(pg/name).read_bytes()==(firebase/name).read_bytes(), ('Dominio compartido diferente',name)
 data=json.loads(schema)
 assert len(data['tables'])==58
 assert sum(bool(c['ref']) for t in data['tables'] for c in t['columns'])==90

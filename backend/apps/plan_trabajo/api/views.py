@@ -20,13 +20,12 @@ def dominio(request, ruta):
         return JsonResponse({'error': 'Ruta no encontrada.'}, status=404)
     if request.GET:
         # Se reenvían solo filtros conocidos; el transporte nunca interpreta URLs del cliente.
-        if set(request.GET) - {'period'}:
+        if ruta != 'statistics' or set(request.GET) - {'period'}:
             return JsonResponse({'error': 'Filtro no permitido.'}, status=400)
-        # Los reportes actuales consultan el periodo vigente; filtros históricos se sirven por el controlador específico.
-        return JsonResponse({'error': 'Usa el controlador de reportes para filtros históricos.'}, status=400)
     body = request.body if request.method not in ('GET', 'HEAD') else None
     result = RepositorioDominio().solicitar('/api/' + ruta, request.method, body, cookie_sesion(request),
-        {k: request.headers[k] for k in ('Content-Type', 'Idempotency-Key', 'X-Filename') if k in request.headers})
+        {k: request.headers[k] for k in ('Content-Type', 'Idempotency-Key', 'X-Filename') if k in request.headers},
+        query={k: request.GET.getlist(k) for k in request.GET})
     return respuesta(result)
 
 
