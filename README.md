@@ -41,13 +41,21 @@ sigd/
 ├── modulos/
 │   └── administracion/      proyecto del módulo Administración (su equipo trabaja aquí; ver abajo)
 ├── prototipo-referencia/    el v17 separado por módulo (solo consulta, no se ejecuta)
-├── modelo/                  (del repo actual) esquema, diccionario y diagramas de BD
+├── modelo/                  esquema, diccionario y diagramas de BD (compartido)
+├── src/ public/ test/       sistema en Node.js (ver README-node.md)
 └── docs/                    CONTEXTO · ARQUITECTURA · MODULOS · FLUJO_TRABAJO · DECISIONES
 ```
 
 Empieza por [docs/PROBAR.md](docs/PROBAR.md), luego [docs/CONTEXTO.md](docs/CONTEXTO.md) y [docs/FLUJO_TRABAJO.md](docs/FLUJO_TRABAJO.md).
 
-> Rama de prueba. La implementación anterior en Node.js sigue intacta en `main`.
+## Dos sistemas en este repositorio (mientras se migra)
+
+| | Qué es | Cómo se corre | Documentación |
+|---|---|---|---|
+| **Esqueleto** (`backend/`, `frontend/`, `modulos/`) | La nueva arquitectura: Django + Angular + Docker con patrón repositorio. Hacia aquí se migra todo. | `docker compose up --build` | este README y `docs/` |
+| **Sistema en Node.js** (`src/`, `public/`, `test/`) | La versión que ya funciona con datos reales: Plan, Informe A–I, Reportes de Vicerrectoría y Administración. Sirve de referencia viva para migrar. | `npm run demo` | [README-node.md](README-node.md) |
+
+Los dos comparten `modelo/` (esquema y diagramas de la base de datos) y el archivo `.env`. Cuando un módulo quede migrado al esqueleto, su parte en Node se puede retirar.
 
 ## Módulo Administración
 

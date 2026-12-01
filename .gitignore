@@ -13,3 +13,9 @@ frontend/.angular/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+# Sistema en Node.js
+node_modules/
+data/
+*.log
+coverage/
+test-results/

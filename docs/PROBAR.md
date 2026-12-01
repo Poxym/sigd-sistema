@@ -15,7 +15,7 @@ Contraseña de todas las cuentas: `Unistmo#2026`
 Requiere Docker Desktop abierto.
 
 ```bash
-git clone -b esqueleto-django-angular https://github.com/Poxym/sigd-sistema.git
+git clone https://github.com/Poxym/sigd-sistema.git
 cd sigd-sistema
 cp .env.example .env          # en PowerShell: copy .env.example .env
 docker compose up --build     # la primera vez tarda varios minutos
