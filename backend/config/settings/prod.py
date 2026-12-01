@@ -1,5 +1,11 @@
 from .base import *  # noqa: F401,F403
 
+from django.core.exceptions import ImproperlyConfigured
+
+# Tomado de main (ADR-010): en producción no se arranca con la clave de desarrollo ni con una corta.
+if SECRET_KEY == "solo-para-desarrollo-cambiar" or len(SECRET_KEY) < 32:  # noqa: F405
+    raise ImproperlyConfigured("Configura DJANGO_SECRET_KEY con al menos 32 caracteres.")
+
 DEBUG = False
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True

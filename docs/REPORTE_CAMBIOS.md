@@ -4,6 +4,29 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-11-30 · Unión con `main`: queda una sola rama
+
+Por decisión de Carlos, la rama del login (`login-correo-verificacion`, que ya incluía `esqueleto-django-angular`) se unió con `main`. En la misma tarde había entrado a `main` el PR #2 (`integracion/plan-django-postgres`, ADR-010). Ese PR proponía otra forma de manejar la identidad: Django reenvía el login y los periodos al sistema Node, y el Plan se integra en un iframe con la cookie `sigd`. Las dos formas no se pueden tener a la vez, así que se eligió **la de esta rama**: Django es dueño de los usuarios, con login por correo, activación y recuperación. Se hizo con un **merge real**, así que el historial del PR #2 queda completo en Git.
+
+| De `main` (PR #2) | Qué pasó |
+|---|---|
+| Mejoras de la versión Node (`src/`, `public/`, `test/`, `package.json`, `Dockerfile.domain`) | **Se conservan.** Sus pruebas pasan: 33 y 2 omitidas |
+| ADR-010, ADR-011, diagramas E-R (`modelo/integracion/`), `docs/REVISION_DJANGO.md`, `docs/VALIDACION_INTEGRACION.md`, `tools/` | **Se conservan** como documentos. Lo que dice ADR-010 sobre el acceso **no** es lo que quedó implementado |
+| Validación de `DJANGO_SECRET_KEY` en `settings/prod.py` | **Se conserva**: producción no arranca con la clave de desarrollo ni con una de menos de 32 caracteres |
+| Paso de `setup-node` en `ci.yml` | Se conserva |
+| Login y sesión vía Node (`identidad/api/views.py`), `apps/core/dominio.py`, rutas de `config/urls.py`, periodos vía Node, `plan-frame.ts` (iframe del Plan), `test_integracion.py` | **Se quedan fuera.** Dependen de la identidad en Node |
+| `docker-compose.yml` y `.env.example` con el servicio `dominio` | Se quedan los de esta rama (con Mailpit) |
+| `.github/workflows/postgres.yml` | **Fuera**: probaba el esquema compartido y la integración por Node |
+| Avisos agregados a `ARQUITECTURA.md`, `DECISIONES.md`, `MODULOS.md` y `PROBAR.md` | Fuera, porque decían que `sembrar_demo` estaba deshabilitado y que la identidad vive en Node |
+
+**Qué deja de funcionar:** el **Plan de Trabajo integrado del PR #2**, que era el iframe del Plan original. Sin el reenvío a Node, el Plan no tiene sesión. Las rutas `/plan/*` vuelven a mostrar las pantallas pendientes del esqueleto. Para recuperarlo hay que adaptar el Plan a la sesión de Django, o decidir en equipo otra forma de integración.
+
+**Cómo deshacerlo si hace falta:** `git revert -m 1 <commit del merge>` regresa `main` a como estaba con el PR #2. Ningún commit se perdió. También se puede tomar solo una parte con `git checkout 75721ff -- <archivo>`.
+
+**Verificación sobre el resultado:** backend 69/69, frontend 46/46, `npm run build` sin avisos, versión Node 33/35 (2 omitidas, igual que antes).
+
+---
+
 ## 2026-11-30 · La cuenta demo de activación se reinicia sola
 
 `diana.cruz@unistmo.example` vuelve a quedar **sin activar** 10 minutos después de activarla. Así se puede probar «Activar mi cuenta» varias veces sin correr comandos.

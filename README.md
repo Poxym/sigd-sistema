@@ -3,6 +3,8 @@
 Angular 22 (frontend) · Django 6.1 + DRF (backend) · PostgreSQL 17 · Docker Compose.
 Arquitectura por módulos con **patrón repositorio** en ambos lados.
 
+> **Identidad:** Django es dueño de los usuarios (login por correo + contraseña; código por correo para activar la cuenta y recuperar la contraseña). La propuesta de ADR-010 (`docs/adr/`), que reenvía el acceso al sistema Node, quedó como documento y no está implementada. Ver `docs/REPORTE_CAMBIOS.md` (unión con `main`).
+
 ## Arrancar
 
 ```bash
