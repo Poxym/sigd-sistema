@@ -16,10 +16,10 @@ export interface CredencialesAcceso {
   password: string;
 }
 
-/** Desafío de verificación por código enviado al correo (acceso o recuperación de contraseña). */
+/** Desafío de verificación por código enviado al correo (acceso, recuperación o activación de cuenta). */
 export interface Desafio {
   desafio_id: string;
-  proposito: 'ACCESO' | 'RECUPERACION';
+  proposito: 'ACCESO' | 'RECUPERACION' | 'ACTIVACION';
   correo_enmascarado: string;
   expira_en: string; // ISO 8601
   intentos_restantes: number;

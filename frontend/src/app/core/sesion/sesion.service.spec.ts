@@ -191,4 +191,64 @@ describe('SesionService', () => {
       expect(d.reenvios_restantes).toBe(2);
     });
   });
+
+  describe('activar cuenta', () => {
+    const DIANA = 'diana.cruz@unistmo.example';
+    const NUEVA = 'MiClave#Segura2027';
+
+    it('la cuenta pendiente no puede entrar hasta activarse', async () => {
+      expect((await error(firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: PASSWORD_DEMO })))).codigo).toBe('credenciales');
+    });
+
+    it('elige contraseña, confirma el código, queda con sesión y luego entra normal', async () => {
+      const d = await firstValueFrom(s.solicitarActivacion({ correo: ` ${DIANA} `, password: NUEVA }));
+      expect(d.proposito).toBe('ACTIVACION');
+      expect(d.correo_enmascarado).toBe('di***@unistmo.example');
+      expect(s.autenticado()).toBe(false);
+      const p = await firstValueFrom(s.activarCuenta(CODIGO_DEMO));
+      expect(p.nombre).toBe('Diana Cruz');
+      expect(s.autenticado()).toBe(true);
+      expect(s.desafio()).toBeNull();
+      await s.cerrar();
+      await firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: NUEVA }));
+      await firstValueFrom(s.verificarCodigo(CODIGO_DEMO));
+      expect(s.autenticado()).toBe(true);
+    });
+
+    it('misma respuesta si la cuenta no existe o ya está activada, y ningún código sirve', async () => {
+      for (const correo of ['nadie@unistmo.example', ANA]) {
+        const d = await firstValueFrom(s.solicitarActivacion({ correo, password: NUEVA }));
+        expect(d.proposito).toBe('ACTIVACION');
+        expect(d.codigo_demo).toBeUndefined();
+        expect((await error(firstValueFrom(s.activarCuenta(CODIGO_DEMO)))).codigo).toBe('codigo_incorrecto');
+      }
+      // Ana sigue entrando con su contraseña de siempre.
+      expect((await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }))).proposito).toBe('ACCESO');
+    });
+
+    it('contraseña débil: 422 con motivos y no se crea desafío', async () => {
+      const e = await error(firstValueFrom(s.solicitarActivacion({ correo: DIANA, password: '1234' })));
+      expect(e).toMatchObject({ status: 422, codigo: 'contrasena_invalida' });
+      expect(e.detalle?.mensajes?.length).toBeGreaterThan(0);
+      expect(s.desafio()).toBeNull();
+    });
+
+    it('tres códigos incorrectos bloquean y la cuenta sigue sin activar', async () => {
+      await firstValueFrom(s.solicitarActivacion({ correo: DIANA, password: NUEVA }));
+      await error(firstValueFrom(s.activarCuenta('000000')));
+      await error(firstValueFrom(s.activarCuenta('000000')));
+      expect((await error(firstValueFrom(s.activarCuenta('000000')))).codigo).toBe('intentos_agotados');
+      expect(s.desafio()?.intentos_restantes).toBe(0);
+      expect((await error(firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: NUEVA })))).codigo).toBe('credenciales');
+    });
+
+    it('el código de activación no sirve para entrar, y el reenvío usa su propio desafío', async () => {
+      await firstValueFrom(s.solicitarActivacion({ correo: DIANA, password: NUEVA }));
+      expect((await error(firstValueFrom(s.verificarCodigo(CODIGO_DEMO)))).codigo).toBe('desafio_invalido');
+      ahora += 61_000;
+      expect((await firstValueFrom(s.reenviarCodigo())).proposito).toBe('ACTIVACION');
+      await firstValueFrom(s.activarCuenta(CODIGO_DEMO));
+      expect(s.autenticado()).toBe(true);
+    });
+  });
 });

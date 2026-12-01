@@ -21,6 +21,10 @@ export abstract class SesionRepository {
   /** Responde igual exista o no la cuenta. */
   abstract solicitarRecuperacion(correo: string): Observable<Desafio>;
   abstract restablecerContrasena(desafioId: string, codigo: string, passwordNueva: string): Observable<void>;
+  /** Activar cuenta, paso 1: correo + contraseña elegida → desafío. Responde igual exista o no la cuenta. */
+  abstract solicitarActivacion(c: CredencialesAcceso): Observable<Desafio>;
+  /** Activar cuenta, paso 2: código correcto → guarda la contraseña, inicia sesión y devuelve el perfil. */
+  abstract activarCuenta(desafioId: string, codigo: string): Observable<Perfil>;
   abstract cerrar(): Observable<void>;
 }
 
@@ -43,7 +47,7 @@ export class SesionHttpRepository extends SesionRepository {
     return this.http.post<Perfil>(`${this.base}/acceso/verificar/`, { desafio_id: desafioId, codigo: codigo.trim() });
   }
   reenviarCodigo(desafio: Desafio) {
-    const ruta = desafio.proposito === 'RECUPERACION' ? 'recuperacion' : 'acceso';
+    const ruta = { ACCESO: 'acceso', RECUPERACION: 'recuperacion', ACTIVACION: 'activacion' }[desafio.proposito];
     return this.http.post<Desafio>(`${this.base}/${ruta}/reenviar/`, { desafio_id: desafio.desafio_id });
   }
   solicitarRecuperacion(correo: string) {
@@ -53,6 +57,12 @@ export class SesionHttpRepository extends SesionRepository {
     return this.http
       .post<void>(`${this.base}/recuperacion/restablecer/`, { desafio_id: desafioId, codigo: codigo.trim(), password_nueva: passwordNueva })
       .pipe(map(() => undefined));
+  }
+  solicitarActivacion(c: CredencialesAcceso) {
+    return this.http.post<Desafio>(`${this.base}/activacion/`, { correo: c.correo.trim(), password: c.password });
+  }
+  activarCuenta(desafioId: string, codigo: string) {
+    return this.http.post<Perfil>(`${this.base}/activacion/verificar/`, { desafio_id: desafioId, codigo: codigo.trim() });
   }
   cerrar() {
     return this.http.delete<void>(`${this.base}/sesion/`);
@@ -78,7 +88,11 @@ const DEMO: Perfil[] = [
   { id: 'u100', nombre: 'Vicerrectoría', correo: 'vicerrectoria@unistmo.example', numero_empleado: '100', roles: ['VICERRECTORIA'], modulos: ['reportes'] },
   { id: 'u001', nombre: 'Carlos Mendoza', correo: 'administracion@unistmo.example', numero_empleado: '001', roles: ['ADMINISTRADOR'], modulos: ['admin'] },
   { id: 'u000', nombre: 'Coordinación SIGD', correo: 'coordinacion.sigd@unistmo.example', numero_empleado: '000', roles: ['ADMINISTRADOR', 'JEFE_CARRERA'], modulos: ['admin', 'plan', 'informe', 'reportes'] },
+  // Dada de alta pero sin contraseña: sirve para probar «Activar cuenta».
+  { id: 'u301', nombre: 'Diana Cruz', correo: 'diana.cruz@unistmo.example', numero_empleado: '301', roles: ['DOCENTE'], modulos: ['plan', 'informe'] },
 ];
+/** Cuentas que todavía no eligen contraseña. */
+const PENDIENTES_DEMO = new Set(['u301']);
 
 interface DesafioDemo {
   id: string;
@@ -90,6 +104,8 @@ interface DesafioDemo {
   intentos: number;
   reenvios: number;
   usado: boolean;
+  /** Solo activación: la contraseña elegida, hasta confirmar el código. */
+  passwordPendiente?: string;
 }
 
 /** Mismo texto de enmascarado que el backend: `ana.ramirez@x` → `an***@x`. */
@@ -112,7 +128,7 @@ function fallo(status: number, codigo: string, mensaje: string, detalle: ErrorAc
 export class SesionMemoriaRepository extends SesionRepository {
   private clave = 'sigd-demo-sesion';
   private desafios = new Map<string, DesafioDemo>();
-  private passwords = new Map<string, string>(DEMO.map((p) => [p.id, PASSWORD_DEMO]));
+  private passwords = new Map<string, string>(DEMO.filter((p) => !PENDIENTES_DEMO.has(p.id)).map((p) => [p.id, PASSWORD_DEMO]));
   private secuencia = 0;
   /** Reloj inyectable para las pruebas. */
   ahora: () => number = () => Date.now();
@@ -177,6 +193,32 @@ export class SesionMemoriaRepository extends SesionRepository {
       // Igual que el backend: cualquier otro código pendiente de la cuenta deja de servir.
       for (const d of this.desafios.values()) if (d.cuentaId === r.cuenta.id) d.usado = true;
       return of(undefined);
+    });
+  }
+
+  solicitarActivacion({ correo, password }: CredencialesAcceso) {
+    return defer(() => {
+      const mensajes = this.validarPassword(password, { correo: correo.trim().toLowerCase() });
+      if (mensajes.length) return fallo(422, 'contrasena_invalida', 'La contraseña no cumple los requisitos.', { mensajes });
+      const p = this.cuenta(correo);
+      // Igual que el backend: si no existe o ya está activada, misma respuesta y ningún código sirve.
+      const pendiente = p && !this.passwords.has(p.id) ? p : undefined;
+      const r = this.emitir('ACTIVACION', p?.correo ?? correo.trim().toLowerCase(), pendiente);
+      if (pendiente) this.desafios.get(r.desafio_id)!.passwordPendiente = password;
+      return of(r);
+    });
+  }
+
+  activarCuenta(desafioId: string, codigo: string) {
+    return defer(() => {
+      const r = this.comprobar(desafioId, codigo, 'ACTIVACION');
+      if (!('cuenta' in r)) return r;
+      if (this.passwords.has(r.cuenta.id) || !r.desafio.passwordPendiente) return fallo(400, 'desafio_invalido', 'La solicitud ya no es válida. Vuelve a empezar.');
+      this.passwords.set(r.cuenta.id, r.desafio.passwordPendiente);
+      for (const d of this.desafios.values()) if (d.cuentaId === r.cuenta.id) d.usado = true;
+      r.desafio.passwordPendiente = undefined;
+      try { sessionStorage.setItem(this.clave, r.cuenta.id); } catch { /* sin persistencia */ }
+      return of(r.cuenta);
     });
   }
 
@@ -249,7 +291,7 @@ export class SesionMemoriaRepository extends SesionRepository {
   }
 
   /** Aproximación de los validadores de Django para la demostración. */
-  private validarPassword(password: string, p: Perfil): string[] {
+  private validarPassword(password: string, p: Pick<Perfil, 'correo'>): string[] {
     const m: string[] = [];
     if (password.length < 8) m.push('La contraseña es demasiado corta. Debe contener al menos 8 caracteres.');
     if (/^\d+$/.test(password)) m.push('La contraseña está formada completamente por dígitos.');

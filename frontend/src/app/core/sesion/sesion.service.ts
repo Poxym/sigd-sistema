@@ -27,7 +27,7 @@ export class SesionService {
   private accesoPendiente: string | null = null;
 
   readonly perfil = this._perfil.asReadonly();
-  /** Desafío en curso (acceso o recuperación). Las pantallas de código lo leen; `null` si no hay. */
+  /** Desafío en curso (acceso, recuperación o activación). Las pantallas de código lo leen; `null` si no hay. */
   readonly desafio = this._desafio.asReadonly();
   readonly autenticado = computed(() => this._perfil() !== null);
   /** Módulos visibles, en el orden del registro. */
@@ -69,7 +69,7 @@ export class SesionService {
     );
   }
 
-  /** Código nuevo para el desafío en curso (acceso o recuperación). Reinicia los 15 min y los 3 intentos. */
+  /** Código nuevo para el desafío en curso (acceso, recuperación o activación). Reinicia los 15 min y los 3 intentos. */
   reenviarCodigo(): Observable<Desafio> {
     return this.conDesafio(null, (d) =>
       this.repo.reenviarCodigo(d).pipe(
@@ -89,6 +89,26 @@ export class SesionService {
     return this.conDesafio('RECUPERACION', (d) =>
       this.repo.restablecerContrasena(d.desafio_id, codigo, passwordNueva).pipe(
         tap(() => this._desafio.set(null)),
+        this.reflejarIntentos(),
+      ),
+    );
+  }
+
+  /** Activar cuenta, paso 1: correo + contraseña elegida. Guarda el desafío para la pantalla del código. */
+  solicitarActivacion(c: CredencialesAcceso): Observable<Desafio> {
+    return this.repo.solicitarActivacion(c).pipe(tap((d) => this._desafio.set(d)));
+  }
+
+  /** Activar cuenta, paso 2: código del desafío en curso. Al ok la sesión queda iniciada, igual que en el acceso. */
+  activarCuenta(codigo: string): Observable<Perfil> {
+    return this.conDesafio('ACTIVACION', (d) =>
+      this.repo.activarCuenta(d.desafio_id, codigo).pipe(
+        tap((p) => {
+          this._perfil.set(p);
+          this.cargada = true;
+          this.accesoPendiente = p.numero_empleado;
+          this._desafio.set(null);
+        }),
         this.reflejarIntentos(),
       ),
     );

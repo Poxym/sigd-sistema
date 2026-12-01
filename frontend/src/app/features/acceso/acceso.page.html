@@ -23,6 +23,7 @@
       @if (enviando()) { Enviando código… } @else { Continuar <i class="ti ti-arrow-right" aria-hidden="true"></i> }
     </button>
   </form>
+  <p class="lnote activar">¿Primera vez en el SIGD? <a routerLink="/acceso/activar">Activa tu cuenta</a></p>
   <button type="button" class="lnote" id="hb" aria-controls="hx" [attr.aria-expanded]="ayuda()" (click)="ayuda.set(!ayuda())">¿Necesitas acceso? Consulta a soporte institucional.</button>
-  @if (ayuda()) { <p class="hbox" id="hx">El alta de cuentas la atiende el área institucional que administra los usuarios; este sistema no crea cuentas. Después de tu contraseña te enviaremos un código de 6 dígitos a tu correo institucional para confirmar que eres tú.</p> }
+  @if (ayuda()) { <p class="hbox" id="hx">El alta de cuentas la hace el área institucional que administra los usuarios. Cuando te den de alta, entra a «Activa tu cuenta», elige tu contraseña y confirma tu correo con el código que te enviaremos. Después, cada vez que entres, te enviaremos un código de 6 dígitos para confirmar que eres tú.</p> }
 </sigd-marco-acceso>

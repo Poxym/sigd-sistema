@@ -16,6 +16,8 @@ se anota en el reporte de cambios del agente en lugar de cambiar el contrato por
 | No revelar cuentas | Pedir recuperación con un correo que no existe responde **igual** que con uno que sí (se crea un desafío "vacío" que nunca acepta código) |
 | Guardado del código | Nunca en claro: solo su hash. Comparación en tiempo constante |
 | Contraseña nueva | Validadores de Django (`AUTH_PASSWORD_VALIDATORS`) |
+| Activar cuenta | Para cuentas dadas de alta **sin contraseña** (`create_user(correo, None, …)`). Se piden correo + contraseña + confirmación → llega un código (mismas reglas) → al confirmarlo se guarda la contraseña y se inicia la sesión. Mientras tanto, el *hash* de la contraseña elegida espera en el desafío (`password_pendiente`) |
+| Activar sin revelar cuentas | Responde **igual** si el correo no existe, si la cuenta ya estaba activada o si está dada de baja (desafío "vacío", sin correo). Una cuenta sin activar no puede entrar por `acceso/` |
 
 ## Backend · servicio (`apps/identidad/servicios.py`, dueña: Mari)
 
@@ -59,6 +61,9 @@ Todas bajo `/api/identidad/`, sin autenticación previa, con CSRF (cookie `csrft
 | `POST recuperacion/` | `{correo}` | 200 `Desafio` (propósito `RECUPERACION`), exista o no la cuenta |
 | `POST recuperacion/reenviar/` | `{desafio_id}` | 200 `Desafio` |
 | `POST recuperacion/restablecer/` | `{desafio_id, codigo, password_nueva}` | 204 |
+| `POST activacion/` | `{correo, password}` | 200 `Desafio` (propósito `ACTIVACION`) exista o no la cuenta; 422 `contrasena_invalida` si la contraseña no cumple (se valida antes de buscar la cuenta) |
+| `POST activacion/reenviar/` | `{desafio_id}` | 200 `Desafio` |
+| `POST activacion/verificar/` | `{desafio_id, codigo}` | 200 `Perfil` y **se inicia la sesión** (cookie) |
 
 `POST sesion/` (entrar directo con contraseña) **deja de existir**: responde 405.
 
@@ -116,6 +121,8 @@ El repositorio en **memoria** (`npm run start:demo`) usa siempre el código `246
 | `/acceso/verificar` | Código de 6 dígitos, intentos restantes, cuenta regresiva de 15 min, reenviar, volver |
 | `/acceso/recuperar` | Correo para recuperar |
 | `/acceso/restablecer` | Código + contraseña nueva + confirmación, reenviar, cuenta regresiva |
+| `/acceso/activar` | Correo + contraseña + confirmación («¿Primera vez en el SIGD? Activa tu cuenta» en `/acceso`) |
+| `/acceso/activar/verificar` | La misma pantalla del código que `/acceso/verificar`, con textos de activación; al confirmar entra |
 
 Todas con `invitadoGuard`. `verificar` y `restablecer` sin desafío en curso regresan a `/acceso`.
 

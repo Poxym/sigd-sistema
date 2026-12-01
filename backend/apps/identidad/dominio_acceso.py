@@ -19,6 +19,7 @@ REENVIOS_MAXIMOS = 3
 class Proposito(models.TextChoices):
     ACCESO = "ACCESO"
     RECUPERACION = "RECUPERACION"
+    ACTIVACION = "ACTIVACION"
 
 
 @dataclass(frozen=True)

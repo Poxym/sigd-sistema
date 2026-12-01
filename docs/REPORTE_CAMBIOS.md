@@ -4,6 +4,39 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-11-30 · Activar cuenta (correo + contraseña + código)
+
+Para la persona que ya fue dada de alta pero todavía no tiene contraseña. En `/acceso` hay un enlace nuevo, «¿Primera vez en el SIGD? Activa tu cuenta». Ahí se escriben el correo, la contraseña y su confirmación, y llega un código al correo. Al confirmarlo, la contraseña queda guardada y la persona entra. Desde entonces entra como todos: correo, contraseña y código.
+
+| Qué | Dónde |
+|---|---|
+| Propósito nuevo `ACTIVACION` y campo `password_pendiente` en el desafío. El campo guarda el *hash* de la contraseña elegida hasta confirmar el código; después se vacía. Migración `0004_activacion_cuenta` | `identidad/dominio_acceso.py`, `models.py`, `migrations/` |
+| `solicitar_activacion()` y `activar_cuenta()`. Responden igual si la cuenta no existe, si ya estaba activada o si está dada de baja, y la contraseña se valida antes de buscar la cuenta | `identidad/servicios.py`, `repositorios.py` (`guardar_hash_contrasena`) |
+| Endpoints `activacion/`, `activacion/reenviar/` y `activacion/verificar/` (este último inicia sesión) | `identidad/api/` |
+| Correo «SIGD · Activa tu cuenta» | `identidad/correo.py` |
+| Cuenta demo pendiente `diana.cruz@unistmo.example` y la opción `--reiniciar-pendiente` | `sembrar_demo.py` |
+| Pantalla `/acceso/activar` y `/acceso/activar/verificar`; esta última reutiliza la pantalla del código con otros textos | `features/acceso/activar.page.*`, `verificar.page.*`, `app.routes.ts`, `_sigd.scss` |
+| Repositorios Http y Memoria y el servicio: `solicitarActivacion` y `activarCuenta`. Diana también existe en modo demo | `core/sesion/*` |
+
+**Cómo dar de alta a alguien hoy:** `Usuario.objects.create_user("correo@…", None, numero_empleado=…, nombres=…)` desde `python manage.py shell`. Sin contraseña, la cuenta queda pendiente de activar. Falta la API para que Administración lo haga desde su pantalla.
+
+**Se corrigió de paso:** el comando de pruebas del backend en `CLAUDE.md` ahora lleva `--settings=config.settings.test` (sin Docker, el que estaba buscaba PostgreSQL). En `docs/PROBAR.md` se actualizaron los números de pruebas.
+
+**Cómo se prueba.**
+- Backend: 57/57, de las cuales 13 son nuevas, en `tests/test_activacion.py`.
+- Frontend: 44/44, con 6 nuevas en `sesion.service.spec.ts`. `npm run build` compila sin avisos.
+- Recorrido en el navegador contra Django:
+  - una cuenta sin activar no entra por el acceso;
+  - una contraseña débil se rechaza con sus motivos, y si no coinciden también;
+  - llega 1 correo;
+  - con un código incorrecto quedan 2 intentos;
+  - el código correcto activa la cuenta y entra;
+  - después entra normal con la contraseña nueva;
+  - activar otra vez la misma cuenta, o un correo que no existe, muestra la misma pantalla y no envía correo;
+  - en móvil (390 px) no hay desplazamiento horizontal.
+
+---
+
 ## 2026-11-30 · Limpieza del login: menos código, mismo comportamiento
 
 Se revisó el login buscando código de más y se quitó lo que sobraba. Para quien usa el sistema no cambia nada.

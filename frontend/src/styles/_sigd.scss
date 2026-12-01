@@ -84,4 +84,7 @@ a.ni[aria-current='page'] { color: var(--pon); }
   // «¿Olvidaste tu contraseña?» bajo la contraseña, y el botón secundario «Volver».
   .lnote.olvido { align-self: flex-end; margin-top: -14px; color: var(--pon); font-weight: 600; }
   .btn.volver { justify-content: center; min-height: 48px; text-decoration: none; }
+  // «¿Primera vez en el SIGD? Activa tu cuenta», bajo el botón principal del acceso.
+  .lnote.activar { margin: 0; text-align: center;
+    a { color: var(--pon); font-weight: 600; } }
 }

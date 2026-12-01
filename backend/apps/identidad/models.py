@@ -78,11 +78,13 @@ class AsignacionRol(ModeloBase, ConVigencia):
 
 
 class DesafioVerificacion(ModeloBase):
-    """Código de verificación enviado por correo (acceso o recuperación de contraseña).
+    """Código de verificación enviado por correo (acceso, recuperación o activación de cuenta).
 
     Reglas en docs/LOGIN_CONTRATO.md. El código nunca se guarda en claro: solo ``codigo_hash``.
     ``usuario`` es nulo en los desafíos «vacíos» de recuperación (correo que no existe): esos
     nunca aceptan un código, pero responden igual para no revelar qué cuentas existen.
+    ``password_pendiente`` solo se usa en la activación: guarda el *hash* de la contraseña que eligió
+    la persona hasta que confirma el código; al usarse se vacía.
     """
 
     usuario = models.ForeignKey(
@@ -91,6 +93,7 @@ class DesafioVerificacion(ModeloBase):
     proposito = models.CharField(max_length=20, choices=Proposito.choices)
     correo = models.CharField(max_length=254)  # tal como se pidió (normalizado)
     codigo_hash = models.CharField(max_length=128, blank=True)
+    password_pendiente = models.CharField(max_length=128, blank=True, default="")
     creado_en = models.DateTimeField()
     enviado_en = models.DateTimeField()
     expira_en = models.DateTimeField()

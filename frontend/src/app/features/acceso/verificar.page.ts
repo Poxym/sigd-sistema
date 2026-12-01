@@ -8,7 +8,10 @@ import { falloDeCodigo, leerError } from './comun/errores';
 import { EstadoDesafio } from './comun/estado-desafio';
 import { MarcoAcceso } from './comun/marco-acceso';
 
-/** Paso 2 del acceso: el código de 6 dígitos que llegó al correo. Al verificarlo se inicia la sesión. */
+/**
+ * Pantalla del código de 6 dígitos que llegó al correo. Sirve para el acceso (/acceso/verificar) y para
+ * activar la cuenta (/acceso/activar/verificar): en los dos casos, al verificarlo se inicia la sesión.
+ */
 @Component({
   selector: 'sigd-verificar',
   imports: [ReactiveFormsModule, MarcoAcceso, CampoCodigo, EstadoDesafio],
@@ -22,6 +25,8 @@ export class VerificarPage {
   private estado = viewChild(EstadoDesafio);
 
   protected desafio = this.sesion.desafio;
+  /** El desafío se lee una vez: al terminar, el servicio lo limpia y el texto no debe cambiar. */
+  protected activacion = this.desafio()?.proposito === 'ACTIVACION';
   protected form = inject(FormBuilder).nonNullable.group({ codigo: '' });
   private get codigo() { return this.form.controls.codigo; }
   protected enviando = signal(false);
@@ -47,7 +52,8 @@ export class VerificarPage {
       return;
     }
     this.enviando.set(true);
-    this.sesion.verificarCodigo(this.codigo.value).subscribe({
+    const verificar = this.activacion ? this.sesion.activarCuenta(this.codigo.value) : this.sesion.verificarCodigo(this.codigo.value);
+    verificar.subscribe({
       next: () => this.router.navigateByUrl(this.sesion.rutaInicial()),
       error: (e) => {
         this.enviando.set(false);
@@ -79,6 +85,6 @@ export class VerificarPage {
 
   protected volver(): void {
     this.sesion.olvidarDesafio();
-    this.router.navigateByUrl('/acceso');
+    this.router.navigateByUrl(this.activacion ? '/acceso/activar' : '/acceso');
   }
 }

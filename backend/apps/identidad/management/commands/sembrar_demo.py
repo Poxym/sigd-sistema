@@ -15,10 +15,19 @@ CUENTAS = [
     ("001", "administracion@unistmo.example", "Carlos", "Mendoza", ["ADMINISTRADOR"]),
     ("000", "coordinacion.sigd@unistmo.example", "Coordinación", "SIGD", ["ADMINISTRADOR", "JEFE_CARRERA"]),
 ]
+# Cuenta dada de alta pero sin contraseña: sirve para probar «Activar cuenta».
+PENDIENTE = ("301", "diana.cruz@unistmo.example", "Diana", "Cruz", ["DOCENTE"])
 
 
 class Command(BaseCommand):
     help = "Crea cuentas y un periodo de demostración (idempotente)."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reiniciar-pendiente",
+            action="store_true",
+            help=f"Vuelve a dejar sin contraseña a {PENDIENTE[1]} para probar otra vez la activación.",
+        )
 
     def handle(self, *args, **opts):
         if not settings.DEBUG:
@@ -37,6 +46,19 @@ class Command(BaseCommand):
             for codigo in roles:
                 rol, _ = Rol.objects.get_or_create(codigo=codigo, defaults={"nombre": codigo.replace("_", " ").title()})
                 AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": date(2026, 1, 1)})
+        num, correo, nombres, apellido, roles = PENDIENTE
+        u, creado = Usuario.objects.get_or_create(
+            numero_empleado=num, defaults={"correo": correo, "nombres": nombres, "primer_apellido": apellido}
+        )
+        if creado or opts["reiniciar_pendiente"]:
+            u.correo, u.is_active = correo, True
+            u.set_unusable_password()  # dada de alta, falta que la persona la active
+            u.save()
+        for codigo in roles:
+            rol, _ = Rol.objects.get_or_create(codigo=codigo, defaults={"nombre": codigo.replace("_", " ").title()})
+            AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": date(2026, 1, 1)})
         Periodo.objects.get_or_create(clave="2026-2027 A", defaults={"inicio": date(2026, 8, 10), "fin": date(2026, 12, 4)})
         self.stdout.write(self.style.SUCCESS(f"Listo. Entra con el correo de la cuenta y la contraseña {CLAVE}"))
         self.stdout.write("El código de verificación llega por correo: terminal de runserver o Mailpit (http://localhost:8025).")
+        estado = "pendiente de activar" if not u.has_usable_password() else "ya activada"
+        self.stdout.write(f"Cuenta para probar «Activar cuenta»: {correo} ({estado}).")

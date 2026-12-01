@@ -27,6 +27,7 @@ from .. import servicios
 from ..repositorios import RepositorioUsuariosDjango
 from .serializers import (
     AccesoSerializer,
+    ActivacionSerializer,
     DesafioIdSerializer,
     RecuperacionSerializer,
     RestablecerSerializer,
@@ -142,6 +143,27 @@ class RecuperacionView(VistaAccesoPublica):
     def post(self, request):
         d = _validar(RecuperacionSerializer, request.data)
         return _desafio(servicios.crear_servicio_acceso().solicitar_recuperacion(d["correo"]))
+
+
+class ActivacionView(VistaAccesoPublica):
+    """Activar cuenta, paso 1: correo + contraseña elegida → desafío y código al correo.
+    Responde igual exista o no la cuenta (o si ya estaba activada)."""
+
+    throttle_scope = "identidad_recuperacion"
+
+    def post(self, request):
+        d = _validar(ActivacionSerializer, request.data)
+        return _desafio(servicios.crear_servicio_acceso().solicitar_activacion(d["correo"], d["password"]))
+
+
+class VerificarActivacionView(VistaAccesoPublica):
+    """Activar cuenta, paso 2: código correcto → guarda la contraseña, inicia sesión y responde el perfil."""
+
+    def post(self, request):
+        d = _validar(VerificarSerializer, request.data)
+        usuario = servicios.crear_servicio_acceso().activar_cuenta(d["desafio_id"], d["codigo"])
+        login(request, usuario, backend=BACKEND_AUTENTICACION)
+        return Response(asdict(_servicio_sesion().perfil(usuario)))
 
 
 class RestablecerView(VistaAccesoPublica):

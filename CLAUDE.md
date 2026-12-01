@@ -58,7 +58,7 @@ Reglas que no se rompen:
 
 1. **Pruebas.**
    ```bash
-   cd backend && python manage.py test        # backend
+   cd backend && python manage.py test --settings=config.settings.test   # backend (base en memoria; sin Docker ni PostgreSQL)
    cd frontend && npm test                    # frontend
    cd frontend && npm run build               # que compile
    ```

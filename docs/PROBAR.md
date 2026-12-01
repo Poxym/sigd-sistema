@@ -10,6 +10,7 @@ Se entra con **correo institucional + contraseña** y luego un **código de 6 d�
 | `luis.lopez@unistmo.example` | Plan, Informe y Reportes (docente + jefatura) |
 | `ana.ramirez@unistmo.example` | Plan e Informe (docente) |
 | `vicerrectoria@unistmo.example` | Solo Reportes (entra directo, sin selector) |
+| `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar cuenta» (en `/acceso`, «¿Primera vez en el SIGD?»). Para volver a dejarla pendiente: `python manage.py sembrar_demo --reiniciar-pendiente` |
 
 **¿Dónde veo el código?**
 
@@ -89,11 +90,11 @@ npm start
 ## Pruebas automáticas
 
 ```bash
-# Backend (7 pruebas)
+# Backend (57 pruebas)
 docker compose exec backend python manage.py test --settings=config.settings.test
 # sin Docker: cd backend && python manage.py test --settings=config.settings.test
 
-# Frontend (5 pruebas)
+# Frontend (44 pruebas)
 cd frontend && npx ng test --watch=false
 ```
 

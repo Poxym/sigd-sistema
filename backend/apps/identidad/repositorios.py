@@ -16,6 +16,9 @@ class RepositorioUsuarios(Protocol):
     def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]: ...
     def codigos_de_rol_vigentes(self, usuario_id: str, fecha: date) -> list[str]: ...
     def guardar_contrasena(self, usuario: Usuario, password: str) -> None: ...
+    def guardar_hash_contrasena(self, usuario: Usuario, password_hash: str) -> None:
+        """Guarda una contraseña que ya viene cifrada (la de la activación)."""
+        ...
 
 
 class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
@@ -32,6 +35,10 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
 
     def guardar_contrasena(self, usuario: Usuario, password: str) -> None:
         usuario.set_password(password)
+        usuario.save(update_fields=["password"])
+
+    def guardar_hash_contrasena(self, usuario: Usuario, password_hash: str) -> None:
+        usuario.password = password_hash
         usuario.save(update_fields=["password"])
 
 
@@ -51,6 +58,10 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
 
     def guardar_contrasena(self, usuario, password):
         usuario.set_password(password)
+        self._datos[usuario.id] = usuario
+
+    def guardar_hash_contrasena(self, usuario, password_hash):
+        usuario.password = password_hash
         self._datos[usuario.id] = usuario
 
 
