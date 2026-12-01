@@ -16,6 +16,13 @@ with psycopg.connect(os.environ['DATABASE_URL']) as db:
         assert cols=={c['name'] for c in table['columns']}, (table['name'],cols)
     assert db.execute("SELECT to_regclass('sigd_control.django_migrations')").fetchone()[0]
     assert not db.execute("SELECT to_regclass('public.django_migrations')").fetchone()[0]
+    actual=set(db.execute("""SELECT tc.table_name,kcu.column_name,ccu.table_name
+        FROM information_schema.table_constraints tc
+        JOIN information_schema.key_column_usage kcu ON tc.constraint_name=kcu.constraint_name AND tc.constraint_schema=kcu.constraint_schema
+        JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name=tc.constraint_name AND ccu.constraint_schema=tc.constraint_schema
+        WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema='public'""").fetchall())
+    expected={(t['name'],c['name'],c['ref']) for t in data['tables'] for c in t['columns'] if c['ref']}
+    assert actual==expected, ('FK discrepantes',actual^expected)
     assert 'employee_number' in {r[0] for r in db.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='users'")}
-print('58 tablas, 90 FK declaradas; contrato idéntico; migraciones Django aisladas de public.')
+print('58 tablas, 90 FK físicas verificadas; contrato idéntico; migraciones Django aisladas de public.')
 print('SHA256',hashlib.sha256(schema).hexdigest())

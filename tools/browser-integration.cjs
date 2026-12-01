@@ -17,7 +17,7 @@ const fs=require('node:fs');
  await frame.getByRole('button',{name:'Crear mi plan',exact:true}).click();
  await frame.getByRole('heading',{name:'Docencia',exact:true}).waitFor();
  await frame.locator('#ni').getByRole('button',{name:'Tutorías'}).click();
- await frame.getByRole('heading',{name:'Tutorías'}).waitFor();
+ await frame.getByRole('heading',{name:'Tutorías',exact:true}).waitFor();
  await frame.locator('#ni').getByRole('button',{name:'Docencia'}).click();
  await frame.getByRole('heading',{name:'Docencia',exact:true}).waitFor();
  fs.mkdirSync('evidence-browser',{recursive:true});
