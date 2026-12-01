@@ -371,6 +371,10 @@ class ServicioUsuarios:
         usuario.set_unusable_password()  # se activa en «Activar mi cuenta»
         return self.usuarios.crear_con_rol(usuario, rol_elegido, hoy)
 
+    def roles_vigentes(self, usuario: Usuario) -> list[str]:
+        """Códigos de los roles que la cuenta tiene hoy (para responder a la API)."""
+        return self.usuarios.codigos_de_rol_vigentes(usuario.id, self.hoy())
+
 
 def crear_servicio_usuarios() -> ServicioUsuarios:
     """Fábrica con el repositorio Django."""

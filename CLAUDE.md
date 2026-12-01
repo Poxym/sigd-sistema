@@ -53,7 +53,7 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 | Administración (6 pantallas) | 🟡 Funciona, pero **guarda en el navegador (localStorage), no en Django** | `modulos/administracion/` (se compila con `npm run build:sigd`), montaje en `features/administracion/integracion/` |
 | Plan, Informe y Reportes | ⚪ Solo rutas con «pendiente» | `features/plan-trabajo/`, `features/informe-actividades/`, `features/reportes/` |
 | Las otras 9 apps de Django (`plan_trabajo`, `informe`, `reportes`, `catalogo`, `documentos`, …) | ⚪ Solo esqueleto: sin modelos, API ni pruebas | `backend/apps/<app>/` |
-| Alta de usuarios desde Administración | ⚪ No hay API todavía. Hoy se da de alta con `create_user(correo, None, …)` desde `manage.py shell` | — |
+| Alta de usuarios desde Administración | 🟡 La API `POST /api/identidad/usuarios/` existe, con pruebas; la pantalla de `modulos/administracion` todavía guarda en el navegador | `backend/apps/identidad/`, contrato en `docs/USUARIOS_CONTRATO.md` |
 | Versión Node (sistema anterior) | Convive, no se mezcla | `src/`, `public/`, `test/` en la raíz y `README-node.md` |
 
 **Datos para probar:** `python manage.py sembrar_demo` crea las cuentas demo (contraseña `Unistmo#2026`). Entre ellas está `diana.cruz@unistmo.example`, que no tiene contraseña para que se pueda probar la activación; en desarrollo vuelve sola a «sin activar» cada 10 minutos. Los pasos están en `docs/PROBAR.md`.
@@ -96,7 +96,7 @@ Antes de un cambio grande, lee lo que aplique:
 | `docs/FLUJO_TRABAJO.md` | Ramas, commits y revisión |
 | `docs/DECISIONES.md` | Por qué se eligió cada cosa |
 | `docs/LOGIN_CONTRATO.md` | API de inicio de sesión, código y recuperación |
-| `docs/USUARIOS_CONTRATO.md` | API de alta de usuarios (`POST /api/identidad/usuarios/`), en construcción |
+| `docs/USUARIOS_CONTRATO.md` | API de alta de usuarios (`POST /api/identidad/usuarios/`) |
 | `docs/PROBAR.md` | Cómo levantar y probar el sistema |
 
 Reglas que no se rompen:

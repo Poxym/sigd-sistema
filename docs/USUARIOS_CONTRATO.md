@@ -70,6 +70,8 @@ class ServicioUsuarios:
         primer_apellido: str = "", segundo_apellido: str = "",
     ) -> Usuario: ...
 
+    def roles_vigentes(self, usuario: Usuario) -> list[str]: ...   # para el campo «roles» de la respuesta
+
 def crear_servicio_usuarios() -> ServicioUsuarios: ...   # con el repositorio Django
 ```
 
@@ -102,6 +104,9 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
   ```
 
 - Reglas de negocio: **422** con la tabla de arriba.
+- Por ahora solo `POST`: un `GET` responde **405**.
+- Un número de empleado vacío o solo con espacios es «falta un campo» (**400**), no la regla de solo dígitos (422):
+  el serializer recorta los espacios antes de llegar al servicio.
 
 ### JSON `AltaUsuario` (entrada)
 

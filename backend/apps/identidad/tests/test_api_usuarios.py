@@ -1,0 +1,161 @@
+"""API del alta de usuarios, de punta a punta: vista → ServicioUsuarios → repositorio Django → BD de prueba
+(docs/USUARIOS_CONTRATO.md). Las reglas una por una se prueban sin BD en test_usuarios.py."""
+from datetime import date
+
+from django.core import mail
+from django.core.cache import cache
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from ..models import AsignacionRol, Rol, Usuario
+from .test_api_acceso import codigo_del_ultimo_correo
+
+BACKEND = "django.contrib.auth.backends.ModelBackend"
+ALTA = {
+    "numero_empleado": "302",
+    "nombres": "Elena",
+    "primer_apellido": "Martínez",
+    "segundo_apellido": "",
+    "correo": "Elena.Martinez@unistmo.example",
+    "rol": "DOCENTE",
+}
+
+
+class AltaUsuarioApiTest(TestCase):
+    def setUp(self):
+        cache.clear()  # el límite por IP de activacion/ vive en la caché
+        mail.outbox = []
+        self.docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
+        administrador = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        self.admin = self._cuenta("001", "administracion@unistmo.example", administrador)
+        self.profe = self._cuenta("209", "ana.ramirez@unistmo.example", self.docente)
+        self.c = APIClient()
+
+    @staticmethod
+    def _cuenta(numero, correo, rol):
+        u = Usuario.objects.create_user(correo, "Unistmo#2026", numero_empleado=numero, nombres="Persona")
+        AsignacionRol.objects.create(usuario=u, rol=rol, inicio=date(2026, 1, 1))
+        return u
+
+    def alta(self, cliente=None, **cambios):
+        return (cliente or self.c).post(reverse("usuarios"), {**ALTA, **cambios}, format="json")
+
+    def como_admin(self):
+        self.c.force_login(self.admin, backend=BACKEND)
+
+    # ------------------------------------------------------------ alta correcta
+
+    def test_administracion_da_de_alta_y_responde_201(self):
+        self.como_admin()
+        r = self.alta()
+        self.assertEqual(r.status_code, 201, r.content)
+        cuerpo = r.json()
+        self.assertTrue(cuerpo.pop("id"))
+        self.assertEqual(
+            cuerpo,
+            {
+                "numero_empleado": "302",
+                "nombres": "Elena",
+                "primer_apellido": "Martínez",
+                "segundo_apellido": "",
+                "nombre_completo": "Elena Martínez",
+                "correo": "elena.martinez@unistmo.example",
+                "activo": True,
+                "pendiente_activacion": True,
+                "roles": ["DOCENTE"],
+            },
+        )
+        nuevo = Usuario.objects.get(numero_empleado="302")
+        self.assertFalse(nuevo.has_usable_password())
+        self.assertEqual(AsignacionRol.objects.get(usuario=nuevo).rol, self.docente)
+
+    def test_la_respuesta_nunca_incluye_la_contrasena(self):
+        self.como_admin()
+        r = self.alta()
+        self.assertNotIn("password", r.json())
+        self.assertNotIn("pbkdf2", r.content.decode())
+
+    def test_apellidos_se_pueden_omitir(self):
+        self.como_admin()
+        datos = {k: v for k, v in ALTA.items() if k not in ("primer_apellido", "segundo_apellido")}
+        r = self.c.post(reverse("usuarios"), datos, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["nombre_completo"], "Elena")
+
+    def test_la_cuenta_nueva_se_activa_y_entra(self):
+        """El alta encaja con «Activar mi cuenta»: código por correo, contraseña nueva y acceso."""
+        self.como_admin()
+        self.assertEqual(self.alta().status_code, 201)
+        anonimo = APIClient()
+        d = anonimo.post(reverse("activacion"), {"correo": "elena.martinez@unistmo.example"}, format="json").json()
+        r = anonimo.post(
+            reverse("activacion-activar"),
+            {"desafio_id": d["desafio_id"], "codigo": codigo_del_ultimo_correo(), "password": "MiClaveSegura#2027"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 204, r.content)
+        r = anonimo.post(reverse("acceso"), {"correo": "elena.martinez@unistmo.example", "password": "MiClaveSegura#2027"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["modulos"], ["plan", "informe"])
+
+    # ------------------------------------------------------------ permisos
+
+    def test_sin_sesion_responde_403_y_no_guarda(self):
+        self.assertEqual(self.alta().status_code, 403)
+        self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
+
+    def test_sin_acceso_al_modulo_admin_responde_403_y_no_guarda(self):
+        self.c.force_login(self.profe, backend=BACKEND)
+        self.assertEqual(self.alta().status_code, 403)
+        self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
+
+    def test_sin_token_csrf_responde_403(self):
+        c = APIClient(enforce_csrf_checks=True)
+        c.force_login(self.admin, backend=BACKEND)
+        self.assertEqual(self.alta(c).status_code, 403)
+        self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
+
+    def test_con_cookie_y_cabecera_csrf(self):
+        c = APIClient(enforce_csrf_checks=True)
+        c.force_login(self.admin, backend=BACKEND)
+        token = c.get(reverse("sesion")).cookies["csrftoken"].value
+        r = c.post(reverse("usuarios"), ALTA, format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_solo_acepta_post(self):
+        self.como_admin()
+        self.assertEqual(self.c.get(reverse("usuarios")).status_code, 405)
+
+    # ------------------------------------------------------------ errores
+
+    def test_forma_incorrecta_responde_400_con_los_campos(self):
+        self.como_admin()
+        r = self.alta(correo="no-es-correo", nombres="")
+        self.assertEqual(r.status_code, 400)
+        cuerpo = r.json()
+        self.assertEqual((cuerpo["codigo"], cuerpo["mensaje"]), ("datos_invalidos", "Revisa los datos enviados."))
+        self.assertEqual(set(cuerpo["detalle"]["campos"]), {"correo", "nombres"})
+
+    def test_falta_un_campo_obligatorio(self):
+        self.como_admin()
+        datos = {k: v for k, v in ALTA.items() if k != "rol"}
+        r = self.c.post(reverse("usuarios"), datos, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("rol", r.json()["detalle"]["campos"])
+
+    def test_correo_repetido_responde_422(self):
+        self.como_admin()
+        r = self.alta(correo="ANA.Ramirez@unistmo.example")
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(
+            r.json(),
+            {"codigo": "regla_negocio", "mensaje": "El correo institucional ya está registrado.", "detalle": {"campo": "correo"}},
+        )
+
+    def test_segunda_administracion_responde_422(self):
+        self.como_admin()
+        r = self.alta(rol="ADMINISTRADOR")
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(r.json()["detalle"], {"campo": "rol"})
+        self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
