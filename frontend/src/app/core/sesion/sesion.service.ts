@@ -47,6 +47,7 @@ export class SesionService {
     return this.repo.iniciar(c).pipe(
       tap((p) => {
         this._perfil.set(p);
+        this.cargada = true;
         this.accesoPendiente = p.numero_empleado;
       }),
     );
@@ -68,6 +69,8 @@ export class SesionService {
 
   limpiar(): void {
     this._perfil.set(null);
+    this.cargada = true;
+    this.accesoPendiente = null;
   }
 
   /** Texto bajo el nombre del usuario (U.r en el prototipo): «Docente», «Jefe de carrera», «Todos los módulos»… */
@@ -89,6 +92,7 @@ export class SesionService {
   rutaInicial(): string {
     const mods = this.modulos();
     if (!this.autenticado()) return '/acceso';
+    if (this._perfil()?.must_change) return '/cambiar-clave';
     return mods.length === 1 ? `/${mods[0].ruta}` : '/modulos';
   }
 }

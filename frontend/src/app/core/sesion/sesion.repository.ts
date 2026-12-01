@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, of, throwError } from 'rxjs';
+import { Observable, map, of, throwError, switchMap } from 'rxjs';
 import { API } from '../http/api';
 import { Credenciales, Perfil } from './perfil.model';
 
@@ -20,7 +20,7 @@ export class SesionHttpRepository extends SesionRepository {
     return this.http.get<Perfil | null>(this.url, { observe: 'response' }).pipe(map((r) => (r.status === 204 ? null : r.body)));
   }
   iniciar(c: Credenciales) {
-    return this.http.post<Perfil>(this.url, c);
+    return this.actual().pipe(switchMap(() => this.http.post<Perfil>(this.url, c)));
   }
   cerrar() {
     return this.http.delete<void>(this.url);

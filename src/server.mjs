@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {uuid7 as randomUUID} from './ids.mjs';
 import {SQLiteRepository} from './repository.mjs';
 import {Service,DomainError,validateRelations} from './service.mjs';
 import {seed} from './seed.mjs';
@@ -26,7 +26,8 @@ async function handler(req,res){
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');
  try{
   const url=new URL(req.url,'http://localhost'),route=url.pathname,method=req.method;
-  if(route==='/api/health')return json(res,200,{ok:true,provider:process.env.DB_PROVIDER||'sqlite',schemaVersion:schema.version});
+  if(route==='/api/health')return json(res,200,await transaction(()=>({ok:true,provider:process.env.DB_PROVIDER||'sqlite',schemaVersion:schema.version})));
+   if(route==='/api/periods'&&method==='GET')return json(res,200,await transaction(s=>{current(s,req);return s.periods}));
   if(route.startsWith('/api/')){
    if(!['GET','HEAD'].includes(method))checkOrigin(req);
    if(route==='/api/login'&&method==='POST'){

@@ -11,12 +11,14 @@ const CLAVE = 'sigd.nav.col';
   selector: 'sigd-shell',
   imports: [RouterOutlet, BarraSuperior, MenuLateral],
   template: `
+    @if (modulo() === 'plan') { <router-outlet /> } @else {
     <div class="app" [class.col]="colapsado()" [class.open]="abierto()" [attr.data-mod]="modulo()">
       <sigd-barra-superior [desplazado]="desplazado()" (abrirMenu)="abierto.set(true)" />
       <sigd-menu-lateral [colapsado]="colapsado()" (alternar)="alternar()" (navegar)="abierto.set(false)" />
       <main id="mn"><router-outlet /></main>
     </div>
     @if (abierto()) { <div class="scrim" (click)="abierto.set(false)"></div> }
+    }
   `,
 })
 export class Shell {
