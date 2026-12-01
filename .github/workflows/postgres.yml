@@ -1,0 +1,52 @@
+name: Integración PostgreSQL
+on: [push, pull_request]
+jobs:
+  postgres-django:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: sigd, POSTGRES_USER: sigd, POSTGRES_PASSWORD: prueba-ci-sigd }
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready -U sigd -d sigd" --health-interval=5s --health-retries=10
+    env:
+      DATABASE_URL: postgresql://sigd:prueba-ci-sigd@127.0.0.1:5432/sigd
+      DB_PROVIDER: postgres
+      POSTGRES_DB: sigd
+      POSTGRES_USER: sigd
+      POSTGRES_PASSWORD: prueba-ci-sigd
+      POSTGRES_HOST: 127.0.0.1
+      DJANGO_DB_SCHEMA: sigd_control
+      DJANGO_DEBUG: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: sistema }
+      - uses: actions/checkout@v4
+        with:
+          repository: Poxym/sigd-postgres
+          ref: 87f58b94519781d596e95e6d586f6c7a9a4d8c8c
+          path: sigd-postgres
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: npm ci
+        working-directory: sigd-postgres
+      - run: npm run migrate && npm run migrate
+        working-directory: sigd-postgres
+      - run: npm ci
+        working-directory: sistema
+      - run: pip install -r requirements/dev.txt
+        working-directory: sistema/backend
+      - run: python manage.py migrate --noinput
+        working-directory: sistema/backend
+      - name: Contrato de esquema e independencia de los esquemas
+        run: python sistema/tools/check_contract.py sigd-postgres
+      - run: npm run test:provider
+        working-directory: sistema
+      - run: python manage.py test --verbosity=2
+        working-directory: sistema/backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SIGD_TEST_DB_PROVIDER: postgres
+

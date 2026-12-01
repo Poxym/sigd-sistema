@@ -24,7 +24,7 @@ class IntegracionPlanTest(SimpleTestCase):
             s.bind(('127.0.0.1',0))
             port=s.getsockname()[1]
         cls.origin=f'http://127.0.0.1:{port}'
-        env={**os.environ,'DB_PROVIDER':'sqlite','SIGD_DEMO':'1','PORT':str(port),'HOST':'127.0.0.1','DATA_DIR':cls.tmp.name}
+        env={**os.environ,'DB_PROVIDER':os.environ.get('SIGD_TEST_DB_PROVIDER','sqlite'),'SIGD_DEMO':'1','PORT':str(port),'HOST':'127.0.0.1','DATA_DIR':cls.tmp.name}
         project=Path(__file__).resolve().parents[4]
         cls.process=subprocess.Popen(['node','--import','./test/fixed-clock.mjs','src/server.mjs'],cwd=project,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         cls.override=override_settings(SIGD_DOMAIN_URL=cls.origin)
@@ -179,3 +179,16 @@ class IntegracionPlanTest(SimpleTestCase):
         with override_settings(SIGD_DOMAIN_URL='http://127.0.0.1:1'):
             self.assertEqual(Client().get('/api/identidad/sesion/').status_code,503)
 
+
+    def test_periodos_conservan_contrato_angular_y_permisos(self):
+        c,_=self.cliente('209')
+        data={'clave':'2030-2031 A','inicio':'2030-08-01','fin':'2030-12-01'}
+        self.assertEqual(self.post(c,'/api/estructura/periodos/',data).status_code,403)
+        admin,_=self.cliente('001')
+        created=self.post(admin,'/api/estructura/periodos/',data)
+        self.assertEqual(created.status_code,201,created.content)
+        self.assertEqual(created.json()['clave'],data['clave'])
+        self.assertEqual(created.json()['id'][14],'7')
+        data['clave']='2030-2031 B'
+        self.assertEqual(self.post(admin,'/api/estructura/periodos/',data).status_code,422)
+        self.assertTrue(any(p['id']==created.json()['id'] for p in c.get('/api/estructura/periodos/').json()))
