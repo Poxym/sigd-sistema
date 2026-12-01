@@ -1,0 +1,122 @@
+# Reporte de cambios
+
+Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
+
+---
+
+## 2026-11-30 · Inicio de sesión por correo con código de verificación
+
+Rama `login-correo-verificacion`, que sale de `main` (56e7aaf). El trabajo se repartió entre tres agentes que siguieron un mismo contrato, [`docs/LOGIN_CONTRATO.md`](LOGIN_CONTRATO.md), y después se integró y probó de punta a punta.
+
+### Qué cambia para quien usa el sistema
+
+| Antes | Ahora |
+|---|---|
+| Se entraba con número de empleado **o** correo, más la contraseña | Se entra **solo con el correo institucional** y la contraseña |
+| Con la contraseña correcta ya se entraba | Después llega un **código de 6 dígitos al correo**: dura **15 minutos** y admite **3 intentos**. Al tercer error se bloquea y hay que empezar de nuevo |
+| No había forma de recuperar la contraseña | **«¿Olvidaste tu contraseña?»**: se escribe el correo, llega un código y se captura junto con la contraseña nueva |
+| — | El código se puede **reenviar** un minuto después del último envío, hasta 3 veces. Cada reenvío trae un código nuevo, vuelve a dar 15 minutos y 3 intentos |
+| — | La recuperación responde igual exista o no el correo, para no revelar qué cuentas existen |
+
+**¿Dónde llega el código?** Sin Docker aparece en la terminal de `python manage.py runserver`. Con Docker llega a Mailpit (http://localhost:8025). En `npm run start:demo` siempre es `246810`.
+
+### Quién hizo qué
+
+| Agente | Parte | Reporte detallado |
+|---|---|---|
+| Coordinación | Contrato compartido (`LOGIN_CONTRATO.md`, `dominio_acceso.py`, tipos de `perfil.model.ts`), integración, prueba de punta a punta, documentación y este reporte | — |
+| **Mari** | Backend: el modelo del código, los repositorios, el correo, el servicio de acceso y recuperación, y sus pruebas | [reporte-cambios/mari.md](reporte-cambios/mari.md) |
+| **Mateo** | La conexión: la API de Django, la configuración del correo, Mailpit, el repositorio y el servicio de sesión de Angular, y el interceptor | [reporte-cambios/mateo.md](reporte-cambios/mateo.md) |
+| **Agente de Front** | Las cuatro pantallas de acceso, los componentes comunes, las rutas y los guards | [reporte-cambios/front.md](reporte-cambios/front.md) |
+
+### Archivos
+
+**Backend** (`backend/`)
+| Archivo | Cambio |
+|---|---|
+| `apps/identidad/dominio_acceso.py` | **Nuevo.** Las reglas (15 min, 3 intentos, 60 s, 3 reenvíos), `DesafioEmitido` y los 7 errores del contrato |
+| `apps/identidad/models.py` | **Nuevo modelo** `DesafioVerificacion` (tabla `verification_challenges`) |
+| `apps/identidad/migrations/0003_desafios_verificacion.py` | **Nueva migración.** Hay que correr `python manage.py migrate` |
+| `apps/identidad/repositorios.py` | Repositorio de desafíos (Django y memoria); el de usuarios ahora busca por correo y guarda la contraseña |
+| `apps/identidad/correo.py` | **Nuevo.** Envío de correos con los textos del código |
+| `apps/identidad/servicios.py` | `ServicioAcceso` y `crear_servicio_acceso()` |
+| `apps/identidad/api/{serializers,views,urls}.py` | 6 endpoints nuevos. **`POST sesion/` ya no existe** (responde 405) |
+| `apps/identidad/management/commands/sembrar_demo.py` | Ajusta el correo de las cuentas demo y avisa dónde llega el código |
+| `apps/identidad/tests/test_acceso.py`, `test_api_acceso.py`, `test_sesion.py` | 40 pruebas nuevas o ajustadas (19 del servicio, 17 de la API y 4 de sesión) |
+| `config/settings/{base,dev,test,prod}.py` | El correo se configura por variables de entorno, validadores de contraseña, límite de solicitudes por IP |
+
+**Frontend** (`frontend/src/`)
+| Archivo | Cambio |
+|---|---|
+| `app/core/sesion/perfil.model.ts` | Tipos `CredencialesAcceso`, `Desafio` y `ErrorAcceso` |
+| `app/core/sesion/sesion.repository.ts` | Contrato, versión HTTP y versión en memoria (demo); se quitó el viejo `iniciar` |
+| `app/core/sesion/sesion.service.ts` | `desafio`, `iniciarAcceso`, `verificarCodigo`, `reenviarCodigo`, `solicitarRecuperacion`, `restablecerContrasena` y `olvidarDesafio` |
+| `app/core/http/errores.interceptor.ts` | Ya no saca al usuario por los errores propios del acceso |
+| `app/features/acceso/*` | `acceso`, `verificar`, `recuperar` y `restablecer`, más `comun/` (marco, campo del código, estado del desafío, guard y utilidades) |
+| `app/app.routes.ts` | Las 4 rutas bajo `/acceso` |
+| `styles/_sigd.scss` | Sección nueva al final: «Acceso: verificación y recuperación» |
+
+**Infraestructura y documentación**
+| Archivo | Cambio |
+|---|---|
+| `docker-compose.yml` | Servicio **Mailpit**: web en 8025 y SMTP en 1025 |
+| `.env.example` | Variables del correo y del límite por IP |
+| `docs/LOGIN_CONTRATO.md` | **Nuevo.** El contrato del acceso |
+| `docs/PROBAR.md`, `README.md` | Las cuentas ahora van por correo y se explica dónde ver el código |
+| `docs/reporte-cambios/` | Reportes de cada agente y capturas |
+
+### Seguridad
+- **El código nunca se guarda en claro.** Se guarda un HMAC-SHA256 hecho con `SECRET_KEY` y el id del desafío, y se compara en tiempo constante.
+- **Los intentos no se pueden saltar.** Restar un intento y marcar un código como usado se hace en la base de datos de forma atómica, así que dos peticiones simultáneas no pasan del límite.
+- **Un solo mensaje de error** («Correo o contraseña incorrectos») sirve para correo inexistente, cuenta inactiva o contraseña mala. Así no se puede adivinar cuál falló.
+- **CSRF obligatorio** en todo el flujo: sin la cookie y la cabecera `X-CSRFToken` responde 403.
+- **Límite por IP:** 10 solicitudes por minuto para entrar y 5 por minuto para recuperar. Al pasarse responde `429 demasiadas_solicitudes`.
+- **Contraseña nueva** revisada con los validadores de Django: mínimo 8 caracteres, que no sea común, que no sea solo números y que no se parezca al nombre o al correo.
+- Al restablecer la contraseña se anulan los demás códigos abiertos y se cierran las sesiones anteriores.
+
+### Verificación
+| Prueba | Resultado |
+|---|---|
+| Backend `manage.py test` | **44/44** |
+| `makemigrations --check` | Sin migraciones pendientes |
+| Frontend `ng test` | **36/36** (8 archivos) |
+| `ng build` de producción | Compila sin avisos (600 kB inicial) |
+| Sistema en Node `npm test` | 31 pasan y 2 se omiten, igual que antes |
+| **De punta a punta contra Django** (Chrome, con el correo por consola) | Contraseña mala → rechazada · código incorrecto → «Te quedan 2 intentos» · código correcto → entra · 3 errores → bloqueo · recuperar → contraseña débil rechazada con los mensajes de Django → contraseña nueva → aviso verde → entra con la nueva · correo inexistente → misma respuesta · móvil a 390 px sin desborde · 0 errores de JS |
+
+Capturas en `docs/reporte-cambios/capturas/`: las `0N-…` son del agente de Front (modo demo) y las `e2e-django-…` de la prueba contra el backend real.
+
+### Grafo del código (graphify)
+Lo regeneré con este cambio. Solo cubre el código: AST, sin IA y sin costo de tokens. `.graphifyignore` (nuevo, en la raíz) deja fuera el compilado de Administración, los `package-lock`, las capturas de las pruebas, el prototipo v17 y la versión Node.
+
+| | Antes del login | Ahora |
+|---|---|---|
+| Nodos · aristas | 1179 · 1843 | **1514 · 2711** |
+| Comunidades | 154 | 162, de ellas **14 nuevas del login** («Login · …») |
+| Nodos más conectados | `nxApp()`, `Periodo`, `enviarAcceso()` | `nxApp()` 49, `Usuario` 39, `@angular/core` 37, **`ServicioAcceso` 34**, `ServicioAccesoTest` 33, **`SesionService` 33** |
+| Importaciones circulares | Ninguna | Ninguna |
+
+El login ya es el centro del backend de identidad: `Usuario` pasó de 20 a 39 conexiones y `SesionService` de 19 a 33.
+
+### Cómo actualizar tu copia
+```powershell
+git pull
+cd backend
+.venv\Scripts\activate
+$env:DB_ENGINE="sqlite"
+python manage.py migrate        # crea la tabla de códigos
+python manage.py sembrar_demo
+python manage.py runserver      # el código del correo aparece en ESTA terminal
+```
+En otra terminal: `cd frontend` y `npm start`. Luego entra con `ana.ramirez@unistmo.example` / `Unistmo#2026`.
+
+### Pendientes y riesgos (de los tres reportes)
+| Tema | Detalle | Sugerencia |
+|---|---|---|
+| Correo dentro de la petición | Si el SMTP falla responde 500. Además, recuperar con un correo que sí existe tarda un poco más que con uno que no existe, y por ese tiempo se podría adivinar si la cuenta existe | Mandar el correo en segundo plano (cola de tareas) y responder `503 correo_no_disponible` |
+| Límite por IP en producción | La caché local de cada proceso multiplica el límite cuando hay varios workers | Usar Redis o la BD como caché y poner `SIGD_NUM_PROXIES=1` detrás de nginx |
+| Códigos vencidos | Se acumulan en la tabla | Una tarea programada de limpieza (ya hay índice en `expira_en`) |
+| Correos por cuenta | No hay límite de desafíos por correo; solo el límite por IP | Limitar por correo y hora |
+| Reenvío por propósito | `acceso/reenviar/` también acepta desafíos de recuperación. El impacto es bajo | Pasar el propósito a `reenviar_codigo` |
+| Recargar la página | En `verificar` y `restablecer`, al recargar se pierde el desafío y regresa a `/acceso` | Guardarlo en `sessionStorage` si se quiere conservar |
+| Sistema en Node | Sigue entrando con número de empleado y sin código. Este cambio es solo del esqueleto | Se retira cuando se migre |

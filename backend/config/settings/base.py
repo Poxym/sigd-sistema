@@ -108,4 +108,35 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "apps.core.api.errores.manejador_errores",
+    # Límite por IP de POST /api/identidad/acceso/ y /recuperacion/ (apps/identidad/api/views.py).
+    # Usa la caché de Django (CACHES): con varios procesos de gunicorn conviene una caché compartida.
+    "DEFAULT_THROTTLE_RATES": {
+        "identidad_acceso": env("SIGD_LIMITE_ACCESO", "10/min"),
+        "identidad_recuperacion": env("SIGD_LIMITE_RECUPERACION", "5/min"),
+    },
+    # Proxies delante de Django (nginx = 1) para tomar la IP real de X-Forwarded-For.
+    "NUM_PROXIES": int(env("SIGD_NUM_PROXIES")) if env("SIGD_NUM_PROXIES") else None,
 }
+
+# Contraseñas: validadores estándar de Django (se aplican al restablecer la contraseña).
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+     "OPTIONS": {"user_attributes": ("correo", "nombres", "primer_apellido", "segundo_apellido")}},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# Correo (códigos de verificación). El backend se elige por variable de entorno:
+#   dev  → consola por defecto (el código aparece en la terminal de runserver)
+#   test → locmem (django.core.mail.outbox)
+#   prod → SMTP con las variables EMAIL_* · en Docker de desarrollo, Mailpit (http://localhost:8025)
+EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "SIGD UNISTMO <no-responder@unistmo.example>")

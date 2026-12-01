@@ -47,3 +47,41 @@ a.ni[aria-current='page'] { color: var(--pon); }
   .mods button { min-width: 34px; padding: 0 5px; }
   header.top .btn.lo { padding: 0 10px; }
 }
+
+// ---- Acceso: verificación y recuperación ----
+// Pantallas /acceso/verificar, /acceso/recuperar y /acceso/restablecer (features/acceso/). Misma familia del
+// bloque «Acceso» del prototipo (.login, .entry-in, .fld, .fc, .notice…); aquí solo lo que no existía.
+.login {
+  .campo-codigo { display: block; }
+  .estado-desafio-host { display: flex; flex-direction: column; gap: 12px; }
+  .fe { display: flex; align-items: flex-start; gap: 4px;
+    &:empty { display: none; }
+    .ti { font-size: 16px; margin-top: 1px; } }
+  div.fe { flex-direction: column; gap: 2px; > span { display: flex; align-items: flex-start; gap: 4px; } }
+  .ayuda { font-size: 13px; line-height: 17px; color: var(--muted); }
+  .desc .correo { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+
+  // Código de 6 dígitos: grande, espaciado y con cifras tabulares para leerlo de un vistazo.
+  .codigo .fc { font-size: 24px; letter-spacing: .35em; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .codigo .fc::placeholder { color: var(--md-outline-variant); letter-spacing: .35em; }
+
+  // Intentos y cuenta regresiva: texto + ícono (no solo color); se marcan en ámbar cuando urgen.
+  .desafio-estado { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;
+    li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--md-shape-sm);
+      background: var(--ps); color: var(--pon); font-size: 13px; line-height: 17px; }
+    li.alerta { background: var(--warn-bg); color: var(--warn); }
+    .ti { font-size: 17px; }
+    .reloj { font-variant-numeric: tabular-nums; } }
+  .reenvio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    .btn { min-height: 44px; } }
+
+  // Avisos adicionales a .notice (que en el prototipo solo es de error).
+  .notice.ok { background: var(--ok-bg); color: var(--ok); }
+  .demo-nota { display: flex; align-items: center; gap: 8px; margin: -8px 0 0; padding: 8px 12px; border-radius: var(--md-shape-sm);
+    border: 1px dashed var(--md-outline-variant); color: var(--muted); font-size: 13px; line-height: 17px;
+    .ti { font-size: 17px; } b { color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .08em; } }
+
+  // «¿Olvidaste tu contraseña?» bajo la contraseña, y el botón secundario «Volver».
+  .lnote.olvido { align-self: flex-end; margin-top: -14px; color: var(--pon); font-weight: 600; }
+  .btn.volver { justify-content: center; min-height: 48px; text-decoration: none; }
+}

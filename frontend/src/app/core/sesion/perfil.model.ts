@@ -10,7 +10,36 @@ export interface Perfil {
   modulos: ModuloId[];
 }
 
-export interface Credenciales {
-  identificador: string; // número de empleado o correo institucional
+/** Primer paso del acceso: correo institucional y contraseña (docs/LOGIN_CONTRATO.md). */
+export interface CredencialesAcceso {
+  correo: string;
   password: string;
+}
+
+/** Desafío de verificación por código enviado al correo (acceso o recuperación de contraseña). */
+export interface Desafio {
+  desafio_id: string;
+  proposito: 'ACCESO' | 'RECUPERACION';
+  correo_enmascarado: string;
+  expira_en: string; // ISO 8601
+  intentos_restantes: number;
+  reenviar_desde: string; // ISO 8601
+  reenvios_restantes: number;
+  /** Solo lo llena el repositorio en memoria (modo demostración). */
+  codigo_demo?: string;
+}
+
+/** Cuerpo de error uniforme del backend. */
+export interface ErrorAcceso {
+  codigo:
+    | 'credenciales'
+    | 'desafio_invalido'
+    | 'codigo_incorrecto'
+    | 'codigo_expirado'
+    | 'intentos_agotados'
+    | 'reenvio_no_permitido'
+    | 'contrasena_invalida'
+    | string;
+  mensaje: string;
+  detalle?: { intentos_restantes?: number; segundos?: number; mensajes?: string[] };
 }

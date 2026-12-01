@@ -1,14 +1,23 @@
 # Cómo probar lo que hay
 
-Contraseña de todas las cuentas: `Unistmo#2026`
+Se entra con **correo institucional + contraseña** y luego un **código de 6 dígitos** que llega por correo
+(dura 15 minutos y tiene 3 intentos). Contraseña de todas las cuentas: `Unistmo#2026`
 
-| Cuenta | Qué ve |
+| Cuenta (correo) | Qué ve |
 |---|---|
-| `000` | Los 4 módulos (la mejor para revisar el marco) |
-| `001` | Solo Administración (Carlos Mendoza): las seis pantallas del módulo ya funcionan |
-| `118` | Plan, Informe y Reportes (docente + jefatura) |
-| `209` | Plan e Informe (docente) |
-| `100` | Solo Reportes (entra directo, sin selector) |
+| `coordinacion.sigd@unistmo.example` | Los 4 módulos (la mejor para revisar el marco) |
+| `administracion@unistmo.example` | Solo Administración (Carlos Mendoza): las seis pantallas del módulo ya funcionan |
+| `luis.lopez@unistmo.example` | Plan, Informe y Reportes (docente + jefatura) |
+| `ana.ramirez@unistmo.example` | Plan e Informe (docente) |
+| `vicerrectoria@unistmo.example` | Solo Reportes (entra directo, sin selector) |
+
+**¿Dónde veo el código?**
+
+| Cómo lo corres | Dónde aparece |
+|---|---|
+| Sin Docker (opción C) | En la **terminal donde corre `python manage.py runserver`**: sale el correo completo con el código en una línea sola |
+| Con Docker (opción A) | En **Mailpit**: http://localhost:8025 |
+| Solo frontend (`npm run start:demo`) | Siempre es `246810` y la pantalla te lo recuerda |
 
 ## Opción A · Todo con Docker (recomendada)
 
@@ -66,14 +75,16 @@ npm start
 
 ## Qué revisar
 
-1. **Acceso**: entra con `209` y con una contraseña equivocada (debe mostrar el error).
-2. **Selector de módulo**: con `000` o `118` aparece «Elija un módulo»; con `100` entra directo a Reportes.
+1. **Acceso**: entra con `ana.ramirez@unistmo.example` y una contraseña equivocada (debe mostrar el error). Luego con la correcta: te pide el código.
+1b. **Código**: escribe uno incorrecto (baja a «2 intentos»), luego el correcto (entras). Con 3 errores seguidos se bloquea y hay que volver a empezar. El reenvío se habilita al minuto.
+1c. **Recuperar contraseña**: «¿Olvidaste tu contraseña?» → correo → código + contraseña nueva → aviso verde en el acceso → entra con la nueva. Con un correo que no existe la pantalla responde igual (a propósito).
+2. **Selector de módulo**: con Coordinación o Luis aparece «Elija un módulo»; con Vicerrectoría entra directo a Reportes.
 3. **Marco**: cambia de módulo en la barra superior; el menú lateral cambia con él. Prueba «Ocultar menú» y recarga (recuerda la preferencia).
 4. **Celular**: en el navegador, F12 → modo dispositivo (390 px). El menú se abre con el botón ☰.
-5. **Roles en el menú**: en Plan, `209` ve «Mi plan» e «Historial»; `118` además ve «Bandeja de revisión».
-6. **Administración**: con `001` recorre las seis pantallas del menú. En Inicio, «Accesos hoy» debe contar tu acceso; al dar clic en una cifra (p. ej. «Usuarios activos») te lleva a esa pantalla y el menú lateral la marca. Sus datos se guardan en el navegador.
+5. **Roles en el menú**: en Plan, Ana (`ana.ramirez@…`) ve «Mi plan» e «Historial»; Luis (`luis.lopez@…`) además ve «Bandeja de revisión».
+6. **Administración**: con `administracion@…` recorre las seis pantallas del menú. En Inicio, «Accesos hoy» debe contar tu acceso; al dar clic en una cifra (p. ej. «Usuarios activos») te lleva a esa pantalla y el menú lateral la marca. Sus datos se guardan en el navegador.
 6b. **Ejemplo con API**: entra a http://localhost:4200/admin/periodos-api. Crea un periodo; luego otro con fechas encimadas: Django lo rechaza con «Las fechas se traslapan con otro periodo».
-7. **Permisos**: con `209` escribe a mano http://localhost:4200/admin/usuarios: te regresa al selector. Aunque se llame a la API directo, Django responde 403.
+7. **Permisos**: con Ana escribe a mano http://localhost:4200/admin/usuarios: te regresa al selector. Aunque se llame a la API directo, Django responde 403.
 
 ## Pruebas automáticas
 

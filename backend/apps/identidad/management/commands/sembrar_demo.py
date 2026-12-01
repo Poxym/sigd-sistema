@@ -30,8 +30,13 @@ class Command(BaseCommand):
             if creado:
                 u.set_password(CLAVE)
                 u.save()
+            elif u.correo != correo or not u.is_active:
+                # El acceso ahora es solo por correo: la cuenta demo debe tener su correo y estar activa.
+                u.correo, u.is_active = correo, True
+                u.save(update_fields=["correo", "is_active"])
             for codigo in roles:
                 rol, _ = Rol.objects.get_or_create(codigo=codigo, defaults={"nombre": codigo.replace("_", " ").title()})
                 AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": date(2026, 1, 1)})
         Periodo.objects.get_or_create(clave="2026-2027 A", defaults={"inicio": date(2026, 8, 10), "fin": date(2026, 12, 4)})
-        self.stdout.write(self.style.SUCCESS(f"Listo. Contraseña de todas las cuentas: {CLAVE}"))
+        self.stdout.write(self.style.SUCCESS(f"Listo. Entra con el correo de la cuenta y la contraseña {CLAVE}"))
+        self.stdout.write("El código de verificación llega por correo: terminal de runserver o Mailpit (http://localhost:8025).")
