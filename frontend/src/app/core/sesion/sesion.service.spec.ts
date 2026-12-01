@@ -34,31 +34,19 @@ describe('SesionService', () => {
   });
 
   async function entrar(correo: string) {
-    await firstValueFrom(s.iniciarAcceso({ correo, password: PASSWORD_DEMO }));
-    return firstValueFrom(s.verificarCodigo(CODIGO_DEMO));
+    return firstValueFrom(s.iniciarAcceso({ correo, password: PASSWORD_DEMO }));
   }
 
-  describe('acceso con código', () => {
-    it('correo + contraseña emite un desafío y aún no hay sesión', async () => {
-      const d = await firstValueFrom(s.iniciarAcceso({ correo: ` ${ANA.toUpperCase()} `, password: PASSWORD_DEMO }));
-      expect(d.proposito).toBe('ACCESO');
-      expect(d.correo_enmascarado).toBe('an***@unistmo.example');
-      expect(d.intentos_restantes).toBe(3);
-      expect(d.reenvios_restantes).toBe(3);
-      expect(Date.parse(d.expira_en) - ahora).toBe(15 * 60_000);
-      expect(d.codigo_demo).toBe(CODIGO_DEMO);
-      expect(s.desafio()).toEqual(d);
-      expect(s.autenticado()).toBe(false);
-    });
-
-    it('el código correcto inicia la sesión, limpia el desafío y avisa una vez a los módulos', async () => {
+  describe('iniciar sesión (sin código)', () => {
+    it('correo + contraseña inician la sesión directo y avisan una vez a los módulos', async () => {
       const avisos: unknown[] = [];
       const oyente = (e: Event) => avisos.push((e as CustomEvent).detail);
       document.addEventListener('sigd:sesion-iniciada', oyente);
-      const p = await entrar(ANA);
+      const p = await firstValueFrom(s.iniciarAcceso({ correo: ` ${ANA.toUpperCase()} `, password: PASSWORD_DEMO }));
       expect(p.nombre).toBe('Ana Ramírez');
       expect(s.autenticado()).toBe(true);
       expect(s.desafio()).toBeNull();
+      expect(await firstValueFrom(repo.actual())).toEqual(p); // queda guardada (como la cookie)
       s.avisarInicioDeSesion();
       s.avisarInicioDeSesion();
       document.removeEventListener('sigd:sesion-iniciada', oyente);
@@ -76,66 +64,16 @@ describe('SesionService', () => {
       expect(s.rutaInicial()).toBe('/reportes');
     });
 
-    it('ya no se entra por número de empleado', async () => {
+    it('no se entra por número de empleado', async () => {
       const e = await error(firstValueFrom(s.iniciarAcceso({ correo: '209', password: PASSWORD_DEMO })));
       expect(e.codigo).toBe('credenciales');
     });
 
-    it('rechaza contraseña incorrecta sin crear desafío', async () => {
+    it('rechaza contraseña incorrecta', async () => {
       const e = await error(firstValueFrom(s.iniciarAcceso({ correo: ANA, password: 'x' })));
       expect(e).toMatchObject({ status: 400, codigo: 'credenciales' });
       expect(e.mensaje).toBeTruthy();
-      expect(s.desafio()).toBeNull();
       expect(s.autenticado()).toBe(false);
-    });
-
-    it('código incorrecto descuenta intentos y al tercero bloquea', async () => {
-      await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }));
-      expect(await error(firstValueFrom(s.verificarCodigo('111111')))).toMatchObject({ status: 400, codigo: 'codigo_incorrecto', detalle: { intentos_restantes: 2 } });
-      expect(s.desafio()?.intentos_restantes).toBe(2);
-      await error(firstValueFrom(s.verificarCodigo('111111')));
-      expect(s.desafio()?.intentos_restantes).toBe(1);
-      expect(await error(firstValueFrom(s.verificarCodigo('111111')))).toMatchObject({ status: 429, codigo: 'intentos_agotados' });
-      expect(s.desafio()?.intentos_restantes).toBe(0);
-      // Ni el código correcto sirve ya.
-      expect((await error(firstValueFrom(s.verificarCodigo(CODIGO_DEMO)))).codigo).toBe('intentos_agotados');
-      expect(s.autenticado()).toBe(false);
-    });
-
-    it('el código vence a los 15 minutos', async () => {
-      await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }));
-      ahora += 15 * 60_000;
-      expect(await error(firstValueFrom(s.verificarCodigo(CODIGO_DEMO)))).toMatchObject({ status: 410, codigo: 'codigo_expirado' });
-    });
-
-    it('reenvío: espera 60 s, reinicia intentos y vencimiento, máximo 3', async () => {
-      await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }));
-      await error(firstValueFrom(s.verificarCodigo('111111')));
-      const pronto = await error(firstValueFrom(s.reenviarCodigo()));
-      expect(pronto).toMatchObject({ status: 429, codigo: 'reenvio_no_permitido', detalle: { segundos: 60 } });
-
-      for (const quedan of [2, 1, 0]) {
-        ahora += 61_000;
-        const d = await firstValueFrom(s.reenviarCodigo());
-        expect(d.reenvios_restantes).toBe(quedan);
-        expect(d.intentos_restantes).toBe(3);
-        expect(Date.parse(d.expira_en) - ahora).toBe(15 * 60_000);
-        expect(s.desafio()).toEqual(d);
-      }
-      ahora += 61_000;
-      expect(await error(firstValueFrom(s.reenviarCodigo()))).toMatchObject({ codigo: 'reenvio_no_permitido', detalle: { segundos: 0 } });
-      await firstValueFrom(s.verificarCodigo(CODIGO_DEMO));
-      expect(s.autenticado()).toBe(true);
-    });
-
-    it('sin desafío en curso, verificar falla como desafio_invalido', async () => {
-      expect((await error(firstValueFrom(s.verificarCodigo(CODIGO_DEMO)))).codigo).toBe('desafio_invalido');
-    });
-
-    it('olvidarDesafio descarta el desafío', async () => {
-      await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }));
-      s.olvidarDesafio();
-      expect(s.desafio()).toBeNull();
     });
 
     it('cerrar limpia perfil y sesión guardada', async () => {
@@ -145,6 +83,7 @@ describe('SesionService', () => {
       expect(await firstValueFrom(repo.actual())).toBeNull();
     });
   });
+
 
   describe('recuperación de contraseña', () => {
     it('responde con la misma forma exista o no la cuenta', async () => {
@@ -165,7 +104,6 @@ describe('SesionService', () => {
       expect(s.desafio()).toBeNull();
       expect((await error(firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO })))).codigo).toBe('credenciales');
       await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: 'Nueva#Clave2027' }));
-      await firstValueFrom(s.verificarCodigo(CODIGO_DEMO));
       expect(s.autenticado()).toBe(true);
     });
 
@@ -177,10 +115,53 @@ describe('SesionService', () => {
       await firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, 'Nueva#Clave2027'));
     });
 
-    it('un desafío de recuperación no sirve para entrar', async () => {
+    it('un desafío de recuperación no sirve para activar', async () => {
       await firstValueFrom(s.solicitarRecuperacion(ANA));
-      expect((await error(firstValueFrom(s.verificarCodigo(CODIGO_DEMO)))).codigo).toBe('desafio_invalido');
-      expect(s.autenticado()).toBe(false);
+      expect((await error(firstValueFrom(s.activarCuenta(CODIGO_DEMO, 'Nueva#Clave2027')))).codigo).toBe('desafio_invalido');
+    });
+
+    it('código incorrecto descuenta intentos y al tercero bloquea', async () => {
+      await firstValueFrom(s.solicitarRecuperacion(ANA));
+      const nueva = 'Nueva#Clave2027';
+      expect(await error(firstValueFrom(s.restablecerContrasena('111111', nueva)))).toMatchObject({ status: 400, codigo: 'codigo_incorrecto', detalle: { intentos_restantes: 2 } });
+      expect(s.desafio()?.intentos_restantes).toBe(2);
+      await error(firstValueFrom(s.restablecerContrasena('111111', nueva)));
+      expect(await error(firstValueFrom(s.restablecerContrasena('111111', nueva)))).toMatchObject({ status: 429, codigo: 'intentos_agotados' });
+      expect(s.desafio()?.intentos_restantes).toBe(0);
+      expect((await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, nueva)))).codigo).toBe('intentos_agotados');
+    });
+
+    it('el código vence a los 15 minutos', async () => {
+      await firstValueFrom(s.solicitarRecuperacion(ANA));
+      ahora += 15 * 60_000;
+      expect(await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, 'Nueva#Clave2027')))).toMatchObject({ status: 410, codigo: 'codigo_expirado' });
+    });
+
+    it('reenvío: espera 60 s, reinicia intentos y vencimiento, máximo 3', async () => {
+      await firstValueFrom(s.solicitarRecuperacion(ANA));
+      await error(firstValueFrom(s.restablecerContrasena('111111', 'Nueva#Clave2027')));
+      const pronto = await error(firstValueFrom(s.reenviarCodigo()));
+      expect(pronto).toMatchObject({ status: 429, codigo: 'reenvio_no_permitido', detalle: { segundos: 60 } });
+      for (const quedan of [2, 1, 0]) {
+        ahora += 61_000;
+        const d = await firstValueFrom(s.reenviarCodigo());
+        expect(d.reenvios_restantes).toBe(quedan);
+        expect(d.intentos_restantes).toBe(3);
+        expect(Date.parse(d.expira_en) - ahora).toBe(15 * 60_000);
+        expect(s.desafio()).toEqual(d);
+      }
+      ahora += 61_000;
+      expect(await error(firstValueFrom(s.reenviarCodigo()))).toMatchObject({ codigo: 'reenvio_no_permitido', detalle: { segundos: 0 } });
+    });
+
+    it('sin desafío en curso, restablecer falla como desafio_invalido', async () => {
+      expect((await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, 'Nueva#Clave2027')))).codigo).toBe('desafio_invalido');
+    });
+
+    it('olvidarDesafio descarta el desafío', async () => {
+      await firstValueFrom(s.solicitarRecuperacion(ANA));
+      s.olvidarDesafio();
+      expect(s.desafio()).toBeNull();
     });
 
     it('el reenvío de recuperación usa su propio desafío', async () => {
@@ -200,55 +181,52 @@ describe('SesionService', () => {
       expect((await error(firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: PASSWORD_DEMO })))).codigo).toBe('credenciales');
     });
 
-    it('elige contraseña, confirma el código, queda con sesión y luego entra normal', async () => {
-      const d = await firstValueFrom(s.solicitarActivacion({ correo: ` ${DIANA} `, password: NUEVA }));
+    it('correo → código + contraseña: queda activa (sin sesión) y luego entra con su contraseña', async () => {
+      const d = await firstValueFrom(s.solicitarActivacion(` ${DIANA} `));
       expect(d.proposito).toBe('ACTIVACION');
       expect(d.correo_enmascarado).toBe('di***@unistmo.example');
+      expect(d.codigo_demo).toBe(CODIGO_DEMO);
+      await firstValueFrom(s.activarCuenta(CODIGO_DEMO, NUEVA));
       expect(s.autenticado()).toBe(false);
-      const p = await firstValueFrom(s.activarCuenta(CODIGO_DEMO));
-      expect(p.nombre).toBe('Diana Cruz');
-      expect(s.autenticado()).toBe(true);
       expect(s.desafio()).toBeNull();
-      await s.cerrar();
-      await firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: NUEVA }));
-      await firstValueFrom(s.verificarCodigo(CODIGO_DEMO));
-      expect(s.autenticado()).toBe(true);
+      const p = await firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: NUEVA }));
+      expect(p.nombre).toBe('Diana Cruz');
     });
 
     it('misma respuesta si la cuenta no existe o ya está activada, y ningún código sirve', async () => {
       for (const correo of ['nadie@unistmo.example', ANA]) {
-        const d = await firstValueFrom(s.solicitarActivacion({ correo, password: NUEVA }));
+        const d = await firstValueFrom(s.solicitarActivacion(correo));
         expect(d.proposito).toBe('ACTIVACION');
         expect(d.codigo_demo).toBeUndefined();
-        expect((await error(firstValueFrom(s.activarCuenta(CODIGO_DEMO)))).codigo).toBe('codigo_incorrecto');
+        expect((await error(firstValueFrom(s.activarCuenta(CODIGO_DEMO, NUEVA)))).codigo).toBe('codigo_incorrecto');
       }
       // Ana sigue entrando con su contraseña de siempre.
-      expect((await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }))).proposito).toBe('ACCESO');
+      expect((await firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO }))).nombre).toBe('Ana Ramírez');
     });
 
-    it('contraseña débil: 422 con motivos y no se crea desafío', async () => {
-      const e = await error(firstValueFrom(s.solicitarActivacion({ correo: DIANA, password: '1234' })));
+    it('contraseña que no cumple: 422 con lo que falta y el código sigue sirviendo', async () => {
+      await firstValueFrom(s.solicitarActivacion(DIANA));
+      const e = await error(firstValueFrom(s.activarCuenta(CODIGO_DEMO, 'diana2027')));
       expect(e).toMatchObject({ status: 422, codigo: 'contrasena_invalida' });
-      expect(e.detalle?.mensajes?.length).toBeGreaterThan(0);
-      expect(s.desafio()).toBeNull();
+      expect(e.detalle?.mensajes).toEqual(expect.arrayContaining(['Falta una mayúscula', 'Falta carácter especial']));
+      await firstValueFrom(s.activarCuenta(CODIGO_DEMO, NUEVA));
     });
 
     it('tres códigos incorrectos bloquean y la cuenta sigue sin activar', async () => {
-      await firstValueFrom(s.solicitarActivacion({ correo: DIANA, password: NUEVA }));
-      await error(firstValueFrom(s.activarCuenta('000000')));
-      await error(firstValueFrom(s.activarCuenta('000000')));
-      expect((await error(firstValueFrom(s.activarCuenta('000000')))).codigo).toBe('intentos_agotados');
+      await firstValueFrom(s.solicitarActivacion(DIANA));
+      await error(firstValueFrom(s.activarCuenta('000000', NUEVA)));
+      await error(firstValueFrom(s.activarCuenta('000000', NUEVA)));
+      expect((await error(firstValueFrom(s.activarCuenta('000000', NUEVA)))).codigo).toBe('intentos_agotados');
       expect(s.desafio()?.intentos_restantes).toBe(0);
       expect((await error(firstValueFrom(s.iniciarAcceso({ correo: DIANA, password: NUEVA })))).codigo).toBe('credenciales');
     });
 
-    it('el código de activación no sirve para entrar, y el reenvío usa su propio desafío', async () => {
-      await firstValueFrom(s.solicitarActivacion({ correo: DIANA, password: NUEVA }));
-      expect((await error(firstValueFrom(s.verificarCodigo(CODIGO_DEMO)))).codigo).toBe('desafio_invalido');
+    it('el código de activación no sirve para recuperar, y el reenvío usa su propio desafío', async () => {
+      await firstValueFrom(s.solicitarActivacion(DIANA));
+      expect((await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, NUEVA)))).codigo).toBe('desafio_invalido');
       ahora += 61_000;
       expect((await firstValueFrom(s.reenviarCodigo())).proposito).toBe('ACTIVACION');
-      await firstValueFrom(s.activarCuenta(CODIGO_DEMO));
-      expect(s.autenticado()).toBe(true);
+      await firstValueFrom(s.activarCuenta(CODIGO_DEMO, NUEVA));
     });
   });
 });

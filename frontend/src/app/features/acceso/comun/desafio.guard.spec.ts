@@ -16,12 +16,12 @@ describe('desafioGuard', () => {
   });
 
   it('sin desafío regresa a /acceso', () => {
-    expect(ruta(ejecutar('ACCESO'))).toBe('/acceso');
+    expect(ruta(ejecutar('ACTIVACION'))).toBe('/acceso');
   });
 
   it('deja pasar con un desafío del propósito correcto y rechaza el de otro propósito', () => {
     desafio.set({ desafio_id: 'x', proposito: 'RECUPERACION', correo_enmascarado: 'an***@u.mx', expira_en: '', intentos_restantes: 3, reenviar_desde: '', reenvios_restantes: 3 });
     expect(ejecutar('RECUPERACION')).toBe(true);
-    expect(ruta(ejecutar('ACCESO'))).toBe('/acceso');
+    expect(ruta(ejecutar('ACTIVACION'))).toBe('/acceso');
   });
 });

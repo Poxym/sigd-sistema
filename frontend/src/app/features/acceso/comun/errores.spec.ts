@@ -17,7 +17,7 @@ describe('falloDeCodigo', () => {
   const e = (codigo: string, detalle = {}) => ({ codigo, mensaje: 'M.', detalle });
 
   it('código incorrecto: avisa los intentos que quedan, o bloquea al llegar a 0', () => {
-    expect(falloDeCodigo(e('codigo_incorrecto', { intentos_restantes: 1 }))).toEqual({ errorCodigo: 'El código no es correcto. Te queda 1 intento.' });
+    expect(falloDeCodigo(e('codigo_incorrecto', { intentos_restantes: 1 }))).toEqual({ errorCodigo: 'Código incorrecto. Te queda 1 intento.' });
     expect(falloDeCodigo(e('codigo_incorrecto'), 2).errorCodigo).toContain('quedan 2 intentos');
     expect(falloDeCodigo(e('codigo_incorrecto', { intentos_restantes: 0 })).agotado).toBe(true);
   });

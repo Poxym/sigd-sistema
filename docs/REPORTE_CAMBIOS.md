@@ -4,6 +4,53 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-11-30 · Inicio de sesión sin código; el código queda solo para activar y recuperar
+
+Por decisión del equipo, **para iniciar sesión basta el correo y la contraseña**. El código de 6 dígitos por correo se usa solo para **activar una cuenta nueva** y para **recuperar la contraseña**. Las pantallas siguen el diseño que pasó Carlos.
+
+**Así queda el flujo:**
+- **Iniciar sesión** (`/acceso`). Pantalla «Bienvenido a tu espacio.»: correo + contraseña → «Entrar a mi espacio». Abajo están los enlaces «Activar mi cuenta» y «¿Olvidaste tu contraseña?».
+- **Activar cuenta, paso 1 de 2** (`/acceso/activar`): se escribe el correo y se presiona «Enviar código». Un aviso explica que solo se activan las cuentas que ya registró el administrador.
+- **Activar cuenta, paso 2 de 2** (`/acceso/activar/contrasena`):
+  - se escriben el código, la contraseña nueva y su confirmación;
+  - la contraseña lleva una lista de requisitos que se va marcando mientras se escribe: mínimo 8 caracteres, una mayúscula, una minúscula, un número, un carácter especial y que no sea común;
+  - abajo están «Volver» y «Podrás reenviar el código en N s», que cambia a «Reenviar código» cuando ya se puede;
+  - si algo falla, aparece arriba «No pudimos activar la cuenta. Corrige los campos marcados.», y en la lista lo que falta sale en rojo.
+- **«Tu cuenta está activa»**: muestra el correo y avisa que el código quedó usado. El botón «Iniciar sesión» lleva al acceso con el correo ya escrito. Activar la cuenta **no** inicia sesión.
+
+| Qué cambió | Dónde |
+|---|---|
+| `acceso/` inicia sesión directo y responde el perfil. Se quitaron `acceso/verificar/` y `acceso/reenviar/`, y el propósito `ACCESO` | `identidad/api/`, `servicios.py`, `dominio_acceso.py`, `correo.py` |
+| Activación: `activacion/` recibe solo `{correo}` y `activacion/activar/` recibe `{desafio_id, codigo, password}` y responde 204. Se quitó `password_pendiente` (migración `0005_login_sin_codigo`) | `servicios.py`, `models.py`, `migrations/` |
+| Activar y restablecer comparten la misma lógica (`_cambiar_contrasena`): primero el código, después la contraseña | `servicios.py` |
+| Reglas nuevas de contraseña: mayúscula, minúscula, número y carácter especial. Aplican también al restablecer | `identidad/validadores.py`, `config/settings/base.py` |
+| La misma lista de reglas en el front, usada por la lista de requisitos y por el modo demo | `core/sesion/reglas-contrasena.ts`, `features/acceso/comun/reglas-contrasena.ts` |
+| Pantallas nuevas `activar` y `crear-contrasena`. Se borró `verificar.page`. `restablecer` ahora muestra la lista de requisitos | `features/acceso/`, `app.routes.ts`, `_sigd.scss` |
+| `CampoCodigo` acepta etiqueta, ayuda e ícono. Errores del código: «Código incorrecto. Te quedan N intentos.» | `features/acceso/comun/` |
+
+**Diferencia con el diseño:** las imágenes decían «Código de 5 dígitos» y «Te quedan 4 intentos» (es decir, 5 intentos). Se dejaron **6 dígitos y 3 intentos**, porque esa regla se pidió explícitamente antes. Cambiarla es tocar `LONGITUD_CODIGO` e `INTENTOS_MAXIMOS` en `dominio_acceso.py`, y las mismas constantes en el front.
+
+**Para tu base local:** `python manage.py migrate` (se aplica la `0005`) y `python manage.py sembrar_demo`. Las contraseñas que ya existen siguen sirviendo; las reglas nuevas solo se piden al crear o cambiar una contraseña.
+
+**Cómo se prueba.**
+- Backend: 64/64. Frontend: 46/46. `npm run build` compila sin avisos.
+- Recorrido en el navegador contra Django:
+  - Ana entra sin código (0 correos enviados);
+  - Diana, que todavía no activa su cuenta, no puede entrar;
+  - al activar, el paso 1 envía 1 correo;
+  - en el paso 2, una contraseña que no cumple no se envía y la lista marca lo que falta;
+  - un código incorrecto avisa «Te quedan 2 intentos»;
+  - el código correcto muestra «Tu cuenta está activa»;
+  - «Iniciar sesión» trae el correo ya escrito y Diana entra;
+  - activar otra vez la misma cuenta no envía nada;
+  - restablecer contraseña también muestra la lista;
+  - en móvil (390 px) no hay desplazamiento horizontal;
+  - 0 errores de JS.
+
+**Pendiente que conviene decidir:** sin código, el inicio de sesión solo tiene el límite de 10 intentos por minuto por IP. Convendría agregar un bloqueo por cuenta tras varios intentos fallidos (por ejemplo, 5 fallos → 15 minutos).
+
+---
+
 ## 2026-11-30 · Activar cuenta (correo + contraseña + código)
 
 Para la persona que ya fue dada de alta pero todavía no tiene contraseña. En `/acceso` hay un enlace nuevo, «¿Primera vez en el SIGD? Activa tu cuenta». Ahí se escriben el correo, la contraseña y su confirmación, y llega un código al correo. Al confirmarlo, la contraseña queda guardada y la persona entra. Desde entonces entra como todos: correo, contraseña y código.

@@ -2,13 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { moduloGuard } from './sesion.guards';
-import { CODIGO_DEMO, PASSWORD_DEMO, SesionMemoriaRepository, SesionRepository } from './sesion.repository';
+import { PASSWORD_DEMO, SesionMemoriaRepository, SesionRepository } from './sesion.repository';
 import { SesionService } from './sesion.service';
 
 async function entrar(correo: string) {
   const s = TestBed.inject(SesionService);
   await firstValueFrom(s.iniciarAcceso({ correo, password: PASSWORD_DEMO }));
-  await firstValueFrom(s.verificarCodigo(CODIGO_DEMO));
 }
 
 describe('moduloGuard', () => {

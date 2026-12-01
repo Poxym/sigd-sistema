@@ -6,7 +6,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { MarcoAcceso } from './comun/marco-acceso';
 import { errorDeCorreo, leerError } from './comun/errores';
 
-/** Paso 1 del acceso: correo institucional y contraseña. Si son correctos, se envía un código y se pasa a /acceso/verificar. */
+/** Iniciar sesión: correo institucional y contraseña. Si son correctos, entra directo (sin código). */
 @Component({
   selector: 'sigd-acceso',
   imports: [ReactiveFormsModule, RouterLink, MarcoAcceso],
@@ -21,7 +21,6 @@ export class AccesoPage {
     password: ['', Validators.required],
   });
   protected verClave = signal(false);
-  protected ayuda = signal(false);
   protected error = signal<string | null>(null);
   protected enviando = signal(false);
   private intentado = signal(false);
@@ -31,6 +30,9 @@ export class AccesoPage {
   constructor() {
     // Si el usuario regresó aquí con un desafío a medias, se descarta: empieza de nuevo.
     this.sesion.olvidarDesafio();
+    // Al terminar de activar la cuenta, «Iniciar sesión» trae el correo para no volver a escribirlo.
+    const correo = (history.state as { correo?: unknown } | null)?.correo;
+    if (typeof correo === 'string') this.form.controls.correo.setValue(correo);
     // El aviso se muestra una vez: se quita el query param de la barra de direcciones sin volver a navegar.
     if (this.avisoExito()) inject(Location).replaceState('/acceso');
   }
@@ -53,7 +55,7 @@ export class AccesoPage {
     this.enviando.set(true);
     this.avisoExito.set(false);
     this.sesion.iniciarAcceso(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigateByUrl('/acceso/verificar'),
+      next: () => this.router.navigateByUrl(this.sesion.rutaInicial()),
       error: (e) => {
         this.error.set(leerError(e).mensaje);
         c.password.reset();

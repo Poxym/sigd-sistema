@@ -1,4 +1,4 @@
-"""Sesión del usuario, módulos a los que tiene acceso y acceso por correo con código de verificación."""
+"""Sesión del usuario, módulos a los que tiene acceso, acceso por correo y códigos de activación y recuperación."""
 import math
 import re
 import secrets
@@ -111,8 +111,8 @@ MSJ_AGOTADOS = f"Agotaste los {INTENTOS_MAXIMOS} intentos. Vuelve a empezar para
 
 
 class ServicioAcceso:
-    """Acceso por correo + contraseña + código de verificación, recuperación de contraseña y
-    activación de cuentas nuevas.
+    """Acceso por correo + contraseña, y códigos por correo para activar la cuenta y para
+    recuperar la contraseña.
 
     Reglas: docs/LOGIN_CONTRATO.md. Lo externo llega por constructor para poder probarlo:
     repositorios, reloj (``datetime`` con zona) y generador de códigos. El correo sale con
@@ -133,7 +133,12 @@ class ServicioAcceso:
 
     # ------------------------------------------------------------ casos de uso
 
-    def iniciar_acceso(self, correo: str, password: str) -> DesafioEmitido:
+    def iniciar_acceso(self, correo: str, password: str) -> Usuario:
+        """Correo + contraseña correctos → el usuario (la API inicia la sesión). Sin código.
+
+        Una cuenta sin activar no tiene contraseña utilizable: aquí responde como credenciales
+        incorrectas (se activa en «Activar mi cuenta»).
+        """
         correo = _normalizar(correo)
         usuario = self.usuarios.buscar_por_correo_activo(correo) if correo else None
         if usuario is None:
@@ -141,13 +146,6 @@ class ServicioAcceso:
             raise CredencialesInvalidas(MSJ_CREDENCIALES)
         if not check_password(password, usuario.password):
             raise CredencialesInvalidas(MSJ_CREDENCIALES)
-        return self._emitir(Proposito.ACCESO, correo, usuario)
-
-    def verificar_acceso(self, desafio_id: str, codigo: str) -> Usuario:
-        desafio = self._comprobar_codigo(desafio_id, codigo, Proposito.ACCESO)
-        usuario = self.usuarios.buscar(desafio.usuario_id)
-        if usuario is None or not usuario.is_active or not self.desafios.marcar_usado(desafio.id, self.reloj()):
-            raise DesafioInvalido(MSJ_DESAFIO_INVALIDO)
         return usuario
 
     def reenviar_codigo(self, desafio_id: str) -> DesafioEmitido:
@@ -177,52 +175,37 @@ class ServicioAcceso:
         # Sin cuenta: desafío «vacío» con la misma respuesta y sin correo (no revela qué cuentas existen).
         return self._emitir(Proposito.RECUPERACION, correo, usuario)
 
-    def solicitar_activacion(self, correo: str, password: str) -> DesafioEmitido:
-        """Cuenta dada de alta por Administración, todavía sin contraseña: la persona elige su
-        contraseña y confirma con el código que llega a su correo que ese correo es suyo.
+    def solicitar_activacion(self, correo: str) -> DesafioEmitido:
+        """Activar cuenta, paso 1: la persona escribe su correo y, si la cuenta fue dada de alta y
+        todavía no tiene contraseña, le llega un código.
 
-        Responde igual exista o no la cuenta, y aunque ya esté activada (desafío «vacío» y sin
-        correo): no revela qué cuentas existen ni cuáles faltan por activar.
+        Responde igual si la cuenta no existe, si ya está activada o si está dada de baja (desafío
+        «vacío», sin correo): no revela qué cuentas existen ni cuáles faltan por activar.
         """
         correo = _normalizar(correo)
-        # La contraseña se valida antes de mirar la cuenta, y contra un usuario de mentira con el
-        # mismo correo: así el resultado no depende de si la cuenta existe.
-        try:
-            validate_password(password, user=Usuario(correo=correo))
-        except ValidationError as e:
-            raise ContrasenaInvalida("La contraseña no cumple los requisitos.", mensajes=list(e.messages))
         usuario = self.usuarios.buscar_por_correo_activo(correo) if correo else None
         if usuario is not None and usuario.has_usable_password():
             usuario = None  # ya activada: para entrar se usa el acceso o «¿Olvidaste tu contraseña?»
-        hash_pendiente = make_password(password)  # se calcula siempre: mismo tiempo de respuesta
-        return self._emitir(Proposito.ACTIVACION, correo, usuario, hash_pendiente if usuario else "")
+        return self._emitir(Proposito.ACTIVACION, correo, usuario)
 
-    def activar_cuenta(self, desafio_id: str, codigo: str) -> Usuario:
-        """Código correcto → guarda la contraseña elegida y devuelve el usuario (la API inicia sesión)."""
-        desafio = self._comprobar_codigo(desafio_id, codigo, Proposito.ACTIVACION)
-        usuario = self.usuarios.buscar(desafio.usuario_id)
-        if (
-            usuario is None
-            or not usuario.is_active
-            or usuario.has_usable_password()  # alguien la activó (o recuperó) mientras tanto
-            or not desafio.password_pendiente
-        ):
-            raise DesafioInvalido(MSJ_DESAFIO_INVALIDO)
-        ahora = self.reloj()
-        if not self.desafios.marcar_usado(desafio.id, ahora):
-            raise DesafioInvalido(MSJ_DESAFIO_INVALIDO)
-        self.usuarios.guardar_hash_contrasena(usuario, desafio.password_pendiente)
-        # Ya no hace falta guardar el hash en el desafío (se conserva la marca de usado).
-        desafio.usado_en, desafio.password_pendiente = ahora, ""
-        self.desafios.guardar(desafio)
-        self.desafios.invalidar_abiertos(usuario.id, ahora)
-        return usuario
+    def activar_cuenta(self, desafio_id: str, codigo: str, password: str) -> None:
+        """Activar cuenta, paso 2: código del correo + contraseña nueva. No inicia sesión: después
+        la persona entra con su correo y la contraseña que creó."""
+        self._cambiar_contrasena(desafio_id, codigo, password, Proposito.ACTIVACION)
 
     def restablecer_contrasena(self, desafio_id: str, codigo: str, password_nueva: str) -> None:
-        desafio = self._comprobar_codigo(desafio_id, codigo, Proposito.RECUPERACION)
+        self._cambiar_contrasena(desafio_id, codigo, password_nueva, Proposito.RECUPERACION)
+
+    # ------------------------------------------------------------ internos
+
+    def _cambiar_contrasena(self, desafio_id: str, codigo: str, password_nueva: str, proposito: str) -> None:
+        """Código correcto + contraseña válida → guarda la contraseña (activación o recuperación)."""
+        desafio = self._comprobar_codigo(desafio_id, codigo, proposito)
         usuario = self.usuarios.buscar(desafio.usuario_id)
         if usuario is None or not usuario.is_active:
             raise DesafioInvalido(MSJ_DESAFIO_INVALIDO)
+        if proposito == Proposito.ACTIVACION and usuario.has_usable_password():
+            raise DesafioInvalido(MSJ_DESAFIO_INVALIDO)  # alguien la activó (o recuperó) mientras tanto
         # Se valida antes de gastar el desafío: con una contraseña débil el código sigue sirviendo.
         try:
             validate_password(password_nueva, user=usuario)
@@ -232,14 +215,10 @@ class ServicioAcceso:
         if not self.desafios.marcar_usado(desafio.id, ahora):
             raise DesafioInvalido(MSJ_DESAFIO_INVALIDO)
         self.usuarios.guardar_contrasena(usuario, password_nueva)
-        # Cualquier otro código pendiente (acceso o recuperación) deja de servir.
+        # Cualquier otro código pendiente (activación o recuperación) deja de servir.
         self.desafios.invalidar_abiertos(usuario.id, ahora)
 
-    # ------------------------------------------------------------ internos
-
-    def _emitir(
-        self, proposito: str, correo: str, usuario: Usuario | None, password_pendiente: str = ""
-    ) -> DesafioEmitido:
+    def _emitir(self, proposito: str, correo: str, usuario: Usuario | None) -> DesafioEmitido:
         ahora = self.reloj()
         if usuario is not None:
             self.desafios.invalidar_abiertos(usuario.id, ahora, proposito)
@@ -249,7 +228,6 @@ class ServicioAcceso:
             correo=correo,
             creado_en=ahora,
             reenvios_restantes=REENVIOS_MAXIMOS,
-            password_pendiente=password_pendiente,
         )
         codigo = self._preparar(desafio, ahora, usuario)
         self.desafios.guardar(desafio)

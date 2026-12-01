@@ -17,13 +17,13 @@ export function soloDigitos(texto: string): string {
   host: { class: 'campo-codigo' },
   template: `
     <div class="fld codigo">
-      <label class="fl" [for]="campoId()">Código de verificación</label>
-      <div class="fw"><i class="ti ti-shield-lock" aria-hidden="true"></i><input #campo class="fc" [id]="campoId()" type="text"
+      <label class="fl" [for]="campoId()">{{ etiqueta() }}</label>
+      <div class="fw"><i class="ti" [class]="'ti ' + icono()" aria-hidden="true"></i><input #campo class="fc" [id]="campoId()" type="text"
         [formControl]="control()" [class.bad]="!!error()" [attr.aria-invalid]="!!error()"
-        [attr.aria-describedby]="campoId() + '-ayuda' + (error() ? ' ' + campoId() + '-error' : '')"
+        [attr.aria-describedby]="(ayuda() ? campoId() + '-ayuda ' : '') + (error() ? campoId() + '-error' : '')"
         inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false" placeholder="000000"
         (input)="limpiar()" (paste)="pegar($event)" /></div>
-      <span class="ayuda" [id]="campoId() + '-ayuda'">6 dígitos, sin espacios.</span>
+      @if (ayuda()) { <span class="ayuda" [id]="campoId() + '-ayuda'">{{ ayuda() }}</span> }
       <span class="fe" [id]="campoId() + '-error'" aria-live="assertive">@if (error()) {<i class="ti ti-alert-circle" aria-hidden="true"></i> {{ error() }}}</span>
     </div>
   `,
@@ -32,6 +32,10 @@ export class CampoCodigo {
   readonly control = input.required<FormControl<string>>();
   readonly error = input<string | null>(null);
   readonly campoId = input('codigo');
+  readonly etiqueta = input('Código de verificación');
+  /** Texto de ayuda bajo el campo; `null` para no mostrarlo. */
+  readonly ayuda = input<string | null>('6 dígitos, sin espacios.');
+  readonly icono = input('ti-shield-lock');
   private campo = viewChild.required<ElementRef<HTMLInputElement>>('campo');
 
   enfocar(): void {

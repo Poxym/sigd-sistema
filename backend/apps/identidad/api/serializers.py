@@ -7,11 +7,6 @@ class AccesoSerializer(serializers.Serializer):
     password = serializers.CharField(trim_whitespace=False, max_length=256)
 
 
-class VerificarSerializer(serializers.Serializer):
-    desafio_id = serializers.CharField(max_length=64)
-    codigo = serializers.CharField(max_length=12)
-
-
 class DesafioIdSerializer(serializers.Serializer):
     desafio_id = serializers.CharField(max_length=64)
 
@@ -22,6 +17,11 @@ class RecuperacionSerializer(serializers.Serializer):
 
 class ActivacionSerializer(serializers.Serializer):
     correo = serializers.CharField(max_length=254)
+
+
+class ActivarSerializer(serializers.Serializer):
+    desafio_id = serializers.CharField(max_length=64)
+    codigo = serializers.CharField(max_length=12)
     password = serializers.CharField(trim_whitespace=False, max_length=256)
 
 

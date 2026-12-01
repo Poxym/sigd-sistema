@@ -1,7 +1,7 @@
 # Cómo probar lo que hay
 
-Se entra con **correo institucional + contraseña** y luego un **código de 6 dígitos** que llega por correo
-(dura 15 minutos y tiene 3 intentos). Contraseña de todas las cuentas: `Unistmo#2026`
+Se entra con **correo institucional + contraseña** (sin código). Contraseña de todas las cuentas demo: `Unistmo#2026`.
+El código de 6 dígitos (15 minutos, 3 intentos) solo se usa para **activar una cuenta nueva** y para **recuperar la contraseña**.
 
 | Cuenta (correo) | Qué ve |
 |---|---|
@@ -12,7 +12,7 @@ Se entra con **correo institucional + contraseña** y luego un **código de 6 d�
 | `vicerrectoria@unistmo.example` | Solo Reportes (entra directo, sin selector) |
 | `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar cuenta» (en `/acceso`, «¿Primera vez en el SIGD?»). Para volver a dejarla pendiente: `python manage.py sembrar_demo --reiniciar-pendiente` |
 
-**¿Dónde veo el código?**
+**¿Dónde veo el código (al activar o recuperar)?**
 
 | Cómo lo corres | Dónde aparece |
 |---|---|
@@ -76,9 +76,10 @@ npm start
 
 ## Qué revisar
 
-1. **Acceso**: entra con `ana.ramirez@unistmo.example` y una contraseña equivocada (debe mostrar el error). Luego con la correcta: te pide el código.
-1b. **Código**: escribe uno incorrecto (baja a «2 intentos»), luego el correcto (entras). Con 3 errores seguidos se bloquea y hay que volver a empezar. El reenvío se habilita al minuto.
-1c. **Recuperar contraseña**: «¿Olvidaste tu contraseña?» → correo → código + contraseña nueva → aviso verde en el acceso → entra con la nueva. Con un correo que no existe la pantalla responde igual (a propósito).
+1. **Acceso**: entra con `ana.ramirez@unistmo.example` y una contraseña equivocada (debe mostrar el error). Luego con la correcta: entras directo.
+1b. **Activar cuenta**: «Activar mi cuenta» → `diana.cruz@unistmo.example` → código (en la terminal de `runserver`) + contraseña nueva que cumpla la lista → «Tu cuenta está activa» → «Iniciar sesión» con esa contraseña. Si vuelves a activarla, o usas un correo que no existe, la pantalla responde igual pero no llega código (a propósito).
+1c. **Código** (en la activación o en la recuperación): escribe uno incorrecto («Código incorrecto. Te quedan 2 intentos»), luego el correcto. Con 3 errores seguidos se bloquea y hay que pedir otro. El reenvío se habilita al minuto.
+1d. **Recuperar contraseña**: «¿Olvidaste tu contraseña?» → correo → código + contraseña nueva → aviso verde en el acceso → entra con la nueva. Con un correo que no existe la pantalla responde igual (a propósito).
 2. **Selector de módulo**: con Coordinación o Luis aparece «Elija un módulo»; con Vicerrectoría entra directo a Reportes.
 3. **Marco**: cambia de módulo en la barra superior; el menú lateral cambia con él. Prueba «Ocultar menú» y recarga (recuerda la preferencia).
 4. **Celular**: en el navegador, F12 → modo dispositivo (390 px). El menú se abre con el botón ☰.
@@ -90,11 +91,11 @@ npm start
 ## Pruebas automáticas
 
 ```bash
-# Backend (57 pruebas)
+# Backend (64 pruebas)
 docker compose exec backend python manage.py test --settings=config.settings.test
 # sin Docker: cd backend && python manage.py test --settings=config.settings.test
 
-# Frontend (44 pruebas)
+# Frontend (46 pruebas)
 cd frontend && npx ng test --watch=false
 ```
 

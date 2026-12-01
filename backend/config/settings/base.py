@@ -125,6 +125,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    # Mayúscula, minúscula, número y carácter especial (lo mismo que muestra la pantalla).
+    {"NAME": "apps.identidad.validadores.ComposicionValidator"},
 ]
 
 # Correo (códigos de verificación). El backend se elige por variable de entorno:

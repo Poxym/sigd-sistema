@@ -9,7 +9,7 @@ import { API } from './api';
  * Rutas del propio flujo de acceso (docs/LOGIN_CONTRATO.md). Sus 4xx (credenciales, código incorrecto,
  * intentos agotados, CSRF...) los maneja la pantalla: no deben limpiar la sesión ni redirigir a /acceso.
  */
-const RUTAS_DEL_ACCESO = [`${API}/identidad/acceso/`, `${API}/identidad/recuperacion/`];
+const RUTAS_DEL_ACCESO = [`${API}/identidad/acceso/`, `${API}/identidad/activacion/`, `${API}/identidad/recuperacion/`];
 
 export function esRutaDelAcceso(url: string): boolean {
   const ruta = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];

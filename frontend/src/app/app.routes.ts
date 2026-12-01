@@ -11,17 +11,16 @@ import { Shell } from './layout/shell/shell';
  */
 export const routes: Routes = [
   {
-    // Acceso por correo + código (docs/LOGIN_CONTRATO.md). Todo solo para invitados; verificar y restablecer
+    // Acceso por correo + contraseña; código solo para activar o recuperar (docs/LOGIN_CONTRATO.md). Todo solo para invitados; activar/contrasena y restablecer
     // además exigen un desafío en curso del propósito correcto (si no, regresan a /acceso).
     path: 'acceso',
     children: [
       { path: '', pathMatch: 'full', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/acceso.page').then((m) => m.AccesoPage) },
-      { path: 'verificar', canActivate: [invitadoGuard, desafioGuard('ACCESO')], loadComponent: () => import('./features/acceso/verificar.page').then((m) => m.VerificarPage) },
       { path: 'recuperar', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/recuperar.page').then((m) => m.RecuperarPage) },
       { path: 'restablecer', canActivate: [invitadoGuard, desafioGuard('RECUPERACION')], loadComponent: () => import('./features/acceso/restablecer.page').then((m) => m.RestablecerPage) },
+      // Activar cuenta: paso 1 (correo) y paso 2 (código + contraseña nueva, y la pantalla de «cuenta activa»).
       { path: 'activar', canActivate: [invitadoGuard], loadComponent: () => import('./features/acceso/activar.page').then((m) => m.ActivarPage) },
-      // La misma pantalla del código que el acceso; cambia el texto y a qué endpoint llama.
-      { path: 'activar/verificar', canActivate: [invitadoGuard, desafioGuard('ACTIVACION')], loadComponent: () => import('./features/acceso/verificar.page').then((m) => m.VerificarPage) },
+      { path: 'activar/contrasena', canActivate: [invitadoGuard, desafioGuard('ACTIVACION')], loadComponent: () => import('./features/acceso/crear-contrasena.page').then((m) => m.CrearContrasenaPage) },
       { path: '**', redirectTo: '' },
     ],
   },

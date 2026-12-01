@@ -6,8 +6,8 @@ import { errorDeCorreo, leerError } from './comun/errores';
 import { MarcoAcceso } from './comun/marco-acceso';
 
 /**
- * Activar cuenta, paso 1: para quien ya fue dado de alta por Administración y todavía no tiene contraseña.
- * Pide correo, contraseña y confirmación; luego se envía un código al correo (/acceso/activar/verificar).
+ * Activar cuenta, paso 1 de 2: el correo institucional. Si la cuenta fue dada de alta y todavía no tiene
+ * contraseña, llega un código; el paso 2 (/acceso/activar/contrasena) pide el código y la contraseña.
  * La respuesta es la misma exista o no la cuenta.
  */
 @Component({
@@ -21,15 +21,9 @@ export class ActivarPage {
   private router = inject(Router);
   protected form = inject(FormBuilder).nonNullable.group({
     correo: ['', [Validators.required, Validators.email]],
-    password: '',
-    confirmacion: '',
   });
-  protected verClave = signal(false);
-  protected verConfirmacion = signal(false);
   protected enviando = signal(false);
   protected error = signal<string | null>(null);
-  protected erroresClave = signal<string[]>([]);
-  protected errorConfirmacion = signal<string | null>(null);
   protected intentado = signal(false);
 
   constructor() {
@@ -41,33 +35,19 @@ export class ActivarPage {
     return errorDeCorreo(this.form.controls.correo, this.intentado());
   }
 
-  activar(): void {
+  enviar(): void {
     this.intentado.set(true);
     this.error.set(null);
-    this.erroresClave.set([]);
-    this.errorConfirmacion.set(null);
-    const { correo, password, confirmacion } = this.form.getRawValue();
-    if (!password) this.erroresClave.set(['Elige una contraseña.']);
-    if (!confirmacion) this.errorConfirmacion.set('Vuelve a escribir la contraseña.');
-    else if (password && confirmacion !== password) this.errorConfirmacion.set('Las contraseñas no coinciden.');
-    if (this.errorCorreo()) return document.getElementById('correo')?.focus();
-    if (this.erroresClave().length) return document.getElementById('pw')?.focus();
-    if (this.errorConfirmacion()) return document.getElementById('confirmacion')?.focus();
-
+    const c = this.form.controls.correo;
+    c.setValue(c.value.trim());
+    if (c.invalid) return document.getElementById('correo')?.focus();
     this.enviando.set(true);
-    this.sesion.solicitarActivacion({ correo, password }).subscribe({
-      next: () => this.router.navigateByUrl('/acceso/activar/verificar'),
+    this.sesion.solicitarActivacion(c.value).subscribe({
+      // El correo viaja en el estado de la navegación (no en la URL) para la pantalla final.
+      next: () => this.router.navigateByUrl('/acceso/activar/contrasena', { state: { correo: c.value } }),
       error: (e) => {
         this.enviando.set(false);
-        const err = leerError(e);
-        if (err.codigo === 'contrasena_invalida') {
-          // Los motivos vienen de los validadores de Django (mismas reglas que al restablecer).
-          this.erroresClave.set(err.detalle?.mensajes?.length ? err.detalle.mensajes : [err.mensaje]);
-          this.form.patchValue({ password: '', confirmacion: '' });
-          setTimeout(() => document.getElementById('pw')?.focus());
-          return;
-        }
-        this.error.set(err.mensaje);
+        this.error.set(leerError(e).mensaje);
       },
     });
   }

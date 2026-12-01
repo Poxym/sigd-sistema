@@ -8,8 +8,7 @@ from ..models import AsignacionRol, Rol, Usuario
 
 
 class SesionTest(TestCase):
-    """GET/DELETE sesion/. Entrar con contraseña directa (POST sesion/) ya no existe:
-    el flujo con código está en test_api_acceso.py."""
+    """GET/DELETE sesion/. Para entrar se usa POST acceso/ (test_api_acceso.py); POST sesion/ no existe."""
 
     def setUp(self):
         self.u = Usuario.objects.create_user("luis@unistmo.example", "Unistmo#2026", numero_empleado="118", nombres="Luis", primer_apellido="López")

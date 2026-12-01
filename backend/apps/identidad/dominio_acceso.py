@@ -1,4 +1,4 @@
-"""Contrato del acceso por correo con código de verificación (ver docs/LOGIN_CONTRATO.md).
+"""Contrato del acceso por correo, la activación de cuenta y la recuperación con código (ver docs/LOGIN_CONTRATO.md).
 
 Tipos y errores compartidos entre el servicio (Mari) y la API (Mateo). No contiene lógica.
 """
@@ -17,7 +17,8 @@ REENVIOS_MAXIMOS = 3
 
 
 class Proposito(models.TextChoices):
-    ACCESO = "ACCESO"
+    """Para qué se manda un código. Iniciar sesión ya no lleva código: solo correo + contraseña."""
+
     RECUPERACION = "RECUPERACION"
     ACTIVACION = "ACTIVACION"
 

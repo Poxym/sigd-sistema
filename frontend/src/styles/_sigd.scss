@@ -49,7 +49,7 @@ a.ni[aria-current='page'] { color: var(--pon); }
 }
 
 // ---- Acceso: verificación y recuperación ----
-// Pantallas /acceso/verificar, /acceso/recuperar y /acceso/restablecer (features/acceso/). Misma familia del
+// Pantallas /acceso, /acceso/activar(/contrasena), /acceso/recuperar y /acceso/restablecer (features/acceso/). Misma familia del
 // bloque «Acceso» del prototipo (.login, .entry-in, .fld, .fc, .notice…); aquí solo lo que no existía.
 .login {
   .campo-codigo { display: block; }
@@ -82,9 +82,45 @@ a.ni[aria-current='page'] { color: var(--pon); }
     .ti { font-size: 17px; } b { color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .08em; } }
 
   // «¿Olvidaste tu contraseña?» bajo la contraseña, y el botón secundario «Volver».
-  .lnote.olvido { align-self: flex-end; margin-top: -14px; color: var(--pon); font-weight: 600; }
   .btn.volver { justify-content: center; min-height: 48px; text-decoration: none; }
-  // «¿Primera vez en el SIGD? Activa tu cuenta», bajo el botón principal del acceso.
-  .lnote.activar { margin: 0; text-align: center;
-    a { color: var(--pon); font-weight: 600; } }
+  // Bajo «Entrar a mi espacio»: «Activar mi cuenta» a la izquierda y «¿Olvidaste tu contraseña?» a la derecha.
+  .enlaces-acceso { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: -4px;
+    a { font-size: 13px; font-weight: 600; color: var(--pon); text-decoration: underline; text-underline-offset: 3px; min-height: 24px; } }
+
+  // Activar cuenta: «Paso 1 de 2» sobre el título, títulos de una sola línea.
+  .encabezado-paso { display: flex; flex-direction: column; gap: 6px; }
+  .paso { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+  .pt.una-linea { font-size: 28px; line-height: 34px; }
+
+  // Aviso informativo (verde suave), además de .notice (error) y .notice.ok.
+  .notice.info { background: var(--ok-bg); color: var(--ink); font-size: 13px; line-height: 18px; align-items: flex-start;
+    .ti { color: var(--ok); font-size: 18px; } }
+  .notice.cuenta-activa { align-items: flex-start;
+    div { display: flex; flex-direction: column; gap: 2px; } b { color: var(--ink); } }
+
+  // Lista de requisitos de la contraseña (dos columnas; una en pantallas angostas).
+  .reglas { list-style: none; margin: 4px 0 0; padding: 10px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px;
+    background: var(--bg); border-radius: var(--md-shape-sm); font-size: 12px; line-height: 16px; color: var(--muted);
+    li { display: flex; align-items: center; gap: 6px; }
+    .ti { font-size: 14px; flex: none; }
+    li.ok { color: var(--ink); .ti { color: var(--ok); } }
+    li.falta { color: var(--err); font-weight: 600; .ti { color: var(--err); } } }
+  @media (max-width: 420px) { .reglas { grid-template-columns: 1fr; } }
+
+  // Pie del paso 2: «Volver» y, del otro lado, la espera o «Reenviar código».
+  .pie-paso { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .enlace-volver, .pie-paso .enlace { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; min-height: 32px;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--pon); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .enlace-volver { align-self: flex-start; .ti { font-size: 15px; } }
+  .pie-paso .enlace:disabled { opacity: .6; cursor: default; }
+  .reenvio-espera { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  // «Tu cuenta está activa».
+  .exito { display: flex; flex-direction: column; gap: 18px; }
+  .exito-icono { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg);
+    .ti { font-size: 30px; color: var(--pon); } }
+  .exito .desc { margin: -8px 0 0; }
 }
+
+// Texto solo para lectores de pantalla.
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

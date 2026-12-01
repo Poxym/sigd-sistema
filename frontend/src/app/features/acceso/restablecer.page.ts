@@ -2,16 +2,18 @@ import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, 
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ErrorAcceso } from '../../core/sesion/perfil.model';
+import { reglasQueFaltan } from '../../core/sesion/reglas-contrasena';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { CampoCodigo } from './comun/campo-codigo';
 import { falloDeCodigo, leerError } from './comun/errores';
 import { EstadoDesafio } from './comun/estado-desafio';
 import { MarcoAcceso } from './comun/marco-acceso';
+import { ReglasContrasena } from './comun/reglas-contrasena';
 
 /** Recuperar contraseña, paso 2: código del correo + contraseña nueva (validada por el backend). */
 @Component({
   selector: 'sigd-restablecer',
-  imports: [ReactiveFormsModule, MarcoAcceso, CampoCodigo, EstadoDesafio],
+  imports: [ReactiveFormsModule, MarcoAcceso, CampoCodigo, EstadoDesafio, ReglasContrasena],
   templateUrl: './restablecer.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -23,6 +25,8 @@ export class RestablecerPage {
 
   protected desafio = this.sesion.desafio;
   protected form = inject(FormBuilder).nonNullable.group({ codigo: '', nueva: '', confirmacion: '' });
+  protected nueva = signal('');
+  protected intentado = signal(false);
   protected verNueva = signal(false);
   protected verConfirmacion = signal(false);
   protected enviando = signal(false);
@@ -37,6 +41,7 @@ export class RestablecerPage {
   protected bloqueado = computed(() => this.agotado() || this.desafio()?.intentos_restantes === 0);
 
   constructor() {
+    this.form.controls.nueva.valueChanges.subscribe((v) => this.nueva.set(v));
     afterNextRender(() => this.campo()?.enfocar());
   }
 
@@ -50,9 +55,11 @@ export class RestablecerPage {
 
   restablecer(): void {
     this.limpiarErrores();
+    this.intentado.set(true);
     const { codigo, nueva, confirmacion } = this.form.getRawValue();
     if (codigo.length !== 6) this.errorCodigo.set('Escribe los 6 dígitos del código.');
     if (!nueva) this.erroresNueva.set(['Escribe tu contraseña nueva.']);
+    else if (reglasQueFaltan(nueva).length) this.erroresNueva.set(['La contraseña no cumple los requisitos.']);
     if (!confirmacion) this.errorConfirmacion.set('Vuelve a escribir la contraseña nueva.');
     else if (nueva && confirmacion !== nueva) this.errorConfirmacion.set('Las contraseñas no coinciden.');
     if (this.errorCodigo()) return this.campo()?.enfocar();

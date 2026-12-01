@@ -6,7 +6,7 @@ import { minutosEnPalabras, mmss, relojPorSegundo, segundosHasta } from './tiemp
 
 /**
  * Estado del desafío en curso: intentos restantes, cuenta regresiva hasta que vence el código y botón
- * «Reenviar código» (habilitado desde `reenviar_desde` y mientras queden reenvíos). Lo usan verificar y restablecer.
+ * «Reenviar código» (habilitado desde `reenviar_desde` y mientras queden reenvíos). Lo usa restablecer.
  */
 @Component({
   selector: 'sigd-estado-desafio',

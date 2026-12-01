@@ -1,4 +1,4 @@
-"""API de sesión y acceso por correo con código (docs/LOGIN_CONTRATO.md).
+"""API de sesión, acceso por correo, activación de cuenta y recuperación de contraseña (docs/LOGIN_CONTRATO.md).
 
 Vistas delgadas: validan la forma, llaman a ``ServicioAcceso`` y responden. Los errores de
 dominio (``apps/identidad/dominio_acceso.py``) los traduce ``apps/core/api/errores.py``.
@@ -28,10 +28,10 @@ from ..repositorios import RepositorioUsuariosDjango
 from .serializers import (
     AccesoSerializer,
     ActivacionSerializer,
+    ActivarSerializer,
     DesafioIdSerializer,
     RecuperacionSerializer,
     RestablecerSerializer,
-    VerificarSerializer,
 )
 
 BACKEND_AUTENTICACION = "django.contrib.auth.backends.ModelBackend"
@@ -89,7 +89,7 @@ class VistaAccesoPublica(APIView):
 class SesionView(APIView):
     """GET: perfil de quien inició sesión (204 si no hay). DELETE: cerrar sesión.
 
-    ``POST`` ya no existe (responde 405): para entrar se usa ``acceso/`` + ``acceso/verificar/``.
+    ``POST`` ya no existe (responde 405): para entrar se usa ``POST acceso/``.
     """
 
     http_method_names = ["get", "delete", "options"]
@@ -110,26 +110,20 @@ class SesionView(APIView):
 
 
 class AccesoView(VistaAccesoPublica):
-    """Paso 1: correo + contraseña → desafío y código al correo."""
+    """Correo + contraseña correctos → inicia la sesión (cookie) y responde el perfil. Sin código."""
 
     throttle_scope = "identidad_acceso"
 
     def post(self, request):
         d = _validar(AccesoSerializer, request.data)
-        return _desafio(servicios.crear_servicio_acceso().iniciar_acceso(d["correo"], d["password"]))
-
-
-class VerificarAccesoView(VistaAccesoPublica):
-    """Paso 2: código correcto → inicia la sesión (cookie) y responde el perfil."""
-
-    def post(self, request):
-        d = _validar(VerificarSerializer, request.data)
-        usuario = servicios.crear_servicio_acceso().verificar_acceso(d["desafio_id"], d["codigo"])
+        usuario = servicios.crear_servicio_acceso().iniciar_acceso(d["correo"], d["password"])
         login(request, usuario, backend=BACKEND_AUTENTICACION)
         return Response(asdict(_servicio_sesion().perfil(usuario)))
 
 
-class ReenviarAccesoView(VistaAccesoPublica):
+class ReenviarCodigoView(VistaAccesoPublica):
+    """Código nuevo para un desafío de activación o de recuperación."""
+
     def post(self, request):
         d = _validar(DesafioIdSerializer, request.data)
         return _desafio(servicios.crear_servicio_acceso().reenviar_codigo(d["desafio_id"]))
@@ -146,24 +140,24 @@ class RecuperacionView(VistaAccesoPublica):
 
 
 class ActivacionView(VistaAccesoPublica):
-    """Activar cuenta, paso 1: correo + contraseña elegida → desafío y código al correo.
+    """Activar cuenta, paso 1: correo → desafío y código al correo.
     Responde igual exista o no la cuenta (o si ya estaba activada)."""
 
     throttle_scope = "identidad_recuperacion"
 
     def post(self, request):
         d = _validar(ActivacionSerializer, request.data)
-        return _desafio(servicios.crear_servicio_acceso().solicitar_activacion(d["correo"], d["password"]))
+        return _desafio(servicios.crear_servicio_acceso().solicitar_activacion(d["correo"]))
 
 
-class VerificarActivacionView(VistaAccesoPublica):
-    """Activar cuenta, paso 2: código correcto → guarda la contraseña, inicia sesión y responde el perfil."""
+class ActivarView(VistaAccesoPublica):
+    """Activar cuenta, paso 2: código + contraseña nueva → 204. No inicia sesión: después se entra
+    con el correo y la contraseña creada."""
 
     def post(self, request):
-        d = _validar(VerificarSerializer, request.data)
-        usuario = servicios.crear_servicio_acceso().activar_cuenta(d["desafio_id"], d["codigo"])
-        login(request, usuario, backend=BACKEND_AUTENTICACION)
-        return Response(asdict(_servicio_sesion().perfil(usuario)))
+        d = _validar(ActivarSerializer, request.data)
+        servicios.crear_servicio_acceso().activar_cuenta(d["desafio_id"], d["codigo"], d["password"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class RestablecerView(VistaAccesoPublica):

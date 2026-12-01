@@ -1,4 +1,4 @@
-"""Textos de los correos del acceso (código de verificación, recuperación de contraseña y activación).
+"""Textos de los correos con código (activación de cuenta y recuperación de contraseña).
 
 El envío lo hace ``send_mail`` de Django con el EMAIL_BACKEND de settings: consola en desarrollo,
 Mailpit con Docker, SMTP en producción y locmem en pruebas (``django.core.mail.outbox``).
@@ -6,15 +6,13 @@ Mailpit con Docker, SMTP en producción y locmem en pruebas (``django.core.mail.
 from .dominio_acceso import DURACION_CODIGO, Proposito
 
 ASUNTOS = {
-    Proposito.ACCESO: "SIGD · Tu código de verificación",
     Proposito.RECUPERACION: "SIGD · Recupera tu contraseña",
     Proposito.ACTIVACION: "SIGD · Activa tu cuenta",
 }
 
 _MOTIVO = {
-    Proposito.ACCESO: "Usa este código para terminar de entrar al SIGD:",
     Proposito.RECUPERACION: "Usa este código para crear una contraseña nueva en el SIGD:",
-    Proposito.ACTIVACION: "Usa este código para activar tu cuenta del SIGD y confirmar que este correo es tuyo:",
+    Proposito.ACTIVACION: "Usa este código para activar tu cuenta del SIGD y crear tu contraseña:",
 }
 
 

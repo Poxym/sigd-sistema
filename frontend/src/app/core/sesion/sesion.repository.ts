@@ -1,30 +1,29 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, map, of, throwError } from 'rxjs';
+import { reglasQueFaltan } from './reglas-contrasena';
 import { API } from '../http/api';
 import { CredencialesAcceso, Desafio, ErrorAcceso, Perfil } from './perfil.model';
 
 /**
- * Contrato de la sesión y del acceso por correo con código (docs/LOGIN_CONTRATO.md).
+ * Contrato de la sesión, el acceso por correo y los códigos de activación y recuperación (docs/LOGIN_CONTRATO.md).
  * El servicio y las pantallas dependen de esta clase, no de las implementaciones.
  * Los errores llegan como `HttpErrorResponse` con `error = {codigo, mensaje, detalle}`.
  */
 export abstract class SesionRepository {
   /** Perfil de la sesión abierta (cookie) o `null`. */
   abstract actual(): Observable<Perfil | null>;
-  /** Paso 1: correo + contraseña → desafío; el código llega al correo. */
-  abstract iniciarAcceso(c: CredencialesAcceso): Observable<Desafio>;
-  /** Paso 2: código correcto → sesión iniciada y perfil. */
-  abstract verificarAcceso(desafioId: string, codigo: string): Observable<Perfil>;
-  /** Código nuevo para el desafío (de acceso o de recuperación, según `desafio.proposito`). */
+  /** Correo + contraseña correctos → sesión iniciada y perfil. Sin código. */
+  abstract iniciarAcceso(c: CredencialesAcceso): Observable<Perfil>;
+  /** Código nuevo para el desafío (de activación o de recuperación, según `desafio.proposito`). */
   abstract reenviarCodigo(desafio: Desafio): Observable<Desafio>;
   /** Responde igual exista o no la cuenta. */
   abstract solicitarRecuperacion(correo: string): Observable<Desafio>;
   abstract restablecerContrasena(desafioId: string, codigo: string, passwordNueva: string): Observable<void>;
-  /** Activar cuenta, paso 1: correo + contraseña elegida → desafío. Responde igual exista o no la cuenta. */
-  abstract solicitarActivacion(c: CredencialesAcceso): Observable<Desafio>;
-  /** Activar cuenta, paso 2: código correcto → guarda la contraseña, inicia sesión y devuelve el perfil. */
-  abstract activarCuenta(desafioId: string, codigo: string): Observable<Perfil>;
+  /** Activar cuenta, paso 1: correo → desafío (el código llega al correo). Responde igual exista o no la cuenta. */
+  abstract solicitarActivacion(correo: string): Observable<Desafio>;
+  /** Activar cuenta, paso 2: código + contraseña nueva. No inicia sesión. */
+  abstract activarCuenta(desafioId: string, codigo: string, password: string): Observable<void>;
   abstract cerrar(): Observable<void>;
 }
 
@@ -41,13 +40,10 @@ export class SesionHttpRepository extends SesionRepository {
       .pipe(map((r) => (r.status === 204 ? null : r.body)));
   }
   iniciarAcceso(c: CredencialesAcceso) {
-    return this.http.post<Desafio>(`${this.base}/acceso/`, { correo: c.correo.trim(), password: c.password });
-  }
-  verificarAcceso(desafioId: string, codigo: string) {
-    return this.http.post<Perfil>(`${this.base}/acceso/verificar/`, { desafio_id: desafioId, codigo: codigo.trim() });
+    return this.http.post<Perfil>(`${this.base}/acceso/`, { correo: c.correo.trim(), password: c.password });
   }
   reenviarCodigo(desafio: Desafio) {
-    const ruta = { ACCESO: 'acceso', RECUPERACION: 'recuperacion', ACTIVACION: 'activacion' }[desafio.proposito];
+    const ruta = desafio.proposito === 'ACTIVACION' ? 'activacion' : 'recuperacion';
     return this.http.post<Desafio>(`${this.base}/${ruta}/reenviar/`, { desafio_id: desafio.desafio_id });
   }
   solicitarRecuperacion(correo: string) {
@@ -58,11 +54,13 @@ export class SesionHttpRepository extends SesionRepository {
       .post<void>(`${this.base}/recuperacion/restablecer/`, { desafio_id: desafioId, codigo: codigo.trim(), password_nueva: passwordNueva })
       .pipe(map(() => undefined));
   }
-  solicitarActivacion(c: CredencialesAcceso) {
-    return this.http.post<Desafio>(`${this.base}/activacion/`, { correo: c.correo.trim(), password: c.password });
+  solicitarActivacion(correo: string) {
+    return this.http.post<Desafio>(`${this.base}/activacion/`, { correo: correo.trim() });
   }
-  activarCuenta(desafioId: string, codigo: string) {
-    return this.http.post<Perfil>(`${this.base}/activacion/verificar/`, { desafio_id: desafioId, codigo: codigo.trim() });
+  activarCuenta(desafioId: string, codigo: string, password: string) {
+    return this.http
+      .post<void>(`${this.base}/activacion/activar/`, { desafio_id: desafioId, codigo: codigo.trim(), password })
+      .pipe(map(() => undefined));
   }
   cerrar() {
     return this.http.delete<void>(`${this.base}/sesion/`);
@@ -71,7 +69,7 @@ export class SesionHttpRepository extends SesionRepository {
 
 // ─────────────────────────────────────────────── Memoria (npm run start:demo)
 
-/** Contraseña de todas las cuentas demo y código fijo del modo demostración. */
+/** Contraseña de todas las cuentas demo (las ya activadas) y código fijo del modo demostración. */
 export const PASSWORD_DEMO = 'Unistmo#2026';
 export const CODIGO_DEMO = '246810';
 
@@ -98,14 +96,12 @@ interface DesafioDemo {
   id: string;
   proposito: Desafio['proposito'];
   correo: string;
-  cuentaId: string | null; // null: recuperación de un correo inexistente (nunca acepta código)
+  cuentaId: string | null; // null: correo inexistente o cuenta que no aplica (nunca acepta código)
   enviadoEn: number;
   expiraEn: number;
   intentos: number;
   reenvios: number;
   usado: boolean;
-  /** Solo activación: la contraseña elegida, hasta confirmar el código. */
-  passwordPendiente?: string;
 }
 
 /** Mismo texto de enmascarado que el backend: `ana.ramirez@x` → `an***@x`. */
@@ -121,7 +117,8 @@ function fallo(status: number, codigo: string, mensaje: string, detalle: ErrorAc
 }
 
 /**
- * Simulación completa en el navegador: 3 intentos, 15 min, reenvío tras 60 s (máx. 3) y recuperación.
+ * Simulación completa en el navegador: acceso con contraseña y, para activar o recuperar, código con
+ * 3 intentos, 15 min y reenvío tras 60 s (máx. 3).
  * El código siempre es `246810` y se devuelve en `codigo_demo` para que la pantalla lo muestre.
  */
 @Injectable()
@@ -142,19 +139,12 @@ export class SesionMemoriaRepository extends SesionRepository {
   iniciarAcceso({ correo, password }: CredencialesAcceso) {
     return defer(() => {
       const p = this.cuenta(correo);
-      if (!p || this.passwords.get(p.id) !== password) {
+      // Una cuenta sin activar no tiene contraseña: responde igual que unas credenciales incorrectas.
+      if (!p || !this.passwords.has(p.id) || this.passwords.get(p.id) !== password) {
         return fallo(400, 'credenciales', 'Correo o contraseña incorrectos.');
       }
-      return of(this.emitir('ACCESO', p.correo, p));
-    });
-  }
-
-  verificarAcceso(desafioId: string, codigo: string) {
-    return defer(() => {
-      const r = this.comprobar(desafioId, codigo, 'ACCESO');
-      if (!('cuenta' in r)) return r;
-      try { sessionStorage.setItem(this.clave, r.cuenta.id); } catch { /* sin persistencia */ }
-      return of(r.cuenta);
+      try { sessionStorage.setItem(this.clave, p.id); } catch { /* sin persistencia */ }
+      return of(p);
     });
   }
 
@@ -183,43 +173,20 @@ export class SesionMemoriaRepository extends SesionRepository {
   }
 
   restablecerContrasena(desafioId: string, codigo: string, passwordNueva: string) {
-    return defer(() => {
-      const r = this.comprobar(desafioId, codigo, 'RECUPERACION');
-      if (!('cuenta' in r)) return r;
-      const mensajes = this.validarPassword(passwordNueva, r.cuenta);
-      if (mensajes.length) return fallo(422, 'contrasena_invalida', 'La contraseña nueva no cumple los requisitos.', { mensajes });
-      r.desafio.usado = true;
-      this.passwords.set(r.cuenta.id, passwordNueva);
-      // Igual que el backend: cualquier otro código pendiente de la cuenta deja de servir.
-      for (const d of this.desafios.values()) if (d.cuentaId === r.cuenta.id) d.usado = true;
-      return of(undefined);
-    });
+    return this.cambiarContrasena(desafioId, codigo, passwordNueva, 'RECUPERACION');
   }
 
-  solicitarActivacion({ correo, password }: CredencialesAcceso) {
+  solicitarActivacion(correo: string) {
     return defer(() => {
-      const mensajes = this.validarPassword(password, { correo: correo.trim().toLowerCase() });
-      if (mensajes.length) return fallo(422, 'contrasena_invalida', 'La contraseña no cumple los requisitos.', { mensajes });
       const p = this.cuenta(correo);
       // Igual que el backend: si no existe o ya está activada, misma respuesta y ningún código sirve.
       const pendiente = p && !this.passwords.has(p.id) ? p : undefined;
-      const r = this.emitir('ACTIVACION', p?.correo ?? correo.trim().toLowerCase(), pendiente);
-      if (pendiente) this.desafios.get(r.desafio_id)!.passwordPendiente = password;
-      return of(r);
+      return of(this.emitir('ACTIVACION', p?.correo ?? correo.trim().toLowerCase(), pendiente));
     });
   }
 
-  activarCuenta(desafioId: string, codigo: string) {
-    return defer(() => {
-      const r = this.comprobar(desafioId, codigo, 'ACTIVACION');
-      if (!('cuenta' in r)) return r;
-      if (this.passwords.has(r.cuenta.id) || !r.desafio.passwordPendiente) return fallo(400, 'desafio_invalido', 'La solicitud ya no es válida. Vuelve a empezar.');
-      this.passwords.set(r.cuenta.id, r.desafio.passwordPendiente);
-      for (const d of this.desafios.values()) if (d.cuentaId === r.cuenta.id) d.usado = true;
-      r.desafio.passwordPendiente = undefined;
-      try { sessionStorage.setItem(this.clave, r.cuenta.id); } catch { /* sin persistencia */ }
-      return of(r.cuenta);
-    });
+  activarCuenta(desafioId: string, codigo: string, password: string) {
+    return this.cambiarContrasena(desafioId, codigo, password, 'ACTIVACION');
   }
 
   cerrar() {
@@ -228,6 +195,22 @@ export class SesionMemoriaRepository extends SesionRepository {
   }
 
   // ─────────────────────────────────────────────────────────── internos
+
+  /** Activación o recuperación: código correcto + contraseña válida → la guarda (mismo orden que el backend). */
+  private cambiarContrasena(desafioId: string, codigo: string, password: string, proposito: Desafio['proposito']): Observable<void> {
+    return defer(() => {
+      const r = this.comprobar(desafioId, codigo, proposito);
+      if (!('cuenta' in r)) return r;
+      if (proposito === 'ACTIVACION' && this.passwords.has(r.cuenta.id)) return fallo(400, 'desafio_invalido', 'La solicitud ya no es válida. Vuelve a empezar.');
+      const mensajes = this.validarPassword(password, r.cuenta);
+      if (mensajes.length) return fallo(422, 'contrasena_invalida', 'La contraseña no cumple los requisitos.', { mensajes });
+      r.desafio.usado = true;
+      this.passwords.set(r.cuenta.id, password);
+      // Igual que el backend: cualquier otro código pendiente de la cuenta deja de servir.
+      for (const d of this.desafios.values()) if (d.cuentaId === r.cuenta.id) d.usado = true;
+      return of(undefined);
+    });
+  }
 
   private cuenta(correo: string): Perfil | undefined {
     const v = (correo ?? '').trim().toLowerCase();
@@ -269,7 +252,7 @@ export class SesionMemoriaRepository extends SesionRepository {
       reenviar_desde: new Date(d.enviadoEn + ESPERA_REENVIO).toISOString(),
       reenvios_restantes: d.reenvios,
     };
-    // Solo cuando hay cuenta: un desafío "vacío" de recuperación nunca acepta código.
+    // Solo cuando hay cuenta: un desafío "vacío" nunca acepta código.
     if (d.cuentaId) r.codigo_demo = CODIGO_DEMO;
     return r;
   }
@@ -290,12 +273,10 @@ export class SesionMemoriaRepository extends SesionRepository {
     return { desafio: d, cuenta };
   }
 
-  /** Aproximación de los validadores de Django para la demostración. */
+  /** Mismas reglas que la pantalla y que el backend (validadores de Django + ComposicionValidator). */
   private validarPassword(password: string, p: Pick<Perfil, 'correo'>): string[] {
-    const m: string[] = [];
-    if (password.length < 8) m.push('La contraseña es demasiado corta. Debe contener al menos 8 caracteres.');
-    if (/^\d+$/.test(password)) m.push('La contraseña está formada completamente por dígitos.');
-    if (password.toLowerCase().includes(p.correo.split('@')[0].toLowerCase())) m.push('La contraseña es muy similar a la de correo.');
+    const m = reglasQueFaltan(password).map((r) => r.falta);
+    if (password.toLowerCase().includes(p.correo.split('@')[0].toLowerCase())) m.push('La contraseña es muy similar al correo.');
     return m;
   }
 }

@@ -7,7 +7,7 @@ import { EstadoDesafio } from './estado-desafio';
 describe('EstadoDesafio', () => {
   const ahora = Date.now();
   const iso = (seg: number) => new Date(ahora + seg * 1000).toISOString();
-  const base: Desafio = { desafio_id: 'x', proposito: 'ACCESO', correo_enmascarado: 'an***@u.mx', expira_en: iso(900), intentos_restantes: 3, reenviar_desde: iso(45), reenvios_restantes: 3 };
+  const base: Desafio = { desafio_id: 'x', proposito: 'RECUPERACION', correo_enmascarado: 'an***@u.mx', expira_en: iso(900), intentos_restantes: 3, reenviar_desde: iso(45), reenvios_restantes: 3 };
 
   function montar(d: Desafio) {
     TestBed.configureTestingModule({ providers: [{ provide: SesionService, useValue: { desafio: signal(d) } }] });

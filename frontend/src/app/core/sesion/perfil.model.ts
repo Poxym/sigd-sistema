@@ -10,16 +10,16 @@ export interface Perfil {
   modulos: ModuloId[];
 }
 
-/** Primer paso del acceso: correo institucional y contraseña (docs/LOGIN_CONTRATO.md). */
+/** Iniciar sesión: correo institucional y contraseña (docs/LOGIN_CONTRATO.md). Sin código. */
 export interface CredencialesAcceso {
   correo: string;
   password: string;
 }
 
-/** Desafío de verificación por código enviado al correo (acceso, recuperación o activación de cuenta). */
+/** Código enviado al correo para activar la cuenta o recuperar la contraseña. */
 export interface Desafio {
   desafio_id: string;
-  proposito: 'ACCESO' | 'RECUPERACION' | 'ACTIVACION';
+  proposito: 'RECUPERACION' | 'ACTIVACION';
   correo_enmascarado: string;
   expira_en: string; // ISO 8601
   intentos_restantes: number;
