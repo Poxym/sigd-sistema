@@ -4,6 +4,13 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-11-30 · Mapa rápido en `CLAUDE.md`
+
+- `CLAUDE.md` ahora empieza con un **mapa rápido** (sección 0): qué es el SIGD, cómo está armado, qué cubre cada prefijo de comunidad del grafo, qué funciona hoy y qué no, y dónde está cada cosa. La idea es que quien llegue (persona o agente) se oriente con el grafo en lugar de revisar archivo por archivo.
+- Se volvieron a nombrar en español las comunidades del grafo que habían perdido su nombre con la unión (`graphify-out/.graphify_labels.json`).
+
+---
+
 ## 2026-11-30 · Unión con `main`: queda una sola rama
 
 Por decisión de Carlos, la rama del login (`login-correo-verificacion`, que ya incluía `esqueleto-django-angular`) se unió con `main`. En la misma tarde había entrado a `main` el PR #2 (`integracion/plan-django-postgres`, ADR-010). Ese PR proponía otra forma de manejar la identidad: Django reenvía el login y los periodos al sistema Node, y el Plan se integra en un iframe con la cookie `sigd`. Las dos formas no se pueden tener a la vez, así que se eligió **la de esta rama**: Django es dueño de los usuarios, con login por correo, activación y recuperación. Se hizo con un **merge real**, así que el historial del PR #2 queda completo en Git.
