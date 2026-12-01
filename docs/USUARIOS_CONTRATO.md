@@ -45,9 +45,19 @@ class RepositorioUsuarios(Protocol):
     def buscar_por_correo(self, correo: str) -> Optional[Usuario]: ...      # activa o no, sin distinguir mayúsculas
     def buscar_por_numero(self, numero: str) -> Optional[Usuario]: ...
     def rol_activo(self, codigo: str) -> Optional[Rol]: ...
-    def hay_administrador_activo(self, fecha: date) -> bool: ...           # cuenta activa con ADMINISTRADOR vigente
+    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool: ...  # el servicio pregunta por ADMINISTRADOR
     def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario: ...  # una transacción
 ```
+
+`hay_cuenta_activa_con_rol` recibe el código del rol en lugar de llamarse «hay administrador»: qué rol es único
+es una regla de negocio y la decide el servicio, no el repositorio.
+
+`crear_con_rol` es la última red de seguridad: si dos altas con el mismo número o correo pasan las revisiones al
+mismo tiempo, la restricción UNIQUE de la base de datos rechaza la segunda y el repositorio la convierte en la misma
+`ReglaNegocio` (con `campo`) que lanzaría el servicio. La versión en memoria imita ese comportamiento.
+
+Las constantes y los mensajes compartidos (`ROL_ADMINISTRADOR`, `MSJ_…`) viven en `apps/identidad/dominio_usuarios.py`,
+igual que los del acceso viven en `dominio_acceso.py`.
 
 ## Backend · servicio (`apps/identidad/servicios.py`)
 
@@ -153,6 +163,7 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 
 | Archivo | Tipo | Qué cubre |
 |---|---|---|
+| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio`, guardado atómico |
 | `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy |
 | `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación |
 
@@ -160,6 +171,7 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 
 | Archivo | Cambio |
 |---|---|
+| `apps/identidad/dominio_usuarios.py` | **Nuevo.** Constantes y mensajes del alta |
 | `apps/identidad/repositorios.py` | Métodos nuevos en el `Protocol` y sus dos implementaciones |
 | `apps/identidad/servicios.py` | `ServicioUsuarios` y `crear_servicio_usuarios()` |
 | `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
