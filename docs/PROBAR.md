@@ -91,9 +91,13 @@ npm start
 ## Pruebas automáticas
 
 ```bash
-# Backend (69 pruebas)
+# Backend (115 pruebas) · SQLite en memoria, rápido (es la que usa el CI)
 docker compose exec backend python manage.py test --settings=config.settings.test
 # sin Docker: cd backend && python manage.py test --settings=config.settings.test
+
+# Backend contra PostgreSQL, la base de producción (con el contenedor db encendido).
+# Úsalo si tocas modelos, restricciones o transacciones: SQLite no se comporta igual.
+docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test_postgres
 
 # Frontend (46 pruebas)
 cd frontend && npx ng test --watch=false

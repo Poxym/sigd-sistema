@@ -1,4 +1,5 @@
-"""Sesión del usuario, módulos a los que tiene acceso, acceso por correo y códigos de activación y recuperación."""
+"""Sesión del usuario, módulos a los que tiene acceso, acceso por correo, códigos de activación y recuperación,
+y alta de usuarios."""
 import math
 import re
 import secrets
@@ -13,6 +14,8 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
+
+from apps.core.excepciones import ReglaNegocio
 
 from .correo import redactar_codigo
 from .dominio_acceso import (
@@ -30,6 +33,14 @@ from .dominio_acceso import (
     IntentosAgotados,
     Proposito,
     ReenvioNoPermitido,
+)
+from .dominio_usuarios import (
+    MSJ_ADMINISTRACION_UNICA,
+    MSJ_CORREO_REPETIDO,
+    MSJ_NUMERO_REPETIDO,
+    MSJ_NUMERO_SOLO_DIGITOS,
+    MSJ_ROL_INVALIDO,
+    ROL_ADMINISTRADOR,
 )
 from .models import DesafioVerificacion, Usuario
 from .repositorios import (
@@ -301,3 +312,70 @@ def _normalizar(correo: str) -> str:
 def crear_servicio_acceso() -> ServicioAcceso:
     """Fábrica con los repositorios Django."""
     return ServicioAcceso(RepositorioUsuariosDjango(), RepositorioDesafiosDjango())
+
+
+# ---------------------------------------------------------------- alta de usuarios
+
+
+# Solo 0-9: str.isdigit() también aceptaría «²» o dígitos de otros alfabetos.
+_SOLO_DIGITOS = re.compile(r"[0-9]+")
+
+
+class ServicioUsuarios:
+    """Alta de cuentas desde Administración (docs/USUARIOS_CONTRATO.md).
+
+    La cuenta nace activa y sin contraseña: la persona la activa en «Activar mi cuenta» (ServicioAcceso).
+    ``hoy`` llega por constructor para poder probar con una fecha fija.
+    """
+
+    def __init__(self, usuarios: RepositorioUsuarios, hoy: Callable[[], date] = date.today):
+        self.usuarios = usuarios
+        self.hoy = hoy
+
+    def dar_de_alta(
+        self,
+        *,
+        numero_empleado: str,
+        nombres: str,
+        correo: str,
+        rol: str,
+        primer_apellido: str = "",
+        segundo_apellido: str = "",
+    ) -> Usuario:
+        numero = (numero_empleado or "").strip()
+        correo = _normalizar(correo)
+        codigo_rol = (rol or "").strip()
+
+        # Revisiones en el orden del contrato: la primera que falla es la que se responde.
+        if not _SOLO_DIGITOS.fullmatch(numero):
+            raise ReglaNegocio(MSJ_NUMERO_SOLO_DIGITOS, campo="numero_empleado")
+        if self.usuarios.buscar_por_numero(numero) is not None:
+            raise ReglaNegocio(MSJ_NUMERO_REPETIDO, campo="numero_empleado")
+        if self.usuarios.buscar_por_correo(correo) is not None:
+            raise ReglaNegocio(MSJ_CORREO_REPETIDO, campo="correo")
+        rol_elegido = self.usuarios.rol_activo(codigo_rol)
+        if rol_elegido is None:
+            raise ReglaNegocio(MSJ_ROL_INVALIDO, campo="rol")
+        hoy = self.hoy()
+        if codigo_rol == ROL_ADMINISTRADOR and self.usuarios.hay_cuenta_activa_con_rol(ROL_ADMINISTRADOR, hoy):
+            raise ReglaNegocio(MSJ_ADMINISTRACION_UNICA, campo="rol")
+
+        usuario = Usuario(
+            numero_empleado=numero,
+            nombres=(nombres or "").strip(),
+            primer_apellido=(primer_apellido or "").strip(),
+            segundo_apellido=(segundo_apellido or "").strip(),
+            correo=correo,
+            is_active=True,
+        )
+        usuario.set_unusable_password()  # se activa en «Activar mi cuenta»
+        return self.usuarios.crear_con_rol(usuario, rol_elegido, hoy)
+
+    def roles_vigentes(self, usuario: Usuario) -> list[str]:
+        """Códigos de los roles que la cuenta tiene hoy (para responder a la API)."""
+        return self.usuarios.codigos_de_rol_vigentes(usuario.id, self.hoy())
+
+
+def crear_servicio_usuarios() -> ServicioUsuarios:
+    """Fábrica con el repositorio Django."""
+    return ServicioUsuarios(RepositorioUsuariosDjango())

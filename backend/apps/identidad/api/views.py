@@ -16,7 +16,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import serializers as drf_serializers
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -24,14 +24,17 @@ from rest_framework.views import APIView
 from apps.core.excepciones import ErrorDominio
 
 from .. import servicios
+from ..permisos import acceso_a_modulo
 from ..repositorios import RepositorioUsuariosDjango
 from .serializers import (
     AccesoSerializer,
     ActivacionSerializer,
     ActivarSerializer,
+    AltaUsuarioSerializer,
     DesafioIdSerializer,
     RecuperacionSerializer,
     RestablecerSerializer,
+    UsuarioSerializer,
 )
 
 BACKEND_AUTENTICACION = "django.contrib.auth.backends.ModelBackend"
@@ -165,3 +168,24 @@ class RestablecerView(VistaAccesoPublica):
         d = _validar(RestablecerSerializer, request.data)
         servicios.crear_servicio_acceso().restablecer_contrasena(d["desafio_id"], d["codigo"], d["password_nueva"])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- alta de usuarios (docs/USUARIOS_CONTRATO.md)
+
+
+class UsuariosView(APIView):
+    """POST: dar de alta una cuenta (sin contraseña: la persona la activa en «Activar mi cuenta»).
+
+    Solo con sesión y acceso al módulo ``admin``. CSRF: como hay sesión, ``SessionAuthentication`` lo exige.
+    Forma incorrecta → 400 ``datos_invalidos``; reglas de negocio → 422 ``regla_negocio`` con ``detalle.campo``.
+    """
+
+    permission_classes = [IsAuthenticated, acceso_a_modulo("admin")]
+    http_method_names = ["post", "options"]
+
+    def post(self, request):
+        d = _validar(AltaUsuarioSerializer, request.data)
+        servicio = servicios.crear_servicio_usuarios()
+        usuario = servicio.dar_de_alta(**d)
+        salida = UsuarioSerializer(usuario, context={"roles": servicio.roles_vigentes(usuario)})
+        return Response(salida.data, status=status.HTTP_201_CREATED)

@@ -1,11 +1,14 @@
 from datetime import date, datetime
 from typing import Iterable, Optional, Protocol
 
+from django.db import IntegrityError, transaction
 from django.db.models import Case, F, Q, Value, When
 
+from apps.core.excepciones import ReglaNegocio
 from apps.core.repositorios import RepositorioDjango, RepositorioMemoria
 
-from .models import AsignacionRol, DesafioVerificacion, Usuario
+from .dominio_usuarios import MSJ_CORREO_REPETIDO, MSJ_NUMERO_REPETIDO
+from .models import AsignacionRol, DesafioVerificacion, Rol, Usuario
 
 
 # ---------------------------------------------------------------- usuarios
@@ -16,6 +19,38 @@ class RepositorioUsuarios(Protocol):
     def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]: ...
     def codigos_de_rol_vigentes(self, usuario_id: str, fecha: date) -> list[str]: ...
     def guardar_contrasena(self, usuario: Usuario, password: str) -> None: ...
+
+    # Alta de usuarios (docs/USUARIOS_CONTRATO.md)
+    def buscar_por_correo(self, correo: str) -> Optional[Usuario]:
+        """Cuenta con ese correo, activa o no (una cuenta dada de baja también ocupa su correo)."""
+        ...
+
+    def buscar_por_numero(self, numero: str) -> Optional[Usuario]: ...
+
+    def rol_activo(self, codigo: str) -> Optional[Rol]:
+        """El rol con ese código si existe y está activo; ``None`` si no."""
+        ...
+
+    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool:
+        """¿Alguna cuenta activa tiene ese rol vigente en la fecha?"""
+        ...
+
+    def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario:
+        """Guarda la cuenta nueva y su asignación de rol (sin fin) en una sola transacción.
+
+        Si el número o el correo ya existen (p. ej. dos altas al mismo tiempo), lanza ``ReglaNegocio``
+        con ``campo`` y no guarda nada.
+        """
+        ...
+
+
+def _error_de_duplicado(repo: "RepositorioUsuarios", usuario: Usuario) -> ReglaNegocio | None:
+    """Qué dato repetido impide guardar la cuenta, o ``None`` si no es un duplicado."""
+    if repo.buscar_por_numero(usuario.numero_empleado):
+        return ReglaNegocio(MSJ_NUMERO_REPETIDO, campo="numero_empleado")
+    if repo.buscar_por_correo(usuario.correo):
+        return ReglaNegocio(MSJ_CORREO_REPETIDO, campo="correo")
+    return None
 
 
 class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
@@ -34,24 +69,93 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
         usuario.set_password(password)
         usuario.save(update_fields=["password"])
 
+    def buscar_por_correo(self, correo: str) -> Optional[Usuario]:
+        return self._qs().filter(correo__iexact=correo.strip()).first()
+
+    def buscar_por_numero(self, numero: str) -> Optional[Usuario]:
+        return self._qs().filter(numero_empleado=numero.strip()).first()
+
+    def rol_activo(self, codigo: str) -> Optional[Rol]:
+        return Rol.objects.filter(codigo=codigo, activo=True).first()
+
+    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool:
+        qs = AsignacionRol.objects.filter(
+            rol__codigo=codigo, rol__activo=True, usuario__is_active=True, inicio__lte=fecha
+        )
+        return qs.filter(Q(fin__isnull=True) | Q(fin__gte=fecha)).exists()
+
+    def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario:
+        # Sin full_clean(): la forma de los datos ya la revisó la API y las reglas el servicio.
+        # La base de datos es la última red: sus restricciones UNIQUE atrapan las altas simultáneas.
+        try:
+            with transaction.atomic():
+                usuario.save(force_insert=True)
+                AsignacionRol.objects.create(usuario=usuario, rol=rol, inicio=inicio)
+        except IntegrityError:
+            error = _error_de_duplicado(self, usuario)
+            if error is None:
+                raise
+            raise error from None
+        return usuario
+
 
 class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
-    """Para pruebas de servicio sin base de datos. ``roles``: {usuario_id: [códigos]}."""
+    """Para pruebas de servicio sin base de datos.
 
-    def __init__(self, iniciales: Iterable[Usuario] = (), roles: dict[str, list[str]] | None = None):
+    ``roles``: {usuario_id: [códigos]} ya asignados (vigentes desde siempre).
+    ``catalogo_roles``: los ``Rol`` que existen (para ``rol_activo``).
+    ``asignaciones``: lista de (usuario_id, código, inicio); se puede revisar desde las pruebas.
+    """
+
+    def __init__(
+        self,
+        iniciales: Iterable[Usuario] = (),
+        roles: dict[str, list[str]] | None = None,
+        catalogo_roles: Iterable[Rol] = (),
+    ):
         super().__init__(iniciales)
-        self._roles = roles or {}
+        self.asignaciones: list[tuple[str, str, date]] = [
+            (usuario_id, codigo, date.min) for usuario_id, codigos in (roles or {}).items() for codigo in codigos
+        ]
+        self._catalogo = {r.codigo: r for r in catalogo_roles}
 
     def buscar_por_correo_activo(self, correo):
         c = correo.strip().lower()
         return next((u for u in self._datos.values() if u.correo.lower() == c and u.is_active), None)
 
     def codigos_de_rol_vigentes(self, usuario_id, fecha):
-        return sorted(set(self._roles.get(usuario_id, [])))
+        return sorted({c for uid, c, inicio in self.asignaciones if uid == usuario_id and inicio <= fecha})
 
     def guardar_contrasena(self, usuario, password):
         usuario.set_password(password)
         self._datos[usuario.id] = usuario
+
+    def buscar_por_correo(self, correo):
+        c = correo.strip().lower()
+        return next((u for u in self._datos.values() if u.correo.lower() == c), None)
+
+    def buscar_por_numero(self, numero):
+        n = numero.strip()
+        return next((u for u in self._datos.values() if u.numero_empleado == n), None)
+
+    def rol_activo(self, codigo):
+        rol = self._catalogo.get(codigo)
+        return rol if rol is not None and rol.activo else None
+
+    def hay_cuenta_activa_con_rol(self, codigo, fecha):
+        return any(
+            c == codigo and inicio <= fecha and (u := self._datos.get(uid)) is not None and u.is_active
+            for uid, c, inicio in self.asignaciones
+        )
+
+    def crear_con_rol(self, usuario, rol, inicio):
+        # Imita las restricciones UNIQUE de la base de datos.
+        error = _error_de_duplicado(self, usuario)
+        if error is not None:
+            raise error
+        self._datos[usuario.id] = usuario
+        self.asignaciones.append((usuario.id, rol.codigo, inicio))
+        return usuario
 
 
 # ---------------------------------------------------------------- desafíos de verificación
