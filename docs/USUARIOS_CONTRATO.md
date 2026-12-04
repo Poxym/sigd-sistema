@@ -298,6 +298,7 @@ en PostgreSQL.
 | `apps/identidad/tests/` | Los tres archivos de pruebas |
 | `apps/identidad/models.py` + migración `0006_correo_sin_mayusculas` | Restricción única del correo sin distinguir mayúsculas |
 | `config/settings/test_postgres.py` | **Nuevo.** Correr las pruebas contra PostgreSQL |
+| `apps/identidad/migrations/0007_roles_iniciales.py` + `tests/test_roles_iniciales.py` | **Nuevo.** Crea los roles de `MODULOS_POR_ROL` que falten. Las pruebas que creaban `DOCENTE`, `ADMINISTRADOR` o `JEFE_CARRERA` ahora los toman de la tabla |
 
-No se agregan tablas ni columnas. El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
+No se agregan tablas ni columnas (la migración `0007` solo agrega filas a `roles`). El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
 alguien de otro equipo (`FLUJO_TRABAJO.md`).

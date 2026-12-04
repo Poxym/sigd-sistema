@@ -41,7 +41,7 @@ class BusquedasTest(TestCase):
         self.assertIsNone(self.repo.buscar_por_numero("501"))
 
     def test_rol_activo(self):
-        docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
+        docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
         Rol.objects.create(codigo="VIEJO", nombre="Viejo", activo=False)
         self.assertEqual(self.repo.rol_activo("DOCENTE"), docente)
         self.assertIsNone(self.repo.rol_activo("VIEJO"))
@@ -51,7 +51,7 @@ class BusquedasTest(TestCase):
 class CuentaActivaConRolTest(TestCase):
     def setUp(self):
         self.repo = RepositorioUsuariosDjango()
-        self.admin = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        self.admin = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
         self.u = Usuario.objects.create_user("a@unistmo.example", None, numero_empleado="1", nombres="A")
 
     def _asignar(self, inicio, fin=None):
@@ -85,7 +85,7 @@ class CuentaActivaConRolTest(TestCase):
 class CrearConRolTest(TestCase):
     def setUp(self):
         self.repo = RepositorioUsuariosDjango()
-        self.docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
         Usuario.objects.create_user("ana@unistmo.example", None, numero_empleado="209", nombres="Ana")
 
     def test_guarda_cuenta_y_rol_vigente_desde_inicio(self):
@@ -132,8 +132,8 @@ class CrearConRolTest(TestCase):
 class ListarConRolesTest(TestCase):
     def setUp(self):
         self.repo = RepositorioUsuariosDjango()
-        self.docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
-        self.jefe = Rol.objects.create(codigo="JEFE_CARRERA", nombre="Jefatura")
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        self.jefe = Rol.objects.get(codigo="JEFE_CARRERA")  # lo crea la migración 0007
 
     def _cuenta(self, numero, nombres, primer="", segundo="", activa=True):
         return Usuario.objects.create_user(

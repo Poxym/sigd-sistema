@@ -13,7 +13,7 @@ class SesionTest(TestCase):
     def setUp(self):
         self.u = Usuario.objects.create_user("luis@unistmo.example", "Unistmo#2026", numero_empleado="118", nombres="Luis", primer_apellido="López")
         for codigo in ("DOCENTE", "JEFE_CARRERA"):
-            AsignacionRol.objects.create(usuario=self.u, rol=Rol.objects.create(codigo=codigo, nombre=codigo), inicio=date(2026, 1, 1))
+            AsignacionRol.objects.create(usuario=self.u, rol=Rol.objects.get_or_create(codigo=codigo, defaults={"nombre": codigo})[0], inicio=date(2026, 1, 1))
         self.c = APIClient()
 
     def test_sin_sesion_responde_204_y_entrega_cookie_csrf(self):

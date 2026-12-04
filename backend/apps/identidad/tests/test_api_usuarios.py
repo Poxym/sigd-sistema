@@ -26,8 +26,8 @@ class AltaUsuarioApiTest(TestCase):
     def setUp(self):
         cache.clear()  # el límite por IP de activacion/ vive en la caché
         mail.outbox = []
-        self.docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
-        administrador = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        administrador = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
         self.admin = self._cuenta("001", "administracion@unistmo.example", administrador)
         self.profe = self._cuenta("209", "ana.ramirez@unistmo.example", self.docente)
         self.c = APIClient()
@@ -167,8 +167,8 @@ class ListaUsuariosApiTest(TestCase):
     """GET /api/identidad/usuarios/: la lista para la tabla de la pantalla de usuarios."""
 
     def setUp(self):
-        docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
-        administrador = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        administrador = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
         self.admin = AltaUsuarioApiTest._cuenta("001", "administracion@unistmo.example", administrador)
         self.admin.primer_apellido = "Mendoza"
         self.admin.save()
