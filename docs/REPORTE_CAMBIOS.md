@@ -4,6 +4,60 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-12-03 · API para dar de alta usuarios (`POST /api/identidad/usuarios/`)
+
+Rama `administracion/usuarios-api`. Hasta ahora el módulo de Administración daba de alta cuentas **solo en el
+navegador** (localStorage) y en Django no había forma de crearlas salvo `sembrar_demo` o el `/admin`. Ahora existe
+la API, hecha con las capas del proyecto (`api → servicios → repositorios → models`). El acuerdo completo está en
+[`docs/USUARIOS_CONTRATO.md`](USUARIOS_CONTRATO.md).
+
+**Qué hace:**
+- Quien tiene acceso al módulo `admin` envía número de empleado, nombres, apellidos, correo y **un** rol (por su
+  código, p. ej. `DOCENTE`). Responde **201** con la cuenta, sin la contraseña.
+- La cuenta nace **activa y sin contraseña**: la persona entra a «Activar mi cuenta», recibe el código por correo y
+  crea su contraseña. Así el administrador nunca conoce la contraseña de nadie.
+- Reglas (las mismas que revisaba el módulo en el navegador, con los mismos mensajes): número solo con dígitos 0-9,
+  número y correo únicos (también contra cuentas dadas de baja; el correo sin distinguir mayúsculas), rol existente
+  y activo, y una sola administración activa. Si algo falla: **422** con `detalle.campo` para marcar el campo.
+- Forma incorrecta (falta un campo, correo mal escrito): **400**. Sin sesión, sin acceso a `admin` o sin token
+  CSRF: **403**.
+- La cuenta y su rol se guardan en una sola transacción: o quedan las dos o ninguna.
+
+**Lo que se encontró al probar en PostgreSQL:** `unique=True` en el correo distingue mayúsculas en PostgreSQL, y
+`create_user` solo pasa a minúsculas el dominio. Podían convivir `Luis.Lopez@…` y `luis.lopez@…`, y el login (que
+busca sin distinguirlas) no sabría a cuál entrar. Se agregó una restricción única sobre el correo en minúsculas
+(migración `0006_correo_sin_mayusculas`). En SQLite no se notaba.
+
+**Qué no entra todavía:** listar, editar o dar de baja; adscripción, carrera y categoría docente (dependen de
+`estructura` y `docentes`); bitácora; importación CSV; y **conectar la pantalla** de `modulos/administracion`, que
+sigue guardando en el navegador.
+
+| Archivo | Cambio |
+|---|---|
+| `docs/USUARIOS_CONTRATO.md` | **Nuevo.** Contrato: entrada, salida, reglas, errores, pendientes |
+| `backend/apps/identidad/dominio_usuarios.py` | **Nuevo.** Mensajes y `ROL_ADMINISTRADOR` |
+| `backend/apps/identidad/repositorios.py` | `buscar_por_correo`, `buscar_por_numero`, `rol_activo`, `hay_cuenta_activa_con_rol`, `crear_con_rol` (Django y memoria) |
+| `backend/apps/identidad/servicios.py` | `ServicioUsuarios` (`dar_de_alta`, `roles_vigentes`) y `crear_servicio_usuarios()` |
+| `backend/apps/identidad/api/` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
+| `backend/apps/identidad/models.py` + migración `0006` | Correo único sin distinguir mayúsculas |
+| `backend/config/settings/test_postgres.py` | **Nuevo.** Correr las pruebas contra PostgreSQL |
+| `backend/apps/identidad/tests/` | **Nuevos:** `test_repositorio_usuarios.py` (14), `test_usuarios.py` (19), `test_api_usuarios.py` (13) |
+| `CLAUDE.md`, `docs/PROBAR.md` | Estado del alta de usuarios y comando de pruebas en PostgreSQL |
+
+**Cómo se prueba:**
+- Backend: **115/115** en SQLite (`--settings=config.settings.test`) y **115/115** en PostgreSQL
+  (`--settings=config.settings.test_postgres`, ver `docs/PROBAR.md`). Antes eran 69.
+- A mano, con Docker: entrar como `administracion@unistmo.example`, hacer `POST /api/identidad/usuarios/`, activar
+  la cuenta nueva con el código que llega a Mailpit (http://localhost:8025) y entrar con ella. Se probó así, junto
+  con los errores (duplicados, segundo administrador, rol inexistente, docente, sin sesión, sin CSRF).
+- No se tocó el frontend.
+
+**Pendientes de decidir** (detalle en el contrato): código de rol para «Secretaría de Rectoría», «Secretaría de
+Vicerrectoría» y «Representante de distinciones»; `RECTORIA` está en `MODULOS_POR_ROL` pero `sembrar_demo` no lo crea
+en la tabla `roles`; los datos demo ya traen dos administradores; si el correo debe ser del dominio institucional.
+
+---
+
 ## 2026-11-30 · Mapa rápido en `CLAUDE.md`
 
 - `CLAUDE.md` ahora empieza con un **mapa rápido** (sección 0): qué es el SIGD, cómo está armado, qué cubre cada prefijo de comunidad del grafo, qué funciona hoy y qué no, y dónde está cada cosa. La idea es que quien llegue (persona o agente) se oriente con el grafo en lugar de revisar archivo por archivo.
