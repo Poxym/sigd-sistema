@@ -1,5 +1,7 @@
 # Validación de la integración de Plan de Trabajo
 
+> **Aviso (4 de diciembre de 2026):** este documento describe la integración del PR #2 (identidad en Node y Plan en un iframe). Esa parte **no quedó en `main`**: al unir el PR #3 se eligió que Django sea dueño de los usuarios. Lo que sí está implementado se explica en `README.md` y en `docs/REPORTE_CAMBIOS.md` («Unión con `main`»). El documento se conserva como antecedente; su ratificación sigue pendiente entre equipos (ver D11 en `docs/DECISIONES.md`).
+
 Fecha local: 30/11/2026, America/Mexico_City. Las ejecuciones de GitHub muestran 01/12/2026 UTC. Datos exclusivamente sintéticos; no se hizo un despliegue institucional.
 
 ## Evidencia ejecutada

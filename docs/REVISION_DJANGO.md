@@ -1,5 +1,7 @@
 # Revisión de la rama Django/Angular
 
+> **Aviso (4 de diciembre de 2026):** este documento describe la integración del PR #2 (identidad en Node y Plan en un iframe). Esa parte **no quedó en `main`**: al unir el PR #3 se eligió que Django sea dueño de los usuarios. Lo que sí está implementado se explica en `README.md` y en `docs/REPORTE_CAMBIOS.md` («Unión con `main`»). El documento se conserva como antecedente; su ratificación sigue pendiente entre equipos (ver D11 en `docs/DECISIONES.md`).
+
 Fecha: 30/11/2026, hora de México. Fuente: rama `esqueleto-django-angular`, commit `2466d7f796433d6f900d6794778e66fb49b5bca1`. El PR #1 se fusionó como `56e7aaf6a53951e23729c40c55d61547ac61cf49` durante la revisión.
 
 El trabajo recibido aporta un marco Angular con acceso, selector y rutas por módulo; una estructura Django por contexto; interfaces de repositorios; identidad y ejemplo de Periodo; integración del módulo de Administración; Docker y CI. Las pruebas originales verificaban ese alcance. Plan, Informe y Reportes tenían rutas marcadas como pendientes. Una CI verde del esqueleto no demostraba que los tres módulos estuvieran implementados ni que compartieran la base anterior.
