@@ -1,4 +1,4 @@
-# Contrato del alta de usuarios: `POST /api/identidad/usuarios/`
+# Contrato de usuarios: alta y lista (`/api/identidad/usuarios/`)
 
 Documento compartido por quienes trabajan el alta de cuentas (backend, API y el módulo de Administración).
 Si algo de aquí no se puede cumplir, se anota en el reporte de cambios en lugar de cambiar el contrato por cuenta propia.
@@ -10,7 +10,8 @@ Rama: `administracion/usuarios-api`. Sigue el mismo patrón de capas que `apps/e
 
 | Entra | Queda para después |
 |---|---|
-| Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Listar, editar, dar de baja (`GET`, `PATCH`, `DELETE`) |
+| Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Editar y dar de baja (`PATCH`, `DELETE`) |
+| **Listar** todas las cuentas con sus roles vigentes (`GET`), para la tabla de la pantalla de usuarios | Paginación y filtros en el servidor (hoy la pantalla filtra en el navegador) |
 | La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Adscripción (campus), carrera y categoría docente: dependen de `estructura` y `docentes`, que aún no tienen esas tablas |
 | Solo quien tiene acceso al módulo `admin` | Bitácora del alta: la app `bitacora` está pendiente |
 | | Importación por CSV |
@@ -47,7 +48,13 @@ class RepositorioUsuarios(Protocol):
     def rol_activo(self, codigo: str) -> Optional[Rol]: ...
     def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool: ...  # el servicio pregunta por ADMINISTRADOR
     def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario: ...  # una transacción
+    def listar_con_roles(self, fecha: date) -> list[tuple[Usuario, list[str]]]: ...      # cada cuenta con sus roles
 ```
+
+`listar_con_roles` devuelve **todas** las cuentas (activas o no), ordenadas por primer apellido, segundo apellido y
+nombres, cada una con los códigos de sus roles vigentes en `fecha` (ordenados). La versión Django usa **dos
+consultas** sin importar cuántas cuentas haya: una para las cuentas y otra para todas las asignaciones vigentes
+(así no se hace una consulta por cuenta).
 
 `hay_cuenta_activa_con_rol` recibe el código del rol en lugar de llamarse «hay administrador»: qué rol es único
 es una regla de negocio y la decide el servicio, no el repositorio.
@@ -71,6 +78,7 @@ class ServicioUsuarios:
     ) -> Usuario: ...
 
     def roles_vigentes(self, usuario: Usuario) -> list[str]: ...   # para el campo «roles» de la respuesta
+    def listar(self) -> list[tuple[Usuario, list[str]]]: ...       # todas las cuentas, con sus roles de hoy
 
 def crear_servicio_usuarios() -> ServicioUsuarios: ...   # con el repositorio Django
 ```
@@ -92,6 +100,7 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
 
 | Método y ruta | Permiso | Cuerpo | Respuesta correcta |
 |---|---|---|---|
+| `GET /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | — | **200** lista de `Usuario` |
 | `POST /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | `AltaUsuario` | **201** `Usuario` |
 
 - CSRF: obligatorio (cookie `csrftoken` → cabecera `X-CSRFToken`). Como ya hay sesión, `SessionAuthentication` lo exige sola.
@@ -104,7 +113,9 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
   ```
 
 - Reglas de negocio: **422** con la tabla de arriba.
-- Por ahora solo `POST`: un `GET` responde **405**.
+- `GET` devuelve **todas** las cuentas, activas o no, en el orden de `listar_con_roles`, como un arreglo JSON de
+  `Usuario` (sin envoltura ni paginación). Una cuenta sin roles vigentes sale con `"roles": []`.
+- Por ahora solo `GET` y `POST`: `PUT`, `PATCH` y `DELETE` responden **405**.
 - Un número de empleado vacío o solo con espacios es «falta un campo» (**400**), no la regla de solo dígitos (422):
   el serializer recorta los espacios antes de llegar al servicio.
 
@@ -168,9 +179,9 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 
 | Archivo | Tipo | Qué cubre |
 |---|---|---|
-| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico |
+| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico, lista con roles vigentes en dos consultas |
 | `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy |
-| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación |
+| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
 
 Las pruebas con base de datos se corren en SQLite (`config.settings.test`, la que usa el CI) **y** en PostgreSQL
 (`config.settings.test_postgres`, ver `docs/PROBAR.md`). La restricción del correo sin mayúsculas solo se notaba

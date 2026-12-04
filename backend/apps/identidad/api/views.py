@@ -174,14 +174,19 @@ class RestablecerView(VistaAccesoPublica):
 
 
 class UsuariosView(APIView):
-    """POST: dar de alta una cuenta (sin contraseña: la persona la activa en «Activar mi cuenta»).
+    """GET: todas las cuentas con sus roles vigentes. POST: dar de alta una cuenta (sin contraseña: la persona la
+    activa en «Activar mi cuenta»).
 
-    Solo con sesión y acceso al módulo ``admin``. CSRF: como hay sesión, ``SessionAuthentication`` lo exige.
+    Solo con sesión y acceso al módulo ``admin``. CSRF en el POST: como hay sesión, ``SessionAuthentication`` lo exige.
     Forma incorrecta → 400 ``datos_invalidos``; reglas de negocio → 422 ``regla_negocio`` con ``detalle.campo``.
     """
 
     permission_classes = [IsAuthenticated, acceso_a_modulo("admin")]
-    http_method_names = ["post", "options"]
+    http_method_names = ["get", "post", "options"]
+
+    def get(self, request):
+        cuentas = servicios.crear_servicio_usuarios().listar()
+        return Response([UsuarioSerializer(u, context={"roles": roles}).data for u, roles in cuentas])
 
     def post(self, request):
         d = _validar(AltaUsuarioSerializer, request.data)

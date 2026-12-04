@@ -91,7 +91,7 @@ npm start
 ## Pruebas automáticas
 
 ```bash
-# Backend (115 pruebas) · SQLite en memoria, rápido (es la que usa el CI)
+# Backend (122 pruebas) · SQLite en memoria, rápido (es la que usa el CI)
 docker compose exec backend python manage.py test --settings=config.settings.test
 # sin Docker: cd backend && python manage.py test --settings=config.settings.test
 

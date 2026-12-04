@@ -43,6 +43,14 @@ class RepositorioUsuarios(Protocol):
         """
         ...
 
+    def listar_con_roles(self, fecha: date) -> list[tuple[Usuario, list[str]]]:
+        """Todas las cuentas (activas o no), por apellidos y nombres, cada una con sus roles vigentes en la fecha."""
+        ...
+
+
+# Orden de la lista: por apellidos y nombres; el número desempata.
+_ORDEN_LISTA = ("primer_apellido", "segundo_apellido", "nombres", "numero_empleado")
+
 
 def _error_de_duplicado(repo: "RepositorioUsuarios", usuario: Usuario) -> ReglaNegocio | None:
     """Qué dato repetido impide guardar la cuenta, o ``None`` si no es un duplicado."""
@@ -97,6 +105,16 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
                 raise
             raise error from None
         return usuario
+
+    def listar_con_roles(self, fecha: date) -> list[tuple[Usuario, list[str]]]:
+        # Dos consultas en total: las cuentas y todas las asignaciones vigentes (no una consulta por cuenta).
+        cuentas = list(self._qs().order_by(*_ORDEN_LISTA))
+        vigentes = AsignacionRol.objects.filter(inicio__lte=fecha, rol__activo=True)
+        vigentes = vigentes.filter(Q(fin__isnull=True) | Q(fin__gte=fecha))
+        roles: dict[str, set[str]] = {}
+        for usuario_id, codigo in vigentes.values_list("usuario_id", "rol__codigo"):
+            roles.setdefault(str(usuario_id), set()).add(codigo)
+        return [(u, sorted(roles.get(str(u.pk), ()))) for u in cuentas]
 
 
 class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
@@ -156,6 +174,10 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
         self._datos[usuario.id] = usuario
         self.asignaciones.append((usuario.id, rol.codigo, inicio))
         return usuario
+
+    def listar_con_roles(self, fecha):
+        cuentas = sorted(self._datos.values(), key=lambda u: tuple(getattr(u, c) for c in _ORDEN_LISTA))
+        return [(u, self.codigos_de_rol_vigentes(u.id, fecha)) for u in cuentas]
 
 
 # ---------------------------------------------------------------- desafíos de verificación
