@@ -4,13 +4,13 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 1760 nodes · 3317 edges · 173 communities (51 shown, 122 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 370 edges (avg confidence: 0.89)
+- 1838 nodes · 3455 edges · 182 communities (56 shown, 126 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 392 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
 - Admin · pruebas de Playwright
-- Login · API de acceso, activación, recuperación y alta de usuarios
+- identidad/api/views.py
 - Admin · montaje en el SIGD (host.js)
 - Config Angular (angular.json)
 - Docker Compose (con Mailpit)
@@ -36,26 +36,26 @@
 - Admin · app principal (nxApp)
 - Admin · Periodos (modelo)
 - Backend · enums y exportación
-- Login · activación de cuenta (servicio y pruebas)
+- ServicioAccesoDjangoTest
 - Backend · patrón repositorio (base)
 - Backend · repositorio genérico
 - Admin · Usuarios (modelo)
 - Backend · repositorio de periodos en memoria
 - Backend · manejador de errores y API de periodos
-- Login · repositorios en memoria y pruebas del servicio
-- Identidad · repositorio Django de usuarios y permisos
+- ServicioActivacionTest
+- Identidad · repositorio de usuarios (Django) y sus pruebas
 - Login · repositorio en memoria (modo demo)
 - Front · servicio de sesión
-- Admin · utilidades compartidas
+- ServicioAcceso
 - Herramientas · PDF (pdf.cjs)
-- Backend · excepciones y migraciones de identidad
+- Identidad · migraciones y vigencia
 - Front · guards y selector de módulos
 - Admin · Solicitudes (diálogos)
 - CI del sistema Node
 - Admin · Solicitudes (modelo)
 - Admin · dominio y datos semilla
 - Login · pantalla restablecer y estado del desafío
-- Admin · repositorio y migraciones
+- test_demo.py
 - Login · crear contraseña, restablecer y reglas
 - Versión Node · archivos
 - Admin · Inicio
@@ -71,48 +71,57 @@
 - Identidad · pruebas del alta de usuarios (servicio)
 - Identidad · pruebas de la API de alta de usuarios
 - Identidad · alta con rol y duplicados (repositorio)
-- Backend · periodos (modelo y repositorio)
+- test_periodos.py
+- Backend · arranque de Django y herramientas
 - Backend · configuración (settings)
-- Identidad · repositorio de usuarios en memoria
+- identidad/repositorios.py
 - Login · pruebas de sesión
-- Backend · vigencia (ConVigencia)
+- crear_servicio_acceso
+- VistaAccesoPublica
+- permisos.py
+- UsuarioSerializer
+- SesionView
+- CuentaActivaConRolTest
+- Identidad · pruebas de los roles iniciales
+- PeriodosApiTest
+- DemasiadasSolicitudes
 
 ## God Nodes (most connected - your core abstractions)
-1. `Usuario` - 66 edges
-2. `nxApp()` - 49 edges
+1. `Usuario` - 71 edges
+2. `nxApp()` - 51 edges
 3. `ServicioAcceso` - 41 edges
 4. `@angular/core` - 39 edges
-5. `SesionService` - 35 edges
-6. `ServicioAccesoTest` - 34 edges
-7. `Rol` - 33 edges
-8. `AltaUsuarioTest` - 32 edges
-9. `RepositorioUsuariosDjango` - 31 edges
+5. `Rol` - 37 edges
+6. `SesionService` - 35 edges
+7. `ServicioAccesoTest` - 34 edges
+8. `RepositorioUsuariosDjango` - 34 edges
+9. `AltaUsuarioTest` - 32 edges
 10. `Periodo` - 29 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `RepositorioPeriodos` --uses--> `Periodo`  [INFERRED]
-  backend/apps/estructura/repositorios.py → backend/apps/estructura/models.py
-- `ServicioPeriodos` --uses--> `NoEncontrado`  [INFERRED]
-  backend/apps/estructura/servicios.py → backend/apps/core/excepciones.py
-- `ServicioPeriodos` --uses--> `ReglaNegocio`  [INFERRED]
-  backend/apps/estructura/servicios.py → backend/apps/core/excepciones.py
-- `ServicioPeriodos` --uses--> `Periodo`  [INFERRED]
-  backend/apps/estructura/servicios.py → backend/apps/estructura/models.py
-- `ServicioPeriodosTest` --uses--> `ReglaNegocio`  [INFERRED]
-  backend/apps/estructura/tests/test_periodos.py → backend/apps/core/excepciones.py
+- `AccesoView` --uses--> `AccesoSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
+- `ActivarView` --uses--> `ActivarSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
+- `UsuariosView` --uses--> `AltaUsuarioSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
+- `ReenviarCodigoView` --uses--> `DesafioIdSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
+- `RecuperacionView` --uses--> `RecuperacionSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (173 total, 122 thin omitted)
+## Communities (182 total, 126 thin omitted)
 
 ### Community 0 - "Admin · pruebas de Playwright"
-Cohesion: 0.08
-Nodes (23): entrar(), VISTAS, CLAVE_BD, CUENTA_DEMO, enviarAcceso(), FECHA_FIJA, normalizar(), entrar() (+15 more)
+Cohesion: 0.06
+Nodes (30): entrar(), VISTAS, CLAVE_BD, CUENTA_DEMO, enviarAcceso(), FECHA_FIJA, normalizar(), entrar() (+22 more)
 
-### Community 1 - "Login · API de acceso, activación, recuperación y alta de usuarios"
-Cohesion: 0.05
-Nodes (24): manejador_errores(), AccesoSerializer, ActivacionSerializer, ActivarSerializer, AltaUsuarioSerializer, DesafioIdSerializer, RecuperacionSerializer, RestablecerSerializer (+16 more)
+### Community 1 - "identidad/api/views.py"
+Cohesion: 0.15
+Nodes (6): AccesoSerializer, ActivarSerializer, AltaUsuarioSerializer, DesafioIdSerializer, RecuperacionSerializer, RestablecerSerializer
 
 ### Community 2 - "Admin · montaje en el SIGD (host.js)"
 Cohesion: 0.05
@@ -139,8 +148,8 @@ Cohesion: 0.18
 Nodes (4): CredencialesAcceso, Perfil, fallo(), SesionMemoriaRepository
 
 ### Community 8 - "Login · dominio y correo"
-Cohesion: 0.09
-Nodes (19): ErrorDominio, redactar_codigo(), CodigoExpirado, CodigoIncorrecto, ContrasenaInvalida, CredencialesInvalidas, DesafioEmitido, DesafioInvalido (+11 more)
+Cohesion: 0.12
+Nodes (12): ErrorDominio, redactar_codigo(), CodigoExpirado, CodigoIncorrecto, ContrasenaInvalida, CredencialesInvalidas, DesafioInvalido, IntentosAgotados (+4 more)
 
 ### Community 9 - "Front · repositorios y Administración"
 Cohesion: 0.10
@@ -155,32 +164,32 @@ Cohesion: 0.16
 Nodes (17): badge(), byName, dot(), edge(), esc(), fs, G, GROUPS (+9 more)
 
 ### Community 12 - "Admin · Usuarios"
-Cohesion: 0.08
-Nodes (21): crearControladorUsuarios(), abrir(), dibujarPermisos(), importar(), init(), render(), renderPermisos(), ADR-0006 (+13 more)
+Cohesion: 0.06
+Nodes (35): CODIGO_DE, crearCuentasHttp(), darDeAlta(), listar(), cuentaDesdeApi(), ETIQUETA_DE, etiquetaDeRoles(), ADR-0006 (+27 more)
 
 ### Community 13 - "Backend · excepciones y repositorio de periodos"
-Cohesion: 0.15
-Nodes (3): RepositorioPeriodos, ServicioPeriodos, ServicioPeriodosTest
+Cohesion: 0.12
+Nodes (5): EstadoRegistro, Periodo, Meta, RepositorioPeriodos, ServicioPeriodosTest
 
 ### Community 14 - "Admin · Catálogos"
 Cohesion: 0.09
 Nodes (21): crearControladorCatalogos(), cambia(), enlaza(), limpia(), pintarCuerpo(), render(), ADR-0006, ADR-0006 (+13 more)
 
 ### Community 15 - "Identidad · modelos y datos demo"
-Cohesion: 0.09
-Nodes (7): ModeloBase, Meta, Command, AsignacionRol, Meta, Rol, Meta
+Cohesion: 0.12
+Nodes (6): ModeloBase, Meta, AsignacionRol, Meta, Rol, Meta
 
 ### Community 16 - "Identidad · usuario, repositorios y servicios"
-Cohesion: 0.05
-Nodes (10): PeriodosApiTest, Usuario, Meta, RepositorioDesafios, RepositorioUsuarios, crear_servicio_usuarios(), _normalizar(), PerfilSesion (+2 more)
+Cohesion: 0.08
+Nodes (5): Usuario, Meta, _error_de_duplicado(), RepositorioUsuarios, PerfilSesion
 
 ### Community 17 - "Login · pruebas de la API (acceso, código y activación)"
 Cohesion: 0.08
 Nodes (9): ActivacionApiTest, AccesoTest, BaseAcceso, codigo_del_ultimo_correo(), CodigoPorCorreoTest, CsrfTest, LimitePorIPTest, otro_codigo() (+1 more)
 
 ### Community 18 - "CI y arranque de Django"
-Cohesion: 0.10
-Nodes (25): defaults, runs-on, steps, run, DJANGO_SETTINGS_MODULE, defaults, runs-on, steps (+17 more)
+Cohesion: 0.08
+Nodes (33): defaults, env, runs-on, services, steps, run, DJANGO_SETTINGS_MODULE, POSTGRES_DB (+25 more)
 
 ### Community 19 - "Front · arranque e interceptor HTTP"
 Cohesion: 0.12
@@ -199,8 +208,8 @@ Cohesion: 0.08
 Nodes (24): author, bugs, url, description, devDependencies, @playwright/test@^1.65.1, vite@^8.3.8, homepage (+16 more)
 
 ### Community 24 - "Admin · app principal (nxApp)"
-Cohesion: 0.12
-Nodes (16): nxApp(), fillPeriods(), irConFiltro(), navigate(), render(), renderAudit(), renderCatalogs(), renderHome() (+8 more)
+Cohesion: 0.09
+Nodes (27): FUENTE_CUENTAS, esc(), fechaDMA(), fmt(), stateTag(), nxApp(), fillPeriods(), input() (+19 more)
 
 ### Community 25 - "Admin · Periodos (modelo)"
 Cohesion: 0.11
@@ -210,41 +219,45 @@ Nodes (12): crearControladorPeriodos(), guardar(), init(), ADR-0006, nxPeriodos(
 Cohesion: 0.13
 Nodes (13): Alcance, EstadoCaptura, EstadoDocumento, EstadoSeccion, EstadoUsuario, FormatoExportacion, Modulo, TipoDocumento (+5 more)
 
-### Community 29 - "Backend · repositorio genérico"
-Cohesion: 0.17
-Nodes (3): NoEncontrado, Repositorio, RepositorioMemoria
+### Community 27 - "ServicioAccesoDjangoTest"
+Cohesion: 0.16
+Nodes (3): RepositorioDesafiosDjango, _normalizar(), ServicioAccesoDjangoTest
+
+### Community 28 - "Backend · patrón repositorio (base)"
+Cohesion: 0.16
+Nodes (3): NoEncontrado, RepositorioDjango, RepositorioPeriodosDjango
 
 ### Community 30 - "Admin · Usuarios (modelo)"
-Cohesion: 0.15
-Nodes (10): includes(), coincide(), filtrar(), crearModeloUsuarios(), guardarCuenta(), importarCSV(), parseUserCSV(), revisarDocente() (+2 more)
+Cohesion: 0.14
+Nodes (12): hoyLocal(), crearModeloUsuarios(), guardarCuenta(), historialAdscripcion(), historialCarrera(), importarCSV(), parseUserCSV(), revisar() (+4 more)
 
 ### Community 32 - "Backend · manejador de errores y API de periodos"
-Cohesion: 0.27
-Nodes (5): PeriodoSerializer, Meta, PeriodosView, PeriodoVigenteView, servicio()
+Cohesion: 0.20
+Nodes (6): manejador_errores(), PeriodoSerializer, Meta, PeriodosView, PeriodoVigenteView, servicio()
 
-### Community 33 - "Login · repositorios en memoria y pruebas del servicio"
-Cohesion: 0.15
-Nodes (3): RepositorioDesafiosMemoria, Codigos, Reloj
-
-### Community 34 - "Identidad · repositorio Django de usuarios y permisos"
+### Community 33 - "ServicioActivacionTest"
 Cohesion: 0.11
-Nodes (6): acceso_a_modulo(), has_permission(), RepositorioUsuariosDjango, ServicioSesion, BusquedasTest, CuentaActivaConRolTest
+Nodes (4): RepositorioDesafiosMemoria, Codigos, Reloj, ServicioActivacionTest
+
+### Community 34 - "Identidad · repositorio de usuarios (Django) y sus pruebas"
+Cohesion: 0.14
+Nodes (3): RepositorioUsuariosDjango, BusquedasTest, ListarConRolesTest
 
 ### Community 36 - "Front · servicio de sesión"
 Cohesion: 0.13
 Nodes (6): Desafio, NOMBRE_ROL, SesionService, desafioGuard(), ADR-0006, Window
 
-### Community 37 - "Admin · utilidades compartidas"
-Cohesion: 0.23
-Nodes (10): esc(), fechaDMA(), fmt(), stateTag(), input(), select(), nxFormulario(), crearPreferencias() (+2 more)
+### Community 37 - "ServicioAcceso"
+Cohesion: 0.13
+Nodes (6): DesafioEmitido, DesafioVerificacion, Meta, RepositorioDesafios, hash_codigo(), ServicioAcceso
 
 ### Community 38 - "Herramientas · PDF (pdf.cjs)"
 Cohesion: 0.13
 Nodes (9): { execFileSync }, fs, htmlPath, nFk, pages, path, pdf, schema (+1 more)
 
-### Community 39 - "Backend · excepciones y migraciones de identidad"
-Cohesion: 0.11
-Nodes (6): ConflictoVersion, SinPermiso, Migration, Migration, Migration, Migration
+### Community 39 - "Identidad · migraciones y vigencia"
+Cohesion: 0.10
+Nodes (7): ConVigencia, Meta, Migration, Migration, Migration, Migration, Migration
 
 ### Community 40 - "Front · guards y selector de módulos"
 Cohesion: 0.19
@@ -259,8 +272,8 @@ Cohesion: 0.18
 Nodes (10): runs-on, steps, jobs, domain, name, on, run, uses (+2 more)
 
 ### Community 43 - "Admin · Solicitudes (modelo)"
-Cohesion: 0.23
-Nodes (11): esFechaValida(), fechaLegible(), crearModeloSolicitudes(), ejecutarGestion(), registrarNueva(), revisarGestion(), revisarNueva(), v39ApplyRequest() (+3 more)
+Cohesion: 0.17
+Nodes (14): esFechaValida(), fechaLegible(), includes(), coincide(), crearModeloSolicitudes(), ejecutarGestion(), filtrar(), registrarNueva() (+6 more)
 
 ### Community 44 - "Admin · dominio y datos semilla"
 Cohesion: 0.31
@@ -270,9 +283,9 @@ Nodes (6): NXD, enrichDemoSeed(), makeSeed(), CLAVE_BD, crearAlmacenLocal(), car
 Cohesion: 0.36
 Nodes (5): EstadoDesafio, minutosEnPalabras(), mmss(), relojPorSegundo(), segundosHasta()
 
-### Community 46 - "Admin · repositorio y migraciones"
-Cohesion: 0.42
-Nodes (7): idOf(), crearRepositorio(), ADR-0006, aplicarMigraciones(), ADR-0006, normalizeLegacyRelations(), v41Initialize()
+### Community 46 - "test_demo.py"
+Cohesion: 0.13
+Nodes (3): Command, Migration, Migration
 
 ### Community 47 - "Login · crear contraseña, restablecer y reglas"
 Cohesion: 0.12
@@ -283,52 +296,68 @@ Cohesion: 0.18
 Nodes (6): assert, {chromium}, fs, {chromium}, fs, path
 
 ### Community 49 - "Admin · Inicio"
-Cohesion: 0.15
-Nodes (11): crearControladorInicio(), init(), render(), ADR-0006, nxInicio(), crearModeloInicio(), accesosHoy(), resumen() (+3 more)
+Cohesion: 0.14
+Nodes (13): irConFiltro(), navigate(), crearControladorInicio(), init(), render(), ADR-0006, nxInicio(), crearModeloInicio() (+5 more)
 
 ### Community 50 - "Login · cuenta demo que se reinicia"
 Cohesion: 0.20
 Nodes (3): reiniciar_cuenta_demo_si_toca(), ReiniciarCuentaDemoMiddleware, ReinicioCuentaDemoTest
 
 ### Community 51 - "Admin · fechas (hoyLocal)"
-Cohesion: 0.17
-Nodes (12): hoyLocal(), crearModeloCatalogos(), guardarRegistro(), historialRelacion(), revisar(), revisarRelacion(), v40RecordDirectHistory(), ADR-0006 (+4 more)
+Cohesion: 0.16
+Nodes (14): idOf(), crearModeloCatalogos(), guardarRegistro(), historialRelacion(), revisar(), revisarRelacion(), v40RecordDirectHistory(), ADR-0006 (+6 more)
 
 ### Community 53 - "Backend · ids (UUID v7) y migraciones iniciales"
-Cohesion: 0.18
-Nodes (5): nuevo_id(), uuid7(), Migration, Migration, Migration
+Cohesion: 0.21
+Nodes (3): nuevo_id(), uuid7(), Migration
 
 ### Community 163 - "Herramientas · diagrama E-R (generate-er.cjs)"
 Cohesion: 0.20
 Nodes (8): by, fs, groups, {instance}, out, path, root, schema
 
-### Community 166 - "Identidad · alta con rol y duplicados (repositorio)"
-Cohesion: 0.21
-Nodes (4): ReglaNegocio, _error_de_duplicado(), CrearConRolTest, _usuario()
+### Community 167 - "test_periodos.py"
+Cohesion: 0.36
+Nodes (4): ConflictoVersion, ReglaNegocio, SinPermiso, ServicioPeriodos
 
-### Community 167 - "Backend · periodos (modelo y repositorio)"
-Cohesion: 0.17
-Nodes (3): EstadoRegistro, Periodo, Meta
+### Community 170 - "identidad/repositorios.py"
+Cohesion: 0.13
+Nodes (4): RepositorioUsuariosMemoria, ServicioUsuarios, _cuenta(), ListaUsuariosTest
+
+### Community 172 - "crear_servicio_acceso"
+Cohesion: 0.19
+Nodes (6): DatosInvalidos, _desafio(), RecuperacionView, ReenviarCodigoView, _validar(), crear_servicio_acceso()
+
+### Community 173 - "VistaAccesoPublica"
+Cohesion: 0.19
+Nodes (6): ActivacionSerializer, AccesoView, ActivacionView, ActivarView, RestablecerView, VistaAccesoPublica
+
+### Community 174 - "permisos.py"
+Cohesion: 0.24
+Nodes (3): acceso_a_modulo(), has_permission(), ServicioSesion
+
+### Community 175 - "UsuarioSerializer"
+Cohesion: 0.22
+Nodes (3): UsuarioSerializer, UsuariosView, crear_servicio_usuarios()
 
 ## Knowledge Gaps
-- **30 isolated node(s):** `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006` (+25 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 762 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **122 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **32 isolated node(s):** `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006` (+27 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 795 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **126 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `NX` connect `Admin · montaje en el SIGD (host.js)` to `Admin · app principal (nxApp)`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
-- **Are the 21 inferred relationships involving `Usuario` (e.g. with `PeriodosApiTest` and `reiniciar_cuenta_demo_si_toca()`) actually correct?**
-  _`Usuario` has 21 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+- **Are the 23 inferred relationships involving `Usuario` (e.g. with `PeriodosApiTest` and `reiniciar_cuenta_demo_si_toca()`) actually correct?**
+  _`Usuario` has 23 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ADR-0006`, `ADR-0006`, `ADR-0006` to the rest of the system?**
-  _30 weakly-connected nodes found - possible missing edges._
+  _32 weakly-connected nodes found - possible missing edges._
 - **Should `Admin · pruebas de Playwright` be split into smaller, more focused modules?**
-  _Cohesion score 0.075990675990676 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06037000973709834 - nodes in this community are weakly interconnected._
 - **Why does `NxApi` connect `Admin · montaje en el SIGD (host.js)` to `Front · servicio de sesión`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `nxApp()` (e.g. with `esFechaValida()` and `fechaDMA()`) actually correct?**
   _`nxApp()` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **Should `Login · API de acceso, activación, recuperación y alta de usuarios` be split into smaller, more focused modules?**
-  _Cohesion score 0.0505175983436853 - nodes in this community are weakly interconnected._
+- **Should `identidad/api/views.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.14619883040935672 - nodes in this community are weakly interconnected._
