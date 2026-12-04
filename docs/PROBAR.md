@@ -55,7 +55,8 @@ Abre http://localhost:4200. Usa datos en memoria con las mismas cuentas; lo que 
 
 ## Opción C · Sin Docker, todo local
 
-Requiere Python 3.12+ y Node 24. Usa SQLite en lugar de PostgreSQL.
+Requiere Python 3.12+ y Node 24. Usa SQLite en lugar de PostgreSQL, **solo para ver las pantallas**: las pruebas
+automáticas siempre necesitan PostgreSQL (opción A, o un PostgreSQL propio con las variables `POSTGRES_*`).
 
 ```bash
 # Terminal 1 · backend
@@ -91,13 +92,9 @@ npm start
 ## Pruebas automáticas
 
 ```bash
-# Backend (125 pruebas) · SQLite en memoria, rápido (es la que usa el CI)
-docker compose exec backend python manage.py test --settings=config.settings.test
-# sin Docker: cd backend && python manage.py test --settings=config.settings.test
-
-# Backend contra PostgreSQL, la base de producción (con el contenedor db encendido).
-# Úsalo si tocas modelos, restricciones o transacciones: SQLite no se comporta igual.
-docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test_postgres
+# Backend (125 pruebas) · contra PostgreSQL, la misma base del sistema (con el contenedor db encendido).
+# Django crea una base aparte (test_sigd) y la borra al terminar: no toca tus datos.
+docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test
 
 # Frontend (46 pruebas)
 cd frontend && npx ng test --watch=false

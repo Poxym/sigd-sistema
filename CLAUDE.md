@@ -29,7 +29,7 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 
 **Qué es.** El SIGD (Sistema Integral de Gestión Docente, UNISTMO) tiene 4 módulos: **Administración** (`/admin`), **Plan de Trabajo** (`/plan`), **Informe de Actividades** (`/informe`) y **Vicerrectoría/Reportes** (`/reportes`). Cada usuario entra a los módulos que le dan sus roles. El negocio está en `docs/CONTEXTO.md`.
 
-**Cómo está armado.** Angular 22 (`frontend/`) → Django 6.1 + DRF (`backend/`) → PostgreSQL 17, o SQLite en desarrollo. Docker Compose levanta db, backend, frontend y Mailpit. Las dos mitades usan **patrón repositorio** (sección 2).
+**Cómo está armado.** Angular 22 (`frontend/`) → Django 6.1 + DRF (`backend/`) → PostgreSQL 17 (también en las pruebas automáticas). Docker Compose levanta db, backend, frontend y Mailpit. Las dos mitades usan **patrón repositorio** (sección 2).
 
 **El grafo ya tiene las conexiones.** `graphify-out/graph.json` sabe qué clase llama a cuál, qué archivo importa qué y qué pruebas cubren qué. **No revises archivo por archivo**: pregúntale al grafo con `graphify query`, `explain`, `path` o `affected` (sección 1) y abre solo lo que te señale. Las comunidades tienen nombre en español, y el prefijo dice de qué zona son:
 
@@ -113,7 +113,7 @@ Reglas que no se rompen:
 
 1. **Pruebas.**
    ```bash
-   cd backend && python manage.py test --settings=config.settings.test   # backend (base en memoria; sin Docker ni PostgreSQL)
+   docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test   # backend, contra PostgreSQL (contenedor db encendido)
    cd frontend && npm test                    # frontend
    cd frontend && npm run build               # que compile
    ```

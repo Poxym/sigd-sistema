@@ -283,8 +283,8 @@ El módulo guarda hoy otra forma de cuenta:
 | `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy |
 | `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
 
-Las pruebas con base de datos se corren en SQLite (`config.settings.test`, la que usa el CI) **y** en PostgreSQL
-(`config.settings.test_postgres`, ver `docs/PROBAR.md`). La restricción del correo sin mayúsculas solo se notaba
+Las pruebas con base de datos se corren en PostgreSQL (`config.settings.test`, también en el CI), la misma base
+del sistema; ver `docs/PROBAR.md`. Antes se corrían en SQLite: la restricción del correo sin mayúsculas solo se notaba
 en PostgreSQL.
 
 ## Quién toca qué
@@ -297,7 +297,7 @@ en PostgreSQL.
 | `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
 | `apps/identidad/tests/` | Los tres archivos de pruebas |
 | `apps/identidad/models.py` + migración `0006_correo_sin_mayusculas` | Restricción única del correo sin distinguir mayúsculas |
-| `config/settings/test_postgres.py` | **Nuevo.** Correr las pruebas contra PostgreSQL |
+| `config/settings/test.py` y `.github/workflows/ci.yml` | Las pruebas corren solo en PostgreSQL (el CI levanta el suyo) |
 | `apps/identidad/migrations/0007_roles_iniciales.py` + `tests/test_roles_iniciales.py` | **Nuevo.** Crea los roles de `MODULOS_POR_ROL` que falten. Las pruebas que creaban `DOCENTE`, `ADMINISTRADOR` o `JEFE_CARRERA` ahora los toman de la tabla |
 
 No se agregan tablas ni columnas (la migración `0007` solo agrega filas a `roles`). El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
