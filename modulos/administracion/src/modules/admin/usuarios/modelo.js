@@ -201,7 +201,23 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
 
   const guardar = () => repo.guardarTodo();
 
+  // ───── Modo SIGD (las cuentas son de Django; docs/USUARIOS_CONTRATO.md del SIGD) ─────
+  // Pone las cuentas que llegaron de la API.
+  const reemplazarCuentas = (lista) => repo.usuarios.reemplazarTodas(lista);
+  // Revisión del alta antes de enviarla, con las cuentas ya cargadas, en el orden del contrato (número → correo →
+  // rol → administración única) y con los textos de siempre. Avisa sin esperar al servidor, pero quien decide es él.
+  function revisarAlta(f, rolesDelAlta) {
+   const users=cuentas(), n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
+   if(!/^\d+$/.test(n))return 'El número de empleado debe contener solo dígitos';
+   if(users.some(u=>String(u.num).trim()===n))return 'El número de empleado ya está asignado';
+   if(!mail)return 'El correo institucional es obligatorio';
+   if(users.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
+   if(!rolesDelAlta.includes(f.role))return 'Selecciona un rol institucional válido';
+   if(f.role==='Administrador general'&&users.some(u=>u.role==='Administrador general'&&u.status==='Activo'))return 'La administración general solo puede asignarse a una cuenta activa';
+   return null;
+  }
+
   return { filtrar, activosPorGrupo, cuenta, adscripcionesDisponibles, categoriasDisponibles, carrerasDisponibles,
     esAcademico: v41AcademicRole, revisarDocente, revisarMovimiento, anotar, revisar, guardarCuenta, historialAdscripcion,
-    historialCarrera, permisosDe, cambiarPermiso, importarCSV, guardar };
+    historialCarrera, permisosDe, cambiarPermiso, importarCSV, guardar, reemplazarCuentas, revisarAlta };
 }

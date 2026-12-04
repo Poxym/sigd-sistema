@@ -9,7 +9,7 @@ Prototipo del módulo de Administración del SIGD (Nexora Technologies): usuario
 - Versión publicable: `npm run build` (sale en `dist/`).
 
 ## Pruebas
-`npm test` corre 41 pruebas de Playwright en 24 archivos (arrancan solas el servidor; fecha fija 2026-11-02):
+`npm test` corre 44 pruebas de Playwright en 25 archivos (arrancan solas el servidor; fecha fija 2026-11-02):
 
 | Prueba | Qué vigila |
 |---|---|
@@ -25,6 +25,7 @@ Prototipo del módulo de Administración del SIGD (Nexora Technologies): usuario
 | `datos-guardados`, `migraciones-arranque` | Compatibilidad con lo ya guardado en el navegador y con bases de versiones anteriores |
 | `repositorio` | La capa repositorio (ADR-006) con un almacenamiento falso en memoria |
 | `cuentas-http` | El adaptador HTTP de cuentas (modo SIGD) con un `fetch` falso: traducción de cuentas y roles, GET, POST y errores |
+| `usuarios-sigd` | La pantalla de usuarios en modo SIGD (servidor `--mode sigd` en el puerto 4202, API simulada): lista, «sin activar», alta y avisos de lo que aún no tiene API |
 | `accesibilidad` | Nombre accesible de cada campo, contraste de los textos y contorno de foco (WCAG 2.1 AA) |
 | `encabezado` | Separación del encabezado de las seis pantallas en 4 anchos |
 | `tipografia` | Diálogos de Solicitudes: mismos roles de texto que el panel de detalle, nada menor a 12 px y cada dato pegado a su etiqueta |

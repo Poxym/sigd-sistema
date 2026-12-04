@@ -19,7 +19,7 @@ export function crearVistaUsuarios({ $, esc, stateTag, empty, document }) {
 
   /* Pinta las filas. «alEditar(id)» se llama con el botón del lápiz de cada fila. */
   function pintarLista(list, alEditar) {
-   $('userRows').innerHTML=list.map(u=>`<tr><td><span class="cell-strong">${esc(u.name)}</span><span class="cell-sub">${esc(u.mail)}</span></td><td>${esc(u.num)}</td><td>${esc(u.role)}</td><td>${esc(u.area)}</td><td>${stateTag(u.status)}</td><td><div class="row-buttons"><button class="btn icon-only" data-user="${u.id}" title="Editar usuario" aria-label="Editar ${esc(u.name)}"><i class="ti ti-pencil"></i></button></div></td></tr>`).join('')||empty('Prueba otra búsqueda');document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>alEditar(+b.dataset.user));
+   $('userRows').innerHTML=list.map(u=>`<tr><td><span class="cell-strong">${esc(u.name)}</span><span class="cell-sub">${esc(u.mail)}</span></td><td>${esc(u.num)}</td><td>${esc(u.role)}</td><td>${esc(u.area)}</td><td>${stateTag(u.status)}${u.pendingActivation?'<span class="cell-sub">sin activar</span>':''}</td><td><div class="row-buttons"><button class="btn icon-only" data-user="${u.id}" title="Editar usuario" aria-label="Editar ${esc(u.name)}"><i class="ti ti-pencil"></i></button></div></td></tr>`).join('')||empty('Prueba otra búsqueda');document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>alEditar(+b.dataset.user));
   }
 
   /* «alFiltrar()» se llama al escribir en la búsqueda o cambiar un filtro. */
@@ -39,5 +39,13 @@ export function crearVistaUsuarios({ $, esc, stateTag, empty, document }) {
    });
   }
 
-  return { leerFiltros, pintarTarjetas, pintarLista, alFiltrar, agregarRoles, alImportar };
+  /* Modo SIGD: una sola fila con un aviso en lugar de las cuentas («Cargando cuentas…» o el error al cargarlas). */
+  function pintarAvisoLista(texto) {
+   $('userRows').innerHTML=`<tr><td colspan="9"><div class="empty"><i class="ti ti-users"></i><strong>${esc(texto)}</strong></div></td></tr>`;
+  }
+
+  /* Modo SIGD: el botón «Importar» solo avisa; no abre el selector de archivo. */
+  function alPulsarImportar(fn) { $('importUsers').onclick=fn; }
+
+  return { leerFiltros, pintarTarjetas, pintarLista, alFiltrar, agregarRoles, alImportar, pintarAvisoLista, alPulsarImportar };
 }

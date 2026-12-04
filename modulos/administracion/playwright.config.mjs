@@ -27,10 +27,19 @@ export default defineConfig({
     // PW_CHANNEL=chrome usa el Chrome instalado en lugar del Chromium de Playwright
     channel: process.env.PW_CHANNEL || undefined,
   },
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:4201',
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:4201',
+      reuseExistingServer: true,
+      timeout: 60_000,
+    },
+    {
+      // Modo SIGD (cuentas desde la API, como `npm run build:sigd`): lo usa tests/usuarios-sigd.spec.mjs.
+      command: 'npx vite --port 4202 --strictPort --mode sigd',
+      url: 'http://localhost:4202',
+      reuseExistingServer: true,
+      timeout: 60_000,
+    },
+  ],
 });

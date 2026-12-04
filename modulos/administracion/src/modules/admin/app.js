@@ -4,6 +4,9 @@ import { NXD } from '../../config/dominio.js';
 import { esc, includes, fmt, idOf, stateTag, hoyLocal, esFechaValida, fechaLegible, fechaDMA } from '../../core/utilidades.js';
 import { crearAlmacenLocal } from './repositorio/almacen-local.js';
 import { crearRepositorio } from './repositorio/index.js';
+import { crearAlmacenSinCuentas } from './repositorio/almacen-sigd.js';
+import { crearCuentasHttp } from './repositorio/cuentas-http.js';
+import { FUENTE_CUENTAS } from '../../config/fuente-datos.js';
 import { crearPreferencias } from './repositorio/preferencias.js';
 import { crearNotify } from '../../shared/notificacion.js';
 import { nxChips } from '../../shared/chips.js';
@@ -21,7 +24,9 @@ export function nxApp(document) {
 'use strict';
 const { labelRoles, types, v39TypeCatalog, capabilities, v41SeedOptions, v41FormatPlan, v41FormatReport } = NXD;
 const $=id=>document.getElementById(id);
-const repo = crearRepositorio(crearAlmacenLocal());
+// Modo SIGD (npm run build:sigd): las cuentas vienen de la API de Django y no se guardan en el navegador.
+const cuentasSigd = FUENTE_CUENTAS === 'http' ? crearCuentasHttp() : null;
+const repo = crearRepositorio(cuentasSigd ? crearAlmacenSinCuentas(crearAlmacenLocal()) : crearAlmacenLocal());
 const preferencias = crearPreferencias();
 const notify = crearNotify($, document);
 
@@ -58,7 +63,7 @@ const inicio=()=>inicioUI||(inicioUI=nxInicio({$,esc,stateTag,fechaDMA,hoyLocal,
 function irConFiltro(v,estado){if(v==='solicitudes'){$('requestSearch').value='';$('requestFilter').value=estado||'all'}else if(v==='usuarios'){$('userSearch').value='';$('userRole').value='all';$('userStatus').value=estado||'all'}navigate(v)}
 /* Usuarios y permisos: ver usuarios/index.js */
 let usuariosUI=null;
-const usuarios=()=>usuariosUI||(usuariosUI=nxUsuarios({$,esc,includes,stateTag,empty,document,repo,getModal:()=>({action:modalAction,item:modalItem}),labelRoles,capabilities,notify,render:()=>render(),input,select,openDialog:(...a)=>openDialog(...a),setModal:(accion,id)=>{modalAction=accion;modalItem=id},hoyLocal}));
+const usuarios=()=>usuariosUI||(usuariosUI=nxUsuarios({$,esc,includes,stateTag,empty,document,repo,getModal:()=>({action:modalAction,item:modalItem}),labelRoles,capabilities,notify,render:()=>render(),input,select,openDialog:(...a)=>openDialog(...a),setModal:(accion,id)=>{modalAction=accion;modalItem=id},hoyLocal,cuentas:cuentasSigd}));
 function renderUsers(){usuarios().render()}
 function renderAudit(){bitacora().render()}
 function openDialog(title,eyebrow,html,button='Guardar'){ $('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('submitModal').textContent=button;$('submitModal').classList.remove('hidden');$('cancelModal').textContent='Cancelar';$('editor').showModal();setTimeout(()=>$('modalContent').querySelector('input,select,textarea,button')?.focus(),30);
