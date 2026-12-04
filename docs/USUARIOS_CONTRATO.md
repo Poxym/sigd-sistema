@@ -26,7 +26,7 @@ pasadas al servidor, que es quien decide.
 | Número de empleado | Obligatorio, **solo dígitos**, máximo 20. Se guardan sin espacios alrededor. **Único** entre todas las cuentas (activas o no) |
 | Nombres | Obligatorio, máximo 120 |
 | Primer y segundo apellido | Opcionales, máximo 120 cada uno (hay cuentas institucionales sin apellido, p. ej. «Vicerrectoría») |
-| Correo | Obligatorio, formato de correo, máximo 254. Se guarda en **minúsculas** y sin espacios. **Único** entre todas las cuentas (activas o no), sin distinguir mayúsculas |
+| Correo | Obligatorio, formato de correo, máximo 254. Se guarda en **minúsculas** y sin espacios. **Único** entre todas las cuentas (activas o no), sin distinguir mayúsculas. La base de datos también lo exige: restricción `users_correo_sin_mayusculas_uniq` sobre `Lower(correo)` (migración `0006`), porque `unique=True` distingue mayúsculas en PostgreSQL |
 | Rol | **Un** código de rol que exista en la tabla `roles` y esté **activo** (p. ej. `DOCENTE`, `JEFE_CARRERA`, `ADMINISTRADOR`). La asignación empieza **hoy** y no tiene fin |
 | Administración única | No se puede dar de alta una cuenta con rol `ADMINISTRADOR` si ya hay **otra cuenta activa** con ese rol vigente |
 | Estado inicial | Activa (`is_active = true`) y **sin contraseña utilizable** (`set_unusable_password()`): no puede entrar hasta activarla |
@@ -168,9 +168,13 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 
 | Archivo | Tipo | Qué cubre |
 |---|---|---|
-| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio`, guardado atómico |
+| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico |
 | `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy |
 | `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación |
+
+Las pruebas con base de datos se corren en SQLite (`config.settings.test`, la que usa el CI) **y** en PostgreSQL
+(`config.settings.test_postgres`, ver `docs/PROBAR.md`). La restricción del correo sin mayúsculas solo se notaba
+en PostgreSQL.
 
 ## Quién toca qué
 
@@ -182,5 +186,8 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 | `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
 | `apps/identidad/tests/` | Los dos archivos de pruebas |
 
-No cambian modelos ni migraciones. El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
+| `apps/identidad/models.py` + migración `0006_correo_sin_mayusculas` | Restricción única del correo sin distinguir mayúsculas |
+| `config/settings/test_postgres.py` | **Nuevo.** Correr las pruebas contra PostgreSQL |
+
+No se agregan tablas ni columnas. El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
 alguien de otro equipo (`FLUJO_TRABAJO.md`).

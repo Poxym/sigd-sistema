@@ -109,6 +109,19 @@ class CrearConRolTest(TestCase):
         self.assertEqual(ctx.exception.detalle, {"campo": "correo"})
         self.assertEqual(Usuario.objects.count(), 1)
 
+    def test_correo_repetido_con_otras_mayusculas_tambien_lo_rechaza_la_base(self):
+        """La red de seguridad (restricción UNIQUE) no debe distinguir mayúsculas.
+
+        ``create_user`` solo pasa a minúsculas el dominio: una cuenta creada desde el admin o ``sembrar_demo``
+        puede guardar «Luis.Lopez@…». Llamando al repositorio directamente (sin las revisiones del servicio),
+        como pasaría con dos altas al mismo tiempo, la base de datos tiene que rechazar «luis.lopez@…».
+        """
+        Usuario.objects.create_user("Luis.Lopez@unistmo.example", None, numero_empleado="118", nombres="Luis")
+        with self.assertRaises(ReglaNegocio) as ctx:
+            self.repo.crear_con_rol(_usuario("304", "luis.lopez@unistmo.example"), self.docente, HOY)
+        self.assertEqual(ctx.exception.detalle, {"campo": "correo"})
+        self.assertFalse(Usuario.objects.filter(numero_empleado="304").exists())
+
     def test_si_falla_la_asignacion_no_queda_la_cuenta(self):
         with mock.patch.object(AsignacionRol.objects, "create", side_effect=RuntimeError("falla simulada")):
             with self.assertRaises(RuntimeError):

@@ -2,6 +2,7 @@
 (el resto, pendiente; ver __init__)."""
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
+from django.db.models.functions import Lower
 
 from apps.core.models import ConVigencia, ModeloBase
 
@@ -43,6 +44,11 @@ class Usuario(ModeloBase, AbstractBaseUser):
 
     class Meta:
         db_table = "users"
+        constraints = [
+            # «unique=True» distingue mayúsculas en PostgreSQL. El acceso busca el correo sin distinguirlas, así que
+            # dos cuentas no pueden diferir solo en mayúsculas (docs/USUARIOS_CONTRATO.md).
+            models.UniqueConstraint(Lower("correo"), name="users_correo_sin_mayusculas_uniq"),
+        ]
 
     def nombre_completo(self) -> str:
         return " ".join(p for p in (self.nombres, self.primer_apellido, self.segundo_apellido) if p)
