@@ -184,8 +184,7 @@ en PostgreSQL.
 | `apps/identidad/repositorios.py` | Métodos nuevos en el `Protocol` y sus dos implementaciones |
 | `apps/identidad/servicios.py` | `ServicioUsuarios` y `crear_servicio_usuarios()` |
 | `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
-| `apps/identidad/tests/` | Los dos archivos de pruebas |
-
+| `apps/identidad/tests/` | Los tres archivos de pruebas |
 | `apps/identidad/models.py` + migración `0006_correo_sin_mayusculas` | Restricción única del correo sin distinguir mayúsculas |
 | `config/settings/test_postgres.py` | **Nuevo.** Correr las pruebas contra PostgreSQL |
 
