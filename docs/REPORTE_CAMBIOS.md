@@ -4,6 +4,23 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-12-04 · Orden del repositorio: documentos al día y reglas de revisión
+
+Una revisión del repositorio en GitHub encontró documentos que ya no describían lo implementado y que `main` no tiene protección. Este cambio solo toca documentos; no cambia código.
+
+- **Avisos en los documentos del PR #2.** ADR-010, ADR-011, `REVISION_DJANGO.md` y `VALIDACION_INTEGRACION.md` ahora empiezan con un aviso: describen la identidad en Node y el Plan en iframe, y eso no quedó en `main`. Se conservan como antecedente; su texto no cambió. Los PDF de los ADR no llevan el aviso.
+- **`DECISIONES.md`.** D6 ahora dice que Django usa solo PostgreSQL (también en pruebas). Se agregó D11, «quién es dueño de los usuarios», que sigue pendiente de ratificar con los autores de ADR-010.
+- **`FLUJO_TRABAJO.md`.** Nueva sección «Revisión y protección de `main` (propuesta)»: nadie une su propio PR, solo con CI en verde, y qué debe activar el admin en GitHub para que se cumpla.
+- **`.github/pull_request_template.md`** (nuevo). Cada PR nuevo abre con una lista corta: pruebas, reporte de cambios, grafo y quién revisa.
+
+**Archivos:** `docs/adr/ADR-010_*.md`, `docs/adr/ADR-011_*.md`, `docs/REVISION_DJANGO.md`, `docs/VALIDACION_INTEGRACION.md`, `docs/DECISIONES.md`, `docs/FLUJO_TRABAJO.md`, `.github/pull_request_template.md` y este reporte.
+
+**Cómo se prueba:** no hay código que probar. Al abrir un PR nuevo en GitHub, la descripción debe salir ya con la plantilla.
+
+**Queda pendiente (lo tiene que hacer el admin del repositorio):** proteger `main`, borrar ramas al unir, corregir la descripción del repositorio (todavía dice «Node con SQLite, PostgreSQL o Firebase»), borrar las ramas ya unidas (`esqueleto-django-angular`, `integracion/plan-django-postgres`) y decidir si el repositorio sigue público.
+
+---
+
 ## 2026-11-30 · Mapa rápido en `CLAUDE.md`
 
 - `CLAUDE.md` ahora empieza con un **mapa rápido** (sección 0): qué es el SIGD, cómo está armado, qué cubre cada prefijo de comunidad del grafo, qué funciona hoy y qué no, y dónde está cada cosa. La idea es que quien llegue (persona o agente) se oriente con el grafo en lugar de revisar archivo por archivo.

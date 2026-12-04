@@ -1,5 +1,7 @@
 # ADR-011: Modelo entidad-relación y contrato físico compartido del SIGD
 
+> **Aviso (4 de diciembre de 2026):** este documento describe la integración del PR #2 (identidad en Node y Plan en un iframe). Esa parte **no quedó en `main`**: al unir el PR #3 se eligió que Django sea dueño de los usuarios. Lo que sí está implementado se explica en `README.md` y en `docs/REPORTE_CAMBIOS.md` («Unión con `main`»). El documento se conserva como antecedente; su ratificación sigue pendiente entre equipos (ver D11 en `docs/DECISIONES.md`).
+
 - Fecha: 30/11/2026
 - Versión: 1.0
 - Responsable: The Seven

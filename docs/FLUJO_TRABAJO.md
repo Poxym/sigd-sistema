@@ -6,6 +6,18 @@
 - Una rama por cambio: `<modulo>/<descripcion>`, p. ej. `reportes/semaforo-umbral`, `plan/captura-docencia`, `marco/menu-movil`.
 - Pull request revisado por alguien de otro equipo cuando toque `core/`, `layout/`, `shared/`, `apps/core` o `apps/identidad` (lo comparten todos).
 
+## Revisión y protección de `main` (propuesta)
+
+Hoy GitHub **no** protege `main`: cualquiera con permiso de escritura puede subir directo o unir un PR sin revisión, aunque la CI esté en rojo. Mientras el equipo no acuerde otra cosa, se propone:
+
+- Nadie sube directo a `main`; todo entra por PR.
+- Nadie une su propio PR: lo aprueba y lo une otra persona, de otro equipo si toca las zonas compartidas de arriba.
+- Solo se une con la CI en verde (`CI` y `Dominio SIGD`).
+- Si un PR va encima de otro (su base no es `main`), se une primero el de abajo.
+- Al unir, se borra la rama.
+
+Para que GitHub lo haga cumplir, quien sea **admin** del repositorio debe activar en *Settings → Branches* una regla para `main` con: «Require a pull request before merging» (1 aprobación), «Require status checks to pass» (`backend`, `modulo-administracion`, `frontend`, `domain`) y, en *Settings → General*, «Automatically delete head branches».
+
 ## Agregar una pantalla (frontend)
 
 1. Crear `features/<modulo>/pages/<pantalla>/<pantalla>.page.ts` (+ `.html`).
