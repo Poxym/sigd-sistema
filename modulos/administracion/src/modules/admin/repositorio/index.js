@@ -40,6 +40,9 @@ export function crearRepositorio(adaptador) {
     agregarMovimientoAdscripcion(id, mov) { usuarios.historialAdscripcion(id).push(mov); return mov; },
     // Historial de carrera de adscripción (careerHistory): se crea si no existe; los movimientos van al final.
     agregarMovimientoCarrera(id, mov) { const u = usuarios.buscar(id); u.careerHistory ??= []; u.careerHistory.push(mov); return mov; },
+    // Modo SIGD: pone las cuentas que llegaron de la API en lugar de las que había (en la MISMA lista, así quien ya
+    // la leyó ve las nuevas). No guarda: en modo SIGD las cuentas no se guardan en el navegador (almacen-sigd.js).
+    reemplazarTodas(lista) { db.users.splice(0, db.users.length, ...lista); return db.users; },
   };
 
   // La semilla no trae db.permissions: lo agrega una migración de arranque (migraciones.js). Estos métodos igual

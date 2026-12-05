@@ -26,8 +26,8 @@ class AltaUsuarioApiTest(TestCase):
     def setUp(self):
         cache.clear()  # el límite por IP de activacion/ vive en la caché
         mail.outbox = []
-        self.docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
-        administrador = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        administrador = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
         self.admin = self._cuenta("001", "administracion@unistmo.example", administrador)
         self.profe = self._cuenta("209", "ana.ramirez@unistmo.example", self.docente)
         self.c = APIClient()
@@ -123,9 +123,11 @@ class AltaUsuarioApiTest(TestCase):
         r = c.post(reverse("usuarios"), ALTA, format="json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(r.status_code, 201, r.content)
 
-    def test_solo_acepta_post(self):
+    def test_solo_acepta_get_y_post(self):
         self.como_admin()
-        self.assertEqual(self.c.get(reverse("usuarios")).status_code, 405)
+        url = reverse("usuarios")
+        for metodo in (self.c.put, self.c.patch, self.c.delete):
+            self.assertEqual(metodo(url, {}, format="json").status_code, 405)
 
     # ------------------------------------------------------------ errores
 
@@ -159,3 +161,47 @@ class AltaUsuarioApiTest(TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertEqual(r.json()["detalle"], {"campo": "rol"})
         self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
+
+
+class ListaUsuariosApiTest(TestCase):
+    """GET /api/identidad/usuarios/: la lista para la tabla de la pantalla de usuarios."""
+
+    def setUp(self):
+        docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        administrador = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
+        self.admin = AltaUsuarioApiTest._cuenta("001", "administracion@unistmo.example", administrador)
+        self.admin.primer_apellido = "Mendoza"
+        self.admin.save()
+        self.profe = AltaUsuarioApiTest._cuenta("209", "ana.ramirez@unistmo.example", docente)
+        self.profe.primer_apellido = "Ramírez"
+        self.profe.save()
+        self.baja = Usuario.objects.create_user(
+            "baja@unistmo.example", None, numero_empleado="500", nombres="Baja", primer_apellido="Zapata",
+            is_active=False,
+        )
+        self.c = APIClient()
+
+    def test_administracion_recibe_200_con_todas_las_cuentas_y_sus_roles(self):
+        self.c.force_login(self.admin, backend=BACKEND)
+        r = self.c.get(reverse("usuarios"))
+        self.assertEqual(r.status_code, 200, r.content)
+        resumen = [(u["numero_empleado"], u["activo"], u["pendiente_activacion"], u["roles"]) for u in r.json()]
+        self.assertEqual(
+            resumen,
+            [("001", True, False, ["ADMINISTRADOR"]), ("209", True, False, ["DOCENTE"]), ("500", False, True, [])],
+        )
+
+    def test_cada_cuenta_tiene_la_forma_de_usuario_y_nunca_la_contrasena(self):
+        self.c.force_login(self.admin, backend=BACKEND)
+        r = self.c.get(reverse("usuarios"))
+        self.assertEqual(
+            set(r.json()[0]),
+            {"id", "numero_empleado", "nombres", "primer_apellido", "segundo_apellido", "nombre_completo", "correo",
+             "activo", "pendiente_activacion", "roles"},
+        )
+        self.assertNotIn("pbkdf2", r.content.decode())
+
+    def test_sin_sesion_o_sin_modulo_admin_responde_403(self):
+        self.assertEqual(self.c.get(reverse("usuarios")).status_code, 403)
+        self.c.force_login(self.profe, backend=BACKEND)
+        self.assertEqual(self.c.get(reverse("usuarios")).status_code, 403)

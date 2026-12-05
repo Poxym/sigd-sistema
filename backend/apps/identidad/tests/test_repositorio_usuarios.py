@@ -41,7 +41,7 @@ class BusquedasTest(TestCase):
         self.assertIsNone(self.repo.buscar_por_numero("501"))
 
     def test_rol_activo(self):
-        docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
+        docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
         Rol.objects.create(codigo="VIEJO", nombre="Viejo", activo=False)
         self.assertEqual(self.repo.rol_activo("DOCENTE"), docente)
         self.assertIsNone(self.repo.rol_activo("VIEJO"))
@@ -51,7 +51,7 @@ class BusquedasTest(TestCase):
 class CuentaActivaConRolTest(TestCase):
     def setUp(self):
         self.repo = RepositorioUsuariosDjango()
-        self.admin = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        self.admin = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
         self.u = Usuario.objects.create_user("a@unistmo.example", None, numero_empleado="1", nombres="A")
 
     def _asignar(self, inicio, fin=None):
@@ -85,7 +85,7 @@ class CuentaActivaConRolTest(TestCase):
 class CrearConRolTest(TestCase):
     def setUp(self):
         self.repo = RepositorioUsuariosDjango()
-        self.docente = Rol.objects.create(codigo="DOCENTE", nombre="Docente")
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
         Usuario.objects.create_user("ana@unistmo.example", None, numero_empleado="209", nombres="Ana")
 
     def test_guarda_cuenta_y_rol_vigente_desde_inicio(self):
@@ -127,3 +127,42 @@ class CrearConRolTest(TestCase):
             with self.assertRaises(RuntimeError):
                 self.repo.crear_con_rol(_usuario("302", "elena@unistmo.example"), self.docente, HOY)
         self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
+
+
+class ListarConRolesTest(TestCase):
+    def setUp(self):
+        self.repo = RepositorioUsuariosDjango()
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        self.jefe = Rol.objects.get(codigo="JEFE_CARRERA")  # lo crea la migración 0007
+
+    def _cuenta(self, numero, nombres, primer="", segundo="", activa=True):
+        return Usuario.objects.create_user(
+            f"{numero}@unistmo.example", None, numero_empleado=numero, nombres=nombres,
+            primer_apellido=primer, segundo_apellido=segundo, is_active=activa,
+        )
+
+    def test_orden_por_apellidos_y_nombres_incluye_bajas(self):
+        self._cuenta("1", "Luis", "López")
+        self._cuenta("2", "Ana", "Ramírez", "Cruz")
+        self._cuenta("3", "Ana", "López", activa=False)
+        self._cuenta("4", "Vicerrectoría")
+        numeros = [u.numero_empleado for u, _ in self.repo.listar_con_roles(HOY)]
+        self.assertEqual(numeros, ["4", "3", "1", "2"])
+
+    def test_cada_cuenta_con_sus_roles_vigentes_ordenados(self):
+        luis = self._cuenta("1", "Luis", "López")
+        ana = self._cuenta("2", "Ana", "Ramírez")
+        AsignacionRol.objects.create(usuario=luis, rol=self.jefe, inicio=date(2026, 1, 1))
+        AsignacionRol.objects.create(usuario=luis, rol=self.docente, inicio=date(2026, 1, 1))
+        AsignacionRol.objects.create(usuario=ana, rol=self.docente, inicio=date(2025, 1, 1), fin=date(2025, 12, 31))
+        self.assertEqual(
+            [(u.numero_empleado, roles) for u, roles in self.repo.listar_con_roles(HOY)],
+            [("1", ["DOCENTE", "JEFE_CARRERA"]), ("2", [])],
+        )
+
+    def test_dos_consultas_sin_importar_cuantas_cuentas(self):
+        for n in range(5):
+            u = self._cuenta(str(n), "Persona")
+            AsignacionRol.objects.create(usuario=u, rol=self.docente, inicio=date(2026, 1, 1))
+        with self.assertNumQueries(2):
+            self.repo.listar_con_roles(HOY)

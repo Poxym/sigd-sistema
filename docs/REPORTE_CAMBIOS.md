@@ -4,6 +4,86 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-12-04 · Pantalla de usuarios: correcciones tras revisar la arquitectura
+
+Una revisión del módulo Administración contra su ADR-006 (repositorio + MVC) encontró tres deslices en la pantalla de usuarios conectada a Django. Se corrigen antes de seguir:
+
+- **El controlador ya no habla con el servidor.** Antes, `usuarios/controlador.js` llamaba directo al adaptador HTTP y tomaba la lista de roles de `repositorio/`, y eso rompe la regla Controlador → Modelo → Repositorio. Ahora el modelo recibe el adaptador y ofrece `cargarDelServidor()`, `darDeAltaEnServidor(f)`, `rolesDelAlta()` y `enSigd`. Es un cambio de orden interno: la pantalla hace exactamente lo mismo (las 44 pruebas pasaron sin tocarlas).
+- **Cada cuenta se identifica por su UUID de Django**, no por su posición en la lista. Con la posición, en cuanto exista «editar» se podría editar la cuenta equivocada si la lista cambia de orden. La vista ya no convierte el id a número, y el modelo lo compara como texto (en modo local los ids numéricos siguen funcionando).
+- **El texto de ayuda del diálogo de alta dice la verdad.** En modo SIGD decía «Los cambios se registran en el historial de la cuenta», y eso todavía no pasa. Ahora dice que la cuenta se crea sin contraseña y que la persona la activa con «Activar mi cuenta». En modo local no cambia.
+
+**Archivos:** `modulos/administracion/src/modules/admin/usuarios/` (`controlador.js`, `modelo.js`, `index.js`, `vista.js`), `repositorio/cuentas-http.js`, `app.js`, pruebas `cuentas-http.spec.mjs` y `usuarios-sigd.spec.mjs`, el bundle `frontend/public/modulos/administracion/administracion.js`, `docs/USUARIOS_CONTRATO.md` (tabla de traducción) y el historial del módulo.
+
+**Cómo se prueba:** `cd modulos/administracion && npm test` (44 pruebas). Las pruebas nuevas fallaron antes del cambio. Sabotaje: si la vista vuelve a convertir el id a número, el lápiz deja de encontrar la cuenta y la prueba falla.
+
+**Sigue pendiente:** el alta en modo SIGD todavía **no deja registro en la bitácora**. La app `bitacora` de Django está vacía; se hará en su propio paso.
+
+---
+
+## 2026-12-04 · Pantalla de usuarios conectada a Django
+
+Rama `administracion/usuarios-pantalla` (sale de `administracion/usuarios-api`). La pantalla «Usuarios y permisos»
+del módulo de Administración ya **no guarda las cuentas en el navegador**: dentro del SIGD las lee de Django y las da
+de alta en Django. Detalle y decisiones en [`docs/USUARIOS_CONTRATO.md`](USUARIOS_CONTRATO.md), sección «Pantalla de
+usuarios conectada a la API».
+
+**Qué cambia para quien administra (dentro del SIGD):**
+- La tabla muestra las **cuentas reales** (las mismas con las que se inicia sesión), con «sin activar» bajo el estado
+  si la persona todavía no crea su contraseña. Antes mostraba 11 cuentas de ejemplo que solo existían en el navegador.
+- «Nuevo usuario» pide **nombres y apellidos por separado**, ofrece solo los 5 roles que existen en Django (Docente,
+  Jefe de carrera, Rectoría, Vicerrectoría, Administrador general) y **guarda en Django**. La persona activa su cuenta
+  con «Activar mi cuenta», como cualquier otra.
+- Editar (lápiz) e «Importar» avisan que todavía no están conectados al servidor, en lugar de guardar en el
+  navegador cosas que Django no conoce.
+- Lo demás del módulo (catálogos, solicitudes, periodos, permisos, bitácora) sigue en el navegador por ahora.
+
+**Qué se hizo, por pasos (un commit cada uno):**
+1. **API de lista:** `GET /api/identidad/usuarios/`, todas las cuentas por apellidos con sus roles vigentes, en dos
+   consultas sin importar cuántas cuentas haya.
+2. **Contrato** de la pantalla, con las decisiones aprobadas: nombre en tres campos, etiquetas sin código fuera del
+   alta, «sin activar» visible.
+3. **Roles iniciales** (migración `0007_roles_iniciales`): la tabla `roles` trae los 7 de `MODULOS_POR_ROL` sin
+   depender de `sembrar_demo`. Antes, en una base nueva, dar de alta con «Rectoría» respondía «rol inválido».
+4. **Pruebas solo con PostgreSQL:** `config.settings.test` usa PostgreSQL (la base del sistema) y el CI levanta el suyo;
+   se quitó `test_postgres.py`. Antes las pruebas corrían en SQLite, que esconde diferencias (así se escapó el correo
+   con mayúsculas).
+5. **Módulo de Administración:** un adaptador HTTP de cuentas (`repositorio/cuentas-http.js`) que solo se activa al
+   compilar con `npm run build:sigd` (modo `sigd`); con `npm run dev` y `npm test` el módulo sigue con el navegador.
+   Luego la pantalla conectada (lista, alta, avisos) sin cambiar el modo local.
+6. **Saltos de línea LF** en `modulos/administracion` (`.gitattributes`): en Windows, `build:sigd` incrustaba `\r` en
+   los CSS y el compilado no coincidía con el del CI.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/repositorios.py`, `servicios.py`, `api/views.py` | `listar_con_roles`, `ServicioUsuarios.listar`, `GET` en `UsuariosView` |
+| `backend/apps/identidad/migrations/0007_roles_iniciales.py` | **Nuevo.** Crea los roles que falten, sin tocar los que existen |
+| `backend/apps/identidad/tests/` | Pruebas del `GET` y **nuevo** `test_roles_iniciales.py`; las pruebas toman los roles de la tabla |
+| `backend/config/settings/test.py`, `.github/workflows/ci.yml` | Pruebas solo con PostgreSQL; se quitó `test_postgres.py` |
+| `modulos/administracion/src/config/fuente-datos.js`, `vite.integracion.config.mjs` | **Nuevo.** De dónde salen las cuentas, elegido al compilar |
+| `modulos/administracion/src/modules/admin/repositorio/` | **Nuevos** `cuentas-http.js` y `almacen-sigd.js`; `usuarios.reemplazarTodas` |
+| `modulos/administracion/src/modules/admin/usuarios/` y `app.js` | Lista, alta y avisos en modo SIGD |
+| `modulos/administracion/tests/`, `playwright.config.mjs` | **Nuevos** `cuentas-http.spec.mjs` y `usuarios-sigd.spec.mjs`; segundo servidor en modo `sigd` (puerto 4202) |
+| `modulos/administracion/.gitattributes` | Saltos LF en todo el módulo |
+| `frontend/public/modulos/administracion/administracion.js` | Compilado nuevo (`npm run build:sigd`) |
+| `docs/USUARIOS_CONTRATO.md`, `docs/PROBAR.md`, `CLAUDE.md` | Contrato de la pantalla, pruebas solo en PostgreSQL |
+
+**Cómo se prueba:**
+- Backend: **125/125** contra PostgreSQL (`docker compose run --rm --no-deps backend python manage.py test
+  --settings=config.settings.test`).
+- Módulo de Administración: **44/44** (`cd modulos/administracion && npm test`); las 41 anteriores sin regenerar
+  referencias.
+- A mano, con Docker: entrar como `administracion@unistmo.example`, ir a Usuarios (se ven las cuentas de Django y
+  Diana «sin activar»), dar de alta a una persona con rol Rectoría, activarla con el código de Mailpit
+  (http://localhost:8025) y entrar con ella (ve el módulo Reportes). Se probó así y la cuenta quedó en PostgreSQL con
+  su rol `RECTORIA` desde hoy.
+
+**Pendientes:** editar, dar de baja e importar no tienen API; adscripción, categoría y carrera tampoco (dependen de
+`estructura` y `docentes`); las etiquetas «Secretaría de Rectoría», «Secretaría de Vicerrectoría» y «Representante de
+distinciones» siguen sin código de rol. El diálogo de alta conserva el subtítulo del módulo «Los cambios se registran
+en el historial de la cuenta», que en modo SIGD todavía no es cierto (no hay bitácora en el servidor).
+
+---
+
 ## 2026-12-03 · API para dar de alta usuarios (`POST /api/identidad/usuarios/`)
 
 Rama `administracion/usuarios-api`. Hasta ahora el módulo de Administración daba de alta cuentas **solo en el

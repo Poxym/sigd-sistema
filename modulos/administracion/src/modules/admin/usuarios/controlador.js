@@ -7,21 +7,49 @@
    - Importación: lee el archivo elegido y le pide al modelo que agregue las cuentas; luego guarda, repinta y avisa.
    - Diálogo y guardado: abre el diálogo (setModal antes de abrirlo) y guarda con el mismo orden de antes
      (usuarios/guardar.js): avisos, guardado, cierre del diálogo, repintado e historiales (pasos 10 y 11).
+   - Modo SIGD (modelo.enSigd): la lista se pide a la API al arrancar y después de cada alta; «Nuevo usuario» envía
+     el alta a la API; editar e importar solo avisan, porque aún no tienen API. Todo pasa por el modelo: el
+     controlador no conoce el adaptador HTTP. En modo local todo es como antes.
    Sin reglas de negocio ni acceso a datos. */
+const MSJ_CARGANDO = 'Cargando cuentas…';
+const MSJ_NO_CARGO = 'No se pudieron cargar las cuentas.';
+const MSJ_SIN_EDICION = 'La edición de cuentas todavía no está conectada al servidor.';
+const MSJ_SIN_IMPORTACION = 'La importación todavía no está conectada al servidor.';
+
 export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo }) {
   let rolElegido;
+  const enSigd = modelo.enSigd;
+  // Modo SIGD: 'cargando' hasta que llega la lista, 'error' si no llegó, 'lista' cuando ya está.
+  let estadoLista = enSigd ? 'cargando' : 'lista';
+  let enviando = false;
 
   // ───── Lista ─────
   function render() {
     vista.pintarTarjetas(modelo.activosPorGrupo());
+    if (estadoLista === 'cargando') { vista.pintarAvisoLista(MSJ_CARGANDO); return; }
+    if (estadoLista === 'error') { vista.pintarAvisoLista(MSJ_NO_CARGO); return; }
     const { q, r, s } = vista.leerFiltros();
     vista.pintarLista(modelo.filtrar(q, r, s), abrir);
   }
 
   function init() {
-    vista.alImportar(importar);
+    if (enSigd) vista.alPulsarImportar(() => notify(MSJ_SIN_IMPORTACION));
+    else vista.alImportar(importar);
     vista.alFiltrar(render);
     vista.agregarRoles(labelRoles);
+    if (enSigd) recargar();
+  }
+
+  // Modo SIGD · pide la lista a la API, la pone en el repositorio y repinta todo (también los conteos de Inicio).
+  async function recargar() {
+    try {
+      await modelo.cargarDelServidor();
+      estadoLista = 'lista';
+    } catch (err) {
+      estadoLista = 'error';
+      notify(err.message);
+    }
+    renderTodo();
   }
 
   // ───── Permisos por rol ─────
@@ -46,12 +74,33 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   // ───── Diálogo ─────
   function abrir(id) {
     const u = modelo.cuenta(id);
+    if (enSigd) {
+      if (u) { notify(MSJ_SIN_EDICION); return; }
+      setModal('user', null);
+      dialogos.abrirAlta(modelo.rolesDelAlta());
+      return;
+    }
     setModal('user', u?.id || null);
     dialogos.abrirUsuario(u);
   }
 
   // ───── Guardado (lo llama formulario/index.js con la acción 'user') ─────
+  // Modo SIGD · revisión local, alta en la API y, si salió bien, aviso, cierre y lista nueva. Si el servidor la
+  // rechaza, muestra su mensaje y deja el diálogo abierto. «enviando» evita mandar dos veces con doble clic.
+  async function guardarEnSigd(f) {
+    if (enviando) return;
+    const aviso = modelo.revisarAlta(f); if (aviso) { notify(aviso); return }
+    enviando = true;
+    try {
+      const r = await modelo.darDeAltaEnServidor(f);
+      if (!r.ok) { notify(r.mensaje); return }
+      notify('Usuario guardado correctamente'); dialogos.cerrarDialogo();
+      await recargar();
+    } finally { enviando = false; }
+  }
+
   function guardar(f) {
+    if (enSigd) return guardarEnSigd(f);
     const modalItem = getModal().item;
     // Paso 1 · Categoría y carrera de docentes; motivo del cambio de carrera.
     let aviso = modelo.revisarDocente(f, modalItem); if (aviso) { notify(aviso); return }

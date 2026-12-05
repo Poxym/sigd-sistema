@@ -67,7 +67,13 @@ export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, 
    }
   }
 
+  // Modo SIGD · diálogo «Nuevo usuario» para la API: nombres y apellidos por separado, solo los roles que tienen código
+  // en Django y sin adscripción, categoría, carrera ni estado (Django aún no los guarda; el alta siempre es activa).
+  function abrirAlta(rolesDelAlta){
+   openDialog('Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado')}${input('nombres','Nombres')}${input('primerApellido','Primer apellido','',false)}${input('segundoApellido','Segundo apellido','',false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value=""></div>${select('role','Rol institucional',rolesDelAlta,'Docente')}</div>`);
+  }
+
   function cerrarDialogo(){ $('editor').close(); }
 
-  return { abrirUsuario, cerrarDialogo };
+  return { abrirUsuario, abrirAlta, cerrarDialogo };
 }

@@ -146,7 +146,7 @@ class ActivacionApiTest(TestCase):
         self.u = Usuario.objects.create_user(
             "diana.cruz@unistmo.example", None, numero_empleado="301", nombres="Diana", primer_apellido="Cruz"
         )
-        AsignacionRol.objects.create(usuario=self.u, rol=Rol.objects.create(codigo="DOCENTE", nombre="Docente"), inicio=date(2026, 1, 1))
+        AsignacionRol.objects.create(usuario=self.u, rol=Rol.objects.get(codigo="DOCENTE"), inicio=date(2026, 1, 1))
         self.c = APIClient()
 
     def post(self, nombre, datos):

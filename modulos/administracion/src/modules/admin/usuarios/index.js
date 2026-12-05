@@ -17,9 +17,11 @@ import { crearVistaPermisos } from './vista-permisos.js';
 import { crearControladorUsuarios } from './controlador.js';
 
 export function nxUsuarios(env) {
+  // cuentas: adaptador HTTP en modo SIGD (repositorio/cuentas-http.js) o null en modo local (localStorage). Solo lo
+  // recibe el modelo (ADR-006: controlador → modelo → repositorio).
   const { $, esc, includes, stateTag, empty, repo, labelRoles, document, input, select, openDialog, getModal, setModal,
-    notify, render, hoyLocal, capabilities } = env;
-  const modelo = crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities });
+    notify, render, hoyLocal, capabilities, cuentas = null } = env;
+  const modelo = crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities, servidor: cuentas });
   const vista = crearVistaUsuarios({ $, esc, stateTag, empty, document });
   const datos = { adscripcionesDisponibles: modelo.adscripcionesDisponibles, categoriasDisponibles: modelo.categoriasDisponibles,
     carrerasDisponibles: modelo.carrerasDisponibles, esAcademico: modelo.esAcademico };
