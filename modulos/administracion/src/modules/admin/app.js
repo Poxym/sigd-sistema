@@ -69,7 +69,8 @@ function renderAudit(){bitacora().render()}
 function openDialog(title,eyebrow,html,button='Guardar'){ $('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('submitModal').textContent=button;$('submitModal').classList.remove('hidden');$('cancelModal').textContent='Cancelar';$('editor').showModal();setTimeout(()=>$('modalContent').querySelector('input,select,textarea,button')?.focus(),30);
  // Ajuste editorial (antes la envoltura v26): texto de ayuda según el diálogo e historiales largos plegados.
  const body=$('modalContent');
- const hints={user:'Los cambios se registran en el historial de la cuenta.',catalog:'Mantén la denominación y las relaciones oficiales actualizadas.',request:'Describe el alcance y registra el respaldo del cambio.',requestAction:'Consulta los antecedentes antes de confirmar una transición.'};
+ // Modo SIGD: el alta va a Django y todavía no deja historial en la cuenta; el texto dice lo que sí pasa.
+ const hints={user:cuentasSigd?'La cuenta se crea sin contraseña: la persona la activa con «Activar mi cuenta» en la pantalla de acceso.':'Los cambios se registran en el historial de la cuenta.',catalog:'Mantén la denominación y las relaciones oficiales actualizadas.',request:'Describe el alcance y registra el respaldo del cambio.',requestAction:'Consulta los antecedentes antes de confirmar una transición.'};
  if(modalAction&&hints[modalAction]){
   const intro=document.createElement('p');intro.className='modal-intro';intro.textContent=hints[modalAction];body.prepend(intro);
  }

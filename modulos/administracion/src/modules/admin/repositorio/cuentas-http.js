@@ -38,12 +38,10 @@ function etiquetaDeRoles(codigos) {
   return codigos[0] || 'Sin rol';
 }
 
-// Una cuenta de la API con la forma del módulo. «posicion» es el id: la pantalla convierte el id a número
-// (+b.dataset.user), así que el UUID va aparte, en «uuid».
-export function cuentaDesdeApi(u, posicion) {
+// Una cuenta de la API con la forma del módulo. El id es el UUID de Django: no cambia aunque la lista cambie de orden.
+export function cuentaDesdeApi(u) {
   return {
-    id: posicion,
-    uuid: u.id,
+    id: u.id,
     num: u.numero_empleado,
     name: u.nombre_completo,
     mail: u.correo,
@@ -70,7 +68,7 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
     if (r.status === 401 || r.status === 403) throw new Error(MSJ_SESION);
     if (!r.ok) throw new Error(MSJ_CONEXION);
     const lista = await r.json();
-    return lista.map((u, i) => cuentaDesdeApi(u, i + 1));
+    return lista.map((u) => cuentaDesdeApi(u));
   }
 
   // f: {num, nombres, primerApellido, segundoApellido, mail, role (etiqueta)}.

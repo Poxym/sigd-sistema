@@ -7,20 +7,18 @@
    - Importación: lee el archivo elegido y le pide al modelo que agregue las cuentas; luego guarda, repinta y avisa.
    - Diálogo y guardado: abre el diálogo (setModal antes de abrirlo) y guarda con el mismo orden de antes
      (usuarios/guardar.js): avisos, guardado, cierre del diálogo, repintado e historiales (pasos 10 y 11).
-   - Modo SIGD («cuentas» = adaptador HTTP): la lista se pide a la API al arrancar y después de cada alta; «Nuevo
-     usuario» envía el alta a la API; editar e importar solo avisan, porque aún no tienen API. Con «cuentas» = null
-     (modo local) todo es como antes.
+   - Modo SIGD (modelo.enSigd): la lista se pide a la API al arrancar y después de cada alta; «Nuevo usuario» envía
+     el alta a la API; editar e importar solo avisan, porque aún no tienen API. Todo pasa por el modelo: el
+     controlador no conoce el adaptador HTTP. En modo local todo es como antes.
    Sin reglas de negocio ni acceso a datos. */
-import { ROLES_DEL_ALTA } from '../repositorio/cuentas-http.js';
-
 const MSJ_CARGANDO = 'Cargando cuentas…';
 const MSJ_NO_CARGO = 'No se pudieron cargar las cuentas.';
 const MSJ_SIN_EDICION = 'La edición de cuentas todavía no está conectada al servidor.';
 const MSJ_SIN_IMPORTACION = 'La importación todavía no está conectada al servidor.';
 
-export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo, cuentas = null }) {
+export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo }) {
   let rolElegido;
-  const enSigd = Boolean(cuentas);
+  const enSigd = modelo.enSigd;
   // Modo SIGD: 'cargando' hasta que llega la lista, 'error' si no llegó, 'lista' cuando ya está.
   let estadoLista = enSigd ? 'cargando' : 'lista';
   let enviando = false;
@@ -45,10 +43,9 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   // Modo SIGD · pide la lista a la API, la pone en el repositorio y repinta todo (también los conteos de Inicio).
   async function recargar() {
     try {
-      modelo.reemplazarCuentas(await cuentas.listar());
+      await modelo.cargarDelServidor();
       estadoLista = 'lista';
     } catch (err) {
-      modelo.reemplazarCuentas([]);
       estadoLista = 'error';
       notify(err.message);
     }
@@ -80,7 +77,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     if (enSigd) {
       if (u) { notify(MSJ_SIN_EDICION); return; }
       setModal('user', null);
-      dialogos.abrirAlta(ROLES_DEL_ALTA);
+      dialogos.abrirAlta(modelo.rolesDelAlta());
       return;
     }
     setModal('user', u?.id || null);
@@ -92,10 +89,10 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   // rechaza, muestra su mensaje y deja el diálogo abierto. «enviando» evita mandar dos veces con doble clic.
   async function guardarEnSigd(f) {
     if (enviando) return;
-    const aviso = modelo.revisarAlta(f, ROLES_DEL_ALTA); if (aviso) { notify(aviso); return }
+    const aviso = modelo.revisarAlta(f); if (aviso) { notify(aviso); return }
     enviando = true;
     try {
-      const r = await cuentas.darDeAlta(f);
+      const r = await modelo.darDeAltaEnServidor(f);
       if (!r.ok) { notify(r.mensaje); return }
       notify('Usuario guardado correctamente'); dialogos.cerrarDialogo();
       await recargar();

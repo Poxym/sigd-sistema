@@ -83,6 +83,9 @@ test('usuarios en modo SIGD: lista desde la API, «sin activar» y acciones sin 
   // Las cuentas de ejemplo de localStorage no se guardan en modo SIGD.
   expect(JSON.parse(await page.evaluate((k) => localStorage.getItem(k), CLAVE_BD)).users).toEqual([]);
 
+  // Cada lápiz lleva el UUID de su cuenta (no su posición en la lista).
+  expect(await page.locator('#userRows [data-user]').evaluateAll((bs) => bs.map((b) => b.dataset.user)))
+    .toEqual(['uuid-001', 'uuid-118', 'uuid-301', 'uuid-500']);
   // El lápiz no abre el diálogo: editar todavía no tiene API.
   await page.locator('#userRows [data-user]').first().click();
   expect(await avisos(page)).toEqual(['La edición de cuentas todavía no está conectada al servidor.']);
@@ -108,6 +111,10 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   // Diálogo de alta: nombres y apellidos por separado, solo roles con código, sin adscripción ni estado.
   await page.locator('#newUser').click();
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  // El texto de ayuda dice lo que de verdad pasa en el SIGD (el alta aún no deja historial en la cuenta).
+  expect(await textos(page, '#modalContent .modal-intro')).toEqual([
+    'La cuenta se crea sin contraseña: la persona la activa con «Activar mi cuenta» en la pantalla de acceso.',
+  ]);
   expect(await textos(page, '#modalContent label')).toEqual([
     'Número de empleado', 'Nombres', 'Primer apellido', 'Segundo apellido', 'Correo institucional', 'Rol institucional',
   ]);

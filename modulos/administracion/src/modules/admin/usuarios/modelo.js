@@ -8,11 +8,12 @@
    - Importación desde CSV (antes usuarios/importar.js, movido sin cambios): leer el archivo y agregar las cuentas.
    Las revisiones repetidas que nunca se alcanzaban se quitaron en refactor/revisiones-inalcanzables. */
 import { idOf } from '../../../core/utilidades.js';
+import { ROLES_DEL_ALTA } from '../repositorio/cuentas-http.js';
 
 // Roles que llevan categoría docente y carrera de adscripción.
 export function v41AcademicRole(role){return role==='Docente'||role==='Jefe de carrera'}
 
-export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities }) {
+export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities, servidor = null }) {
   const cuentas = () => repo.usuarios.todos();
   const catalogo = (t) => repo.catalogos.todos()[t];
   const audit = (...a) => repo.bitacora.registrar(...a);
@@ -33,7 +34,8 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
   }
 
   // ───── Datos para el diálogo ─────
-  const cuenta = (id) => cuentas().find(x => x.id === id);
+  // El id llega como texto desde la vista (data-user): número en modo local, UUID en modo SIGD.
+  const cuenta = (id) => cuentas().find(x => String(x.id) === String(id));
   // Adscripciones que se ofrecen: campus vigentes (o el actual) y las instituciones de Rectoría y Vicerrectoría.
   function adscripcionesDisponibles(current) {
     const campuses=(catalogo('campus')||[]).filter(x=>x.status==='Vigente'||x.name===current||x.code===current);
@@ -202,22 +204,34 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
   const guardar = () => repo.guardarTodo();
 
   // ───── Modo SIGD (las cuentas son de Django; docs/USUARIOS_CONTRATO.md del SIGD) ─────
+  // «servidor» es el adaptador HTTP de cuentas (repositorio/cuentas-http.js); null en modo local.
+  const enSigd = Boolean(servidor);
+  const rolesDelAlta = () => ROLES_DEL_ALTA;
   // Pone las cuentas que llegaron de la API.
   const reemplazarCuentas = (lista) => repo.usuarios.reemplazarTodas(lista);
+  // Pide la lista a la API y la pone en el repositorio. Si falla, deja la lista vacía y vuelve a lanzar el error
+  // (su mensaje es el aviso).
+  async function cargarDelServidor() {
+   try { reemplazarCuentas(await servidor.listar()); }
+   catch (err) { reemplazarCuentas([]); throw err; }
+  }
+  // Envía el alta a la API → {ok:true} o {ok:false, mensaje, campo}.
+  const darDeAltaEnServidor = (f) => servidor.darDeAlta(f);
   // Revisión del alta antes de enviarla, con las cuentas ya cargadas, en el orden del contrato (número → correo →
   // rol → administración única) y con los textos de siempre. Avisa sin esperar al servidor, pero quien decide es él.
-  function revisarAlta(f, rolesDelAlta) {
+  function revisarAlta(f) {
    const users=cuentas(), n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
    if(!/^\d+$/.test(n))return 'El número de empleado debe contener solo dígitos';
    if(users.some(u=>String(u.num).trim()===n))return 'El número de empleado ya está asignado';
    if(!mail)return 'El correo institucional es obligatorio';
    if(users.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
-   if(!rolesDelAlta.includes(f.role))return 'Selecciona un rol institucional válido';
+   if(!ROLES_DEL_ALTA.includes(f.role))return 'Selecciona un rol institucional válido';
    if(f.role==='Administrador general'&&users.some(u=>u.role==='Administrador general'&&u.status==='Activo'))return 'La administración general solo puede asignarse a una cuenta activa';
    return null;
   }
 
   return { filtrar, activosPorGrupo, cuenta, adscripcionesDisponibles, categoriasDisponibles, carrerasDisponibles,
     esAcademico: v41AcademicRole, revisarDocente, revisarMovimiento, anotar, revisar, guardarCuenta, historialAdscripcion,
-    historialCarrera, permisosDe, cambiarPermiso, importarCSV, guardar, reemplazarCuentas, revisarAlta };
+    historialCarrera, permisosDe, cambiarPermiso, importarCSV, guardar, enSigd, rolesDelAlta, cargarDelServidor,
+    darDeAltaEnServidor, revisarAlta };
 }

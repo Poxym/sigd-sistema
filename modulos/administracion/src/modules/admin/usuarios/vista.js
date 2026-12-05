@@ -19,7 +19,7 @@ export function crearVistaUsuarios({ $, esc, stateTag, empty, document }) {
 
   /* Pinta las filas. «alEditar(id)» se llama con el botón del lápiz de cada fila. */
   function pintarLista(list, alEditar) {
-   $('userRows').innerHTML=list.map(u=>`<tr><td><span class="cell-strong">${esc(u.name)}</span><span class="cell-sub">${esc(u.mail)}</span></td><td>${esc(u.num)}</td><td>${esc(u.role)}</td><td>${esc(u.area)}</td><td>${stateTag(u.status)}${u.pendingActivation?'<span class="cell-sub">sin activar</span>':''}</td><td><div class="row-buttons"><button class="btn icon-only" data-user="${u.id}" title="Editar usuario" aria-label="Editar ${esc(u.name)}"><i class="ti ti-pencil"></i></button></div></td></tr>`).join('')||empty('Prueba otra búsqueda');document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>alEditar(+b.dataset.user));
+   $('userRows').innerHTML=list.map(u=>`<tr><td><span class="cell-strong">${esc(u.name)}</span><span class="cell-sub">${esc(u.mail)}</span></td><td>${esc(u.num)}</td><td>${esc(u.role)}</td><td>${esc(u.area)}</td><td>${stateTag(u.status)}${u.pendingActivation?'<span class="cell-sub">sin activar</span>':''}</td><td><div class="row-buttons"><button class="btn icon-only" data-user="${u.id}" title="Editar usuario" aria-label="Editar ${esc(u.name)}"><i class="ti ti-pencil"></i></button></div></td></tr>`).join('')||empty('Prueba otra búsqueda');document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>alEditar(b.dataset.user));
   }
 
   /* «alFiltrar()» se llama al escribir en la búsqueda o cambiar un filtro. */

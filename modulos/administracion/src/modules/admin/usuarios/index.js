@@ -17,16 +17,17 @@ import { crearVistaPermisos } from './vista-permisos.js';
 import { crearControladorUsuarios } from './controlador.js';
 
 export function nxUsuarios(env) {
-  // cuentas: adaptador HTTP en modo SIGD (repositorio/cuentas-http.js) o null en modo local (localStorage).
+  // cuentas: adaptador HTTP en modo SIGD (repositorio/cuentas-http.js) o null en modo local (localStorage). Solo lo
+  // recibe el modelo (ADR-006: controlador → modelo → repositorio).
   const { $, esc, includes, stateTag, empty, repo, labelRoles, document, input, select, openDialog, getModal, setModal,
     notify, render, hoyLocal, capabilities, cuentas = null } = env;
-  const modelo = crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities });
+  const modelo = crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities, servidor: cuentas });
   const vista = crearVistaUsuarios({ $, esc, stateTag, empty, document });
   const datos = { adscripcionesDisponibles: modelo.adscripcionesDisponibles, categoriasDisponibles: modelo.categoriasDisponibles,
     carrerasDisponibles: modelo.carrerasDisponibles, esAcademico: modelo.esAcademico };
   const dialogos = crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, labelRoles, document, hoyLocal, datos });
   const vistaPermisos = crearVistaPermisos({ $, esc, labelRoles, capabilities });
-  const controlador = crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo: render, cuentas });
+  const controlador = crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo: render });
 
   return { render: controlador.render, init: controlador.init, abrir: controlador.abrir, renderPermisos: controlador.renderPermisos,
     guardar: controlador.guardar };

@@ -14,10 +14,10 @@ test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
   await page.goto('/');
   const r = await page.evaluate(async (cuentaApi) => {
     const m = await import('/src/modules/admin/repositorio/cuentas-http.js');
-    const conRoles = (roles, extra = {}) => m.cuentaDesdeApi({ ...cuentaApi, ...extra, roles }, 1).role;
+    const conRoles = (roles, extra = {}) => m.cuentaDesdeApi({ ...cuentaApi, ...extra, roles }).role;
     return {
-      cuenta: m.cuentaDesdeApi(cuentaApi, 3),
-      baja: (({ status, pendingActivation }) => ({ status, pendingActivation }))(m.cuentaDesdeApi({ ...cuentaApi, activo: false, pendiente_activacion: true }, 1)),
+      cuenta: m.cuentaDesdeApi(cuentaApi),
+      baja: (({ status, pendingActivation }) => ({ status, pendingActivation }))(m.cuentaDesdeApi({ ...cuentaApi, activo: false, pendiente_activacion: true })),
       rolMayor: conRoles(['ADMINISTRADOR', 'JEFE_CARRERA']),
       rolUnico: conRoles(['RECTORIA']),
       sinRol: conRoles([]),
@@ -28,7 +28,8 @@ test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
   }, CUENTA_API);
 
   expect(r.cuenta).toEqual({
-    id: 3, uuid: CUENTA_API.id, num: '118', name: 'Luis López', mail: 'luis.lopez@unistmo.example',
+    // El id es el UUID de Django: no cambia aunque la lista cambie de orden.
+    id: CUENTA_API.id, num: '118', name: 'Luis López', mail: 'luis.lopez@unistmo.example',
     role: 'Jefe de carrera', area: '—', status: 'Activo', pendingActivation: false, history: [],
   });
   expect(r.baja).toEqual({ status: 'Inactivo', pendingActivation: true });
@@ -61,7 +62,7 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
     const alta = { num: '302', nombres: 'Elena', primerApellido: 'Martínez', segundoApellido: '', mail: 'elena@unistmo.example', role: 'Docente' };
     const atrapar = async (f) => { try { await f(); return null; } catch (e) { return e.message; } };
 
-    const lista = await cuentas(responde(200, [cuentaApi, { ...cuentaApi, numero_empleado: '209' }])).listar();
+    const lista = await cuentas(responde(200, [cuentaApi, { ...cuentaApi, id: 'uuid-209', numero_empleado: '209' }])).listar();
     const get = llamadas.shift();
     const altaBien = await cuentas(responde(201, { ...cuentaApi, numero_empleado: '302' })).darDeAlta(alta);
     const post = llamadas.shift();
@@ -81,7 +82,8 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
     };
   }, CUENTA_API);
 
-  expect(r.lista).toEqual([[1, '118'], [2, '209']]);
+  // Cada cuenta conserva el UUID que manda Django como id.
+  expect(r.lista).toEqual([[CUENTA_API.id, '118'], ['uuid-209', '209']]);
   expect(r.get).toEqual({ url: '/api/identidad/usuarios/', metodo: 'GET', credenciales: 'same-origin', cabeceras: { Accept: 'application/json' }, cuerpo: null });
 
   expect(r.altaBien).toEqual({ ok: true });
