@@ -1,21 +1,16 @@
-# Graph Report - sigd-sistema  (2026-11-30)
+# Graph Report - repo  (2026-12-04)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 1638 nodes · 2981 edges · 164 communities (49 shown, 115 thin omitted)
-- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 305 edges (avg confidence: 0.88)
+- 1760 nodes · 3317 edges · 173 communities (51 shown, 122 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 370 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
-
-## Graph Freshness
-- Built from commit: `88540b6d`
-- Run `git rev-parse HEAD` and compare to check if the graph is stale.
-- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Admin · pruebas de Playwright
-- Login · API de acceso, activación y recuperación
+- Login · API de acceso, activación, recuperación y alta de usuarios
 - Admin · montaje en el SIGD (host.js)
 - Config Angular (angular.json)
 - Docker Compose (con Mailpit)
@@ -30,7 +25,7 @@
 - Backend · excepciones y repositorio de periodos
 - Admin · Catálogos
 - Identidad · modelos y datos demo
-- Identidad · usuario y repositorio de usuarios
+- Identidad · usuario, repositorios y servicios
 - Login · pruebas de la API (acceso, código y activación)
 - CI y arranque de Django
 - Front · arranque e interceptor HTTP
@@ -45,15 +40,15 @@
 - Backend · patrón repositorio (base)
 - Backend · repositorio genérico
 - Admin · Usuarios (modelo)
-- RepositorioPeriodosMemoria
+- Backend · repositorio de periodos en memoria
 - Backend · manejador de errores y API de periodos
 - Login · repositorios en memoria y pruebas del servicio
-- Login · desafíos de verificación (modelo)
+- Identidad · repositorio Django de usuarios y permisos
 - Login · repositorio en memoria (modo demo)
 - Front · servicio de sesión
 - Admin · utilidades compartidas
 - Herramientas · PDF (pdf.cjs)
-- Backend · servicio de periodos
+- Backend · excepciones y migraciones de identidad
 - Front · guards y selector de módulos
 - Admin · Solicitudes (diálogos)
 - CI del sistema Node
@@ -67,49 +62,57 @@
 - Login · cuenta demo que se reinicia
 - Admin · fechas (hoyLocal)
 - Backend · endpoint de salud
-- Backend · base de datos de pruebas
+- Backend · ids (UUID v7) y migraciones iniciales
 - Backend · gestor de usuarios
 - Archivo · src/environments/environment.demo.ts
 - Archivo · src/environments/environment.development.ts
 - Login · reglas de composición de contraseña
 - Herramientas · diagrama E-R (generate-er.cjs)
+- Identidad · pruebas del alta de usuarios (servicio)
+- Identidad · pruebas de la API de alta de usuarios
+- Identidad · alta con rol y duplicados (repositorio)
+- Backend · periodos (modelo y repositorio)
+- Backend · configuración (settings)
+- Identidad · repositorio de usuarios en memoria
+- Login · pruebas de sesión
+- Backend · vigencia (ConVigencia)
 
 ## God Nodes (most connected - your core abstractions)
-1. `nxApp()` - 49 edges
-2. `Usuario` - 47 edges
-3. `@angular/core` - 39 edges
-4. `ServicioAcceso` - 38 edges
+1. `Usuario` - 66 edges
+2. `nxApp()` - 49 edges
+3. `ServicioAcceso` - 41 edges
+4. `@angular/core` - 39 edges
 5. `SesionService` - 35 edges
 6. `ServicioAccesoTest` - 34 edges
-7. `Periodo` - 29 edges
-8. `enviarAcceso()` - 27 edges
-9. `DesafioVerificacion` - 26 edges
-10. `@playwright/test` - 26 edges
+7. `Rol` - 33 edges
+8. `AltaUsuarioTest` - 32 edges
+9. `RepositorioUsuariosDjango` - 31 edges
+10. `Periodo` - 29 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `PeriodoSerializer` --uses--> `Periodo`  [INFERRED]
-  backend/apps/estructura/api/serializers.py → backend/apps/estructura/models.py
-- `Periodo` --uses--> `EstadoRegistro`  [INFERRED]
-  backend/apps/estructura/models.py → backend/apps/core/enums.py
-- `RepositorioPeriodosDjango` --uses--> `Periodo`  [INFERRED]
+- `RepositorioPeriodos` --uses--> `Periodo`  [INFERRED]
   backend/apps/estructura/repositorios.py → backend/apps/estructura/models.py
-- `RepositorioPeriodosMemoria` --uses--> `Periodo`  [INFERRED]
-  backend/apps/estructura/repositorios.py → backend/apps/estructura/models.py
+- `ServicioPeriodos` --uses--> `NoEncontrado`  [INFERRED]
+  backend/apps/estructura/servicios.py → backend/apps/core/excepciones.py
+- `ServicioPeriodos` --uses--> `ReglaNegocio`  [INFERRED]
+  backend/apps/estructura/servicios.py → backend/apps/core/excepciones.py
 - `ServicioPeriodos` --uses--> `Periodo`  [INFERRED]
   backend/apps/estructura/servicios.py → backend/apps/estructura/models.py
+- `ServicioPeriodosTest` --uses--> `ReglaNegocio`  [INFERRED]
+  backend/apps/estructura/tests/test_periodos.py → backend/apps/core/excepciones.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (164 total, 115 thin omitted)
+## Communities (173 total, 122 thin omitted)
 
 ### Community 0 - "Admin · pruebas de Playwright"
 Cohesion: 0.08
 Nodes (23): entrar(), VISTAS, CLAVE_BD, CUENTA_DEMO, enviarAcceso(), FECHA_FIJA, normalizar(), entrar() (+15 more)
 
-### Community 1 - "Login · API de acceso, activación y recuperación"
-Cohesion: 0.07
-Nodes (20): AccesoSerializer, ActivacionSerializer, ActivarSerializer, DesafioIdSerializer, RecuperacionSerializer, RestablecerSerializer, AccesoView, ActivacionView (+12 more)
+### Community 1 - "Login · API de acceso, activación, recuperación y alta de usuarios"
+Cohesion: 0.05
+Nodes (24): manejador_errores(), AccesoSerializer, ActivacionSerializer, ActivarSerializer, AltaUsuarioSerializer, DesafioIdSerializer, RecuperacionSerializer, RestablecerSerializer (+16 more)
 
 ### Community 2 - "Admin · montaje en el SIGD (host.js)"
 Cohesion: 0.05
@@ -136,8 +139,8 @@ Cohesion: 0.18
 Nodes (4): CredencialesAcceso, Perfil, fallo(), SesionMemoriaRepository
 
 ### Community 8 - "Login · dominio y correo"
-Cohesion: 0.11
-Nodes (13): ErrorDominio, redactar_codigo(), CodigoExpirado, CodigoIncorrecto, ContrasenaInvalida, CredencialesInvalidas, DesafioInvalido, IntentosAgotados (+5 more)
+Cohesion: 0.09
+Nodes (19): ErrorDominio, redactar_codigo(), CodigoExpirado, CodigoIncorrecto, ContrasenaInvalida, CredencialesInvalidas, DesafioEmitido, DesafioInvalido (+11 more)
 
 ### Community 9 - "Front · repositorios y Administración"
 Cohesion: 0.10
@@ -156,20 +159,20 @@ Cohesion: 0.08
 Nodes (21): crearControladorUsuarios(), abrir(), dibujarPermisos(), importar(), init(), render(), renderPermisos(), ADR-0006 (+13 more)
 
 ### Community 13 - "Backend · excepciones y repositorio de periodos"
-Cohesion: 0.17
-Nodes (3): Periodo, Meta, RepositorioPeriodos
+Cohesion: 0.15
+Nodes (3): RepositorioPeriodos, ServicioPeriodos, ServicioPeriodosTest
 
 ### Community 14 - "Admin · Catálogos"
 Cohesion: 0.09
 Nodes (21): crearControladorCatalogos(), cambia(), enlaza(), limpia(), pintarCuerpo(), render(), ADR-0006, ADR-0006 (+13 more)
 
 ### Community 15 - "Identidad · modelos y datos demo"
-Cohesion: 0.06
-Nodes (10): ConVigencia, Meta, ModeloBase, Meta, PeriodosApiTest, Command, AsignacionRol, Meta (+2 more)
+Cohesion: 0.09
+Nodes (7): ModeloBase, Meta, Command, AsignacionRol, Meta, Rol, Meta
 
-### Community 16 - "Identidad · usuario y repositorio de usuarios"
-Cohesion: 0.06
-Nodes (9): Usuario, Meta, has_permission(), RepositorioUsuarios, RepositorioUsuariosDjango, PerfilSesion, ServicioSesion, ServicioAccesoDjangoTest (+1 more)
+### Community 16 - "Identidad · usuario, repositorios y servicios"
+Cohesion: 0.05
+Nodes (10): PeriodosApiTest, Usuario, Meta, RepositorioDesafios, RepositorioUsuarios, crear_servicio_usuarios(), _normalizar(), PerfilSesion (+2 more)
 
 ### Community 17 - "Login · pruebas de la API (acceso, código y activación)"
 Cohesion: 0.08
@@ -184,12 +187,8 @@ Cohesion: 0.12
 Nodes (17): App, appConfig, routes, API, ErrorApi, erroresInterceptor(), esRutaDelAcceso(), RUTAS_DEL_ACCESO (+9 more)
 
 ### Community 20 - "Herramientas · ADRs (build-adrs.py)"
-Cohesion: 0.05
-Nodes (8): nuevo_id(), uuid7(), Migration, env(), env_bool(), cover(), center(), P()
-
-### Community 21 - "Login · pruebas del servicio"
-Cohesion: 0.14
-Nodes (3): DesafioEmitido, enmascarar_correo(), ServicioAccesoTest
+Cohesion: 0.11
+Nodes (3): cover(), center(), P()
 
 ### Community 22 - "Front · módulo activo y barra superior"
 Cohesion: 0.11
@@ -208,24 +207,28 @@ Cohesion: 0.11
 Nodes (12): crearControladorPeriodos(), guardar(), init(), ADR-0006, nxPeriodos(), CAMPOS_VENTANA, crearModeloPeriodos(), ADR-0006 (+4 more)
 
 ### Community 26 - "Backend · enums y exportación"
-Cohesion: 0.12
-Nodes (14): Alcance, EstadoCaptura, EstadoDocumento, EstadoRegistro, EstadoSeccion, EstadoUsuario, FormatoExportacion, Modulo (+6 more)
+Cohesion: 0.13
+Nodes (13): Alcance, EstadoCaptura, EstadoDocumento, EstadoSeccion, EstadoUsuario, FormatoExportacion, Modulo, TipoDocumento (+5 more)
+
+### Community 29 - "Backend · repositorio genérico"
+Cohesion: 0.17
+Nodes (3): NoEncontrado, Repositorio, RepositorioMemoria
 
 ### Community 30 - "Admin · Usuarios (modelo)"
 Cohesion: 0.15
 Nodes (10): includes(), coincide(), filtrar(), crearModeloUsuarios(), guardarCuenta(), importarCSV(), parseUserCSV(), revisarDocente() (+2 more)
 
 ### Community 32 - "Backend · manejador de errores y API de periodos"
-Cohesion: 0.14
-Nodes (7): manejador_errores(), PeriodoSerializer, Meta, PeriodosView, PeriodoVigenteView, servicio(), acceso_a_modulo()
+Cohesion: 0.27
+Nodes (5): PeriodoSerializer, Meta, PeriodosView, PeriodoVigenteView, servicio()
 
 ### Community 33 - "Login · repositorios en memoria y pruebas del servicio"
-Cohesion: 0.11
-Nodes (4): RepositorioDesafiosMemoria, RepositorioUsuariosMemoria, Codigos, Reloj
+Cohesion: 0.15
+Nodes (3): RepositorioDesafiosMemoria, Codigos, Reloj
 
-### Community 34 - "Login · desafíos de verificación (modelo)"
-Cohesion: 0.14
-Nodes (4): DesafioVerificacion, Meta, RepositorioDesafios, RepositorioDesafiosDjango
+### Community 34 - "Identidad · repositorio Django de usuarios y permisos"
+Cohesion: 0.11
+Nodes (6): acceso_a_modulo(), has_permission(), RepositorioUsuariosDjango, ServicioSesion, BusquedasTest, CuentaActivaConRolTest
 
 ### Community 36 - "Front · servicio de sesión"
 Cohesion: 0.13
@@ -239,9 +242,9 @@ Nodes (10): esc(), fechaDMA(), fmt(), stateTag(), input(), select(), nxFormulari
 Cohesion: 0.13
 Nodes (9): { execFileSync }, fs, htmlPath, nFk, pages, path, pdf, schema (+1 more)
 
-### Community 39 - "Backend · servicio de periodos"
-Cohesion: 0.22
-Nodes (5): ConflictoVersion, NoEncontrado, ReglaNegocio, SinPermiso, ServicioPeriodos
+### Community 39 - "Backend · excepciones y migraciones de identidad"
+Cohesion: 0.11
+Nodes (6): ConflictoVersion, SinPermiso, Migration, Migration, Migration, Migration
 
 ### Community 40 - "Front · guards y selector de módulos"
 Cohesion: 0.19
@@ -291,33 +294,41 @@ Nodes (3): reiniciar_cuenta_demo_si_toca(), ReiniciarCuentaDemoMiddleware, Reini
 Cohesion: 0.17
 Nodes (12): hoyLocal(), crearModeloCatalogos(), guardarRegistro(), historialRelacion(), revisar(), revisarRelacion(), v40RecordDirectHistory(), ADR-0006 (+4 more)
 
-### Community 53 - "Backend · base de datos de pruebas"
+### Community 53 - "Backend · ids (UUID v7) y migraciones iniciales"
 Cohesion: 0.18
-Nodes (5): Migration, Migration, Migration, Migration, Migration
+Nodes (5): nuevo_id(), uuid7(), Migration, Migration, Migration
 
 ### Community 163 - "Herramientas · diagrama E-R (generate-er.cjs)"
 Cohesion: 0.20
 Nodes (8): by, fs, groups, {instance}, out, path, root, schema
 
+### Community 166 - "Identidad · alta con rol y duplicados (repositorio)"
+Cohesion: 0.21
+Nodes (4): ReglaNegocio, _error_de_duplicado(), CrearConRolTest, _usuario()
+
+### Community 167 - "Backend · periodos (modelo y repositorio)"
+Cohesion: 0.17
+Nodes (3): EstadoRegistro, Periodo, Meta
+
 ## Knowledge Gaps
 - **30 isolated node(s):** `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006` (+25 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 735 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **115 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 762 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **122 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `NX` connect `Admin · montaje en el SIGD (host.js)` to `Admin · app principal (nxApp)`?**
-  _High betweenness centrality (0.072) - this node is a cross-community bridge._
-- **Are the 13 inferred relationships involving `nxApp()` (e.g. with `esFechaValida()` and `fechaDMA()`) actually correct?**
-  _`nxApp()` has 13 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Are the 21 inferred relationships involving `Usuario` (e.g. with `PeriodosApiTest` and `reiniciar_cuenta_demo_si_toca()`) actually correct?**
+  _`Usuario` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ADR-0006`, `ADR-0006`, `ADR-0006` to the rest of the system?**
   _30 weakly-connected nodes found - possible missing edges._
 - **Should `Admin · pruebas de Playwright` be split into smaller, more focused modules?**
   _Cohesion score 0.075990675990676 - nodes in this community are weakly interconnected._
 - **Why does `NxApi` connect `Admin · montaje en el SIGD (host.js)` to `Front · servicio de sesión`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
-- **Are the 15 inferred relationships involving `Usuario` (e.g. with `PeriodosApiTest` and `reiniciar_cuenta_demo_si_toca()`) actually correct?**
-  _`Usuario` has 15 INFERRED edges - model-reasoned connections that need verification._
-- **Should `Login · API de acceso, activación y recuperación` be split into smaller, more focused modules?**
-  _Cohesion score 0.06558441558441558 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Are the 13 inferred relationships involving `nxApp()` (e.g. with `esFechaValida()` and `fechaDMA()`) actually correct?**
+  _`nxApp()` has 13 INFERRED edges - model-reasoned connections that need verification._
+- **Should `Login · API de acceso, activación, recuperación y alta de usuarios` be split into smaller, more focused modules?**
+  _Cohesion score 0.0505175983436853 - nodes in this community are weakly interconnected._
