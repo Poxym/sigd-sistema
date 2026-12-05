@@ -215,7 +215,7 @@ button,input,select,textarea{font-family:inherit!important}
 .home-summary-grid{gap:10px!important;margin-bottom:11px!important}.home-indicator{min-height:87px!important;padding:12px!important;align-items:center!important}.home-indicator-number{font-size:24px!important;margin:1px 0!important}.home-indicator-hint{font-size:9.8px!important}.home-indicator-label{font-size:10px!important}
 .home-main-grid{gap:11px!important}.home-main-grid>.surface{min-height:200px!important}.home-task{min-height:50px!important;padding:8px 9px!important}.home-period{padding:9px 1px!important}
 /* Forms: editorial treatment with clear sections, labels, and stable action area */
-#editor{width:min(90vw,760px)!important;max-height:min(88vh,770px)!important;border:1px solid #d2dfe9!important;border-radius:16px!important;box-shadow:0 26px 70px rgba(19,44,66,.21)!important;overflow:hidden!important}
+#editor{width:min(90vw,760px)!important;max-height:min(88vh,770px)!important;border:1px solid #d2dfe9!important;border-radius:16px!important;box-shadow:0 26px 70px rgba(19,44,66,.21)!important;overflow-y:auto!important}
 #editorForm{display:flex;flex-direction:column;max-height:min(88vh,770px)}
 #editor .dialog-head{background:#fff!important;padding:17px 23px 14px!important;border-bottom:1px solid #e3eaf1!important;flex:0 0 auto}
 #editor .dialog-head h2{font-size:20px!important;font-weight:750!important;margin-top:3px!important;letter-spacing:-.035em}
