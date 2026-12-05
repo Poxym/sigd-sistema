@@ -189,8 +189,7 @@ Traducción de cada `Usuario` de la API a la cuenta del módulo:
 
 | Módulo | Sale de | Nota |
 |---|---|---|
-| `id` | posición en la lista (1, 2, 3…) | La pantalla convierte el id a número (`+b.dataset.user`); un UUID se volvería `NaN` |
-| `uuid` | `id` | Campo nuevo, solo en modo `http`, para cuando existan editar y dar de baja |
+| `id` | `id` (UUID v7) | No cambia aunque la lista cambie de orden; lo necesitarán editar y dar de baja. La pantalla compara el id como texto, así que en modo local sigue funcionando con ids numéricos. (Antes era la posición en la lista; se cambió el 4-dic-2026.) |
 | `num` | `numero_empleado` | |
 | `name` | `nombre_completo` | |
 | `mail` | `correo` | |

@@ -4,6 +4,22 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-12-04 · Pantalla de usuarios: correcciones tras revisar la arquitectura
+
+Una revisión del módulo Administración contra su ADR-006 (repositorio + MVC) encontró tres deslices en la pantalla de usuarios conectada a Django. Se corrigen antes de seguir:
+
+- **El controlador ya no habla con el servidor.** Antes, `usuarios/controlador.js` llamaba directo al adaptador HTTP y tomaba la lista de roles de `repositorio/`, y eso rompe la regla Controlador → Modelo → Repositorio. Ahora el modelo recibe el adaptador y ofrece `cargarDelServidor()`, `darDeAltaEnServidor(f)`, `rolesDelAlta()` y `enSigd`. Es un cambio de orden interno: la pantalla hace exactamente lo mismo (las 44 pruebas pasaron sin tocarlas).
+- **Cada cuenta se identifica por su UUID de Django**, no por su posición en la lista. Con la posición, en cuanto exista «editar» se podría editar la cuenta equivocada si la lista cambia de orden. La vista ya no convierte el id a número, y el modelo lo compara como texto (en modo local los ids numéricos siguen funcionando).
+- **El texto de ayuda del diálogo de alta dice la verdad.** En modo SIGD decía «Los cambios se registran en el historial de la cuenta», y eso todavía no pasa. Ahora dice que la cuenta se crea sin contraseña y que la persona la activa con «Activar mi cuenta». En modo local no cambia.
+
+**Archivos:** `modulos/administracion/src/modules/admin/usuarios/` (`controlador.js`, `modelo.js`, `index.js`, `vista.js`), `repositorio/cuentas-http.js`, `app.js`, pruebas `cuentas-http.spec.mjs` y `usuarios-sigd.spec.mjs`, el bundle `frontend/public/modulos/administracion/administracion.js`, `docs/USUARIOS_CONTRATO.md` (tabla de traducción) y el historial del módulo.
+
+**Cómo se prueba:** `cd modulos/administracion && npm test` (44 pruebas). Las pruebas nuevas fallaron antes del cambio. Sabotaje: si la vista vuelve a convertir el id a número, el lápiz deja de encontrar la cuenta y la prueba falla.
+
+**Sigue pendiente:** el alta en modo SIGD todavía **no deja registro en la bitácora**. La app `bitacora` de Django está vacía; se hará en su propio paso.
+
+---
+
 ## 2026-12-04 · Pantalla de usuarios conectada a Django
 
 Rama `administracion/usuarios-pantalla` (sale de `administracion/usuarios-api`). La pantalla «Usuarios y permisos»
