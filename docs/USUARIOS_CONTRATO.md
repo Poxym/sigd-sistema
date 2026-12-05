@@ -1,4 +1,4 @@
-# Contrato del alta de usuarios: `POST /api/identidad/usuarios/`
+# Contrato de usuarios: alta y lista (`/api/identidad/usuarios/`)
 
 Documento compartido por quienes trabajan el alta de cuentas (backend, API y el módulo de Administración).
 Si algo de aquí no se puede cumplir, se anota en el reporte de cambios en lugar de cambiar el contrato por cuenta propia.
@@ -10,11 +10,12 @@ Rama: `administracion/usuarios-api`. Sigue el mismo patrón de capas que `apps/e
 
 | Entra | Queda para después |
 |---|---|
-| Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Listar, editar, dar de baja (`GET`, `PATCH`, `DELETE`) |
+| Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Editar y dar de baja (`PATCH`, `DELETE`) |
+| **Listar** todas las cuentas con sus roles vigentes (`GET`), para la tabla de la pantalla de usuarios | Paginación y filtros en el servidor (hoy la pantalla filtra en el navegador) |
 | La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Adscripción (campus), carrera y categoría docente: dependen de `estructura` y `docentes`, que aún no tienen esas tablas |
 | Solo quien tiene acceso al módulo `admin` | Bitácora del alta: la app `bitacora` está pendiente |
 | | Importación por CSV |
-| | Conectar la pantalla de `modulos/administracion` (cambiar `almacen-local.js` por un adaptador HTTP) |
+| | Conectar la pantalla de `modulos/administracion`: en curso, ver «Pantalla de usuarios conectada a la API» |
 
 ## Reglas de negocio
 
@@ -47,7 +48,13 @@ class RepositorioUsuarios(Protocol):
     def rol_activo(self, codigo: str) -> Optional[Rol]: ...
     def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool: ...  # el servicio pregunta por ADMINISTRADOR
     def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario: ...  # una transacción
+    def listar_con_roles(self, fecha: date) -> list[tuple[Usuario, list[str]]]: ...      # cada cuenta con sus roles
 ```
+
+`listar_con_roles` devuelve **todas** las cuentas (activas o no), ordenadas por primer apellido, segundo apellido y
+nombres, cada una con los códigos de sus roles vigentes en `fecha` (ordenados). La versión Django usa **dos
+consultas** sin importar cuántas cuentas haya: una para las cuentas y otra para todas las asignaciones vigentes
+(así no se hace una consulta por cuenta).
 
 `hay_cuenta_activa_con_rol` recibe el código del rol en lugar de llamarse «hay administrador»: qué rol es único
 es una regla de negocio y la decide el servicio, no el repositorio.
@@ -71,6 +78,7 @@ class ServicioUsuarios:
     ) -> Usuario: ...
 
     def roles_vigentes(self, usuario: Usuario) -> list[str]: ...   # para el campo «roles» de la respuesta
+    def listar(self) -> list[tuple[Usuario, list[str]]]: ...       # todas las cuentas, con sus roles de hoy
 
 def crear_servicio_usuarios() -> ServicioUsuarios: ...   # con el repositorio Django
 ```
@@ -92,6 +100,7 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
 
 | Método y ruta | Permiso | Cuerpo | Respuesta correcta |
 |---|---|---|---|
+| `GET /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | — | **200** lista de `Usuario` |
 | `POST /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | `AltaUsuario` | **201** `Usuario` |
 
 - CSRF: obligatorio (cookie `csrftoken` → cabecera `X-CSRFToken`). Como ya hay sesión, `SessionAuthentication` lo exige sola.
@@ -104,7 +113,9 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
   ```
 
 - Reglas de negocio: **422** con la tabla de arriba.
-- Por ahora solo `POST`: un `GET` responde **405**.
+- `GET` devuelve **todas** las cuentas, activas o no, en el orden de `listar_con_roles`, como un arreglo JSON de
+  `Usuario` (sin envoltura ni paginación). Una cuenta sin roles vigentes sale con `"roles": []`.
+- Por ahora solo `GET` y `POST`: `PUT`, `PATCH` y `DELETE` responden **405**.
 - Un número de empleado vacío o solo con espacios es «falta un campo» (**400**), no la regla de solo dígitos (422):
   el serializer recorta los espacios antes de llegar al servicio.
 
@@ -142,9 +153,108 @@ Nunca incluye la contraseña ni su hash.
 
 `pendiente_activacion` es `true` mientras la cuenta no tenga contraseña utilizable.
 
-## Correspondencia con el módulo de Administración (para cuando se conecte)
+## Pantalla de usuarios conectada a la API (rama `administracion/usuarios-pantalla`)
 
-El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá que traducir:
+> **Decisiones aprobadas el 2026-12-04:** nombre en tres campos; las tres etiquetas sin código no se ofrecen todavía;
+> migración de datos para la tabla `roles` en su propio paso; «sin activar» visible en la tabla.
+
+### Dos fuentes de datos, elegidas al compilar
+
+Igual que `environment.fuenteDatos` de Angular, el módulo `modulos/administracion` elige de dónde salen las cuentas
+**al compilar**, no al correr:
+
+| Cómo se compila | Fuente de las cuentas | Para qué |
+|---|---|---|
+| `npm run dev`, `npm test`, `npm run build` | `local` (`localStorage`, como hoy) | Trabajar el módulo solo y correr sus 38 pruebas Playwright sin backend. **No cambia nada** |
+| `npm run build:sigd` (lo que carga Angular) | `http` (`/api/identidad/usuarios/`) | El SIGD de verdad |
+
+Solo cambian las **cuentas**. Catálogos, solicitudes, periodos, permisos por rol y bitácora siguen en `localStorage`
+en los dos modos, hasta que tengan su propia API.
+
+El módulo corre en el mismo origen que Angular (`localhost:4200`, con proxy a `/api`), así que `fetch` lleva la cookie
+de sesión sola. En el `POST` hay que enviar la cabecera `X-CSRFToken` con el valor de la cookie `csrftoken`. Leer
+`document.cookie` (el `document` global, no el del Shadow DOM) se hace **solo** en el adaptador HTTP, que es la
+única pieza que sabe de dónde vienen los datos (ADR-006 del módulo).
+
+### Cargar la lista
+
+1. Al montar el módulo, el adaptador HTTP llama a `GET /api/identidad/usuarios/` y guarda la respuesta, traducida, en
+   la memoria del repositorio (`repo.usuarios.todos()`). Así el modelo, la lista, los filtros y los conteos de Inicio
+   siguen leyendo de forma **síncrona**, como hoy.
+2. Mientras llega, la tabla muestra «Cargando cuentas…». Si falla, muestra un aviso y la tabla vacía (nunca las
+   cuentas de ejemplo de `localStorage`).
+3. Después de un alta correcta se vuelve a pedir la lista completa.
+
+Traducción de cada `Usuario` de la API a la cuenta del módulo:
+
+| Módulo | Sale de | Nota |
+|---|---|---|
+| `id` | `id` (UUID v7) | No cambia aunque la lista cambie de orden; lo necesitarán editar y dar de baja. La pantalla compara el id como texto, así que en modo local sigue funcionando con ids numéricos. (Antes era la posición en la lista; se cambió el 4-dic-2026.) |
+| `num` | `numero_empleado` | |
+| `name` | `nombre_completo` | |
+| `mail` | `correo` | |
+| `role` | `roles` → etiqueta (tabla de abajo) | Si tiene varios roles, se muestra el de **mayor prioridad** |
+| `area` | — | `"—"`: Django aún no tiene adscripción |
+| `status` | `activo` | `"Activo"` / `"Inactivo"` |
+| `pendingActivation` | `pendiente_activacion` | Campo nuevo. La tabla muestra «sin activar» en una segunda línea bajo el estado |
+
+### Roles: etiqueta ↔ código
+
+| Etiqueta del módulo | Código en Django | Prioridad al mostrar |
+|---|---|---|
+| Administrador general | `ADMINISTRADOR` | 1 |
+| Rectoría | `RECTORIA` | 2 |
+| Vicerrectoría | `VICERRECTORIA` | 3 |
+| Jefe de carrera | `JEFE_CARRERA` | 4 |
+| Docente | `DOCENTE` | 5 |
+| Secretaría de Rectoría | — | No se ofrece en modo `http` |
+| Secretaría de Vicerrectoría | — | No se ofrece en modo `http` |
+| Representante de distinciones | — | No se ofrece en modo `http` |
+
+- `MODULOS_POR_ROL` (`identidad/servicios.py`) tiene `SECRETARIA_ACADEMICA` y `REPRESENTANTE_INSTITUCIONAL`, que no
+  coinciden con las tres etiquetas del módulo. Hasta que se acuerde, esas etiquetas no se ofrecen en el alta.
+- Un código sin etiqueta (p. ej. `SECRETARIA_ACADEMICA`) se muestra tal cual; una cuenta sin roles, como «Sin rol».
+- **La tabla `roles` solo tiene filas si se corrió `sembrar_demo`**, y ahí no se crea `RECTORIA`. Un alta con un rol
+  que no está en la tabla responde 422 «Selecciona un rol institucional válido.». Se agrega una migración de datos que
+  crea los roles de `MODULOS_POR_ROL` que falten (sin tocar los que ya existen). Toca `apps/identidad`, que es
+  compartida: va en su propio paso y su propio commit.
+
+### Diálogo «Nuevo usuario» en modo `http`
+
+| Campo | Modo `local` (hoy) | Modo `http` |
+|---|---|---|
+| Número de empleado | Igual | Igual → `numero_empleado` |
+| Nombre | «Nombre completo» (un campo) | **Tres campos**: «Nombres» (obligatorio), «Primer apellido» y «Segundo apellido» (opcionales). Partir un nombre completo en automático falla con nombres como «María de los Ángeles» |
+| Correo institucional | Igual | Igual → `correo` |
+| Rol institucional | 8 etiquetas | Solo las 5 que tienen código → `rol` |
+| Campus / adscripción, categoría, carrera | Sí | **No se muestran**: Django no los guarda y se perderían |
+| Estado | Activo / Inactivo | No se muestra: el alta siempre es activa |
+
+Al guardar:
+
+| Respuesta | Qué hace la pantalla |
+|---|---|
+| 201 | «Usuario guardado correctamente», cierra el diálogo y vuelve a pedir la lista |
+| 422 | Muestra `mensaje` del servidor en el aviso de siempre (los textos ya son los del módulo) y deja el diálogo abierto |
+| 400 | «Revisa los datos enviados.» y deja el diálogo abierto |
+| 403 | «Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.» |
+| Sin conexión u otro error | «No se pudo conectar con el servidor. Intenta de nuevo.» |
+
+Las revisiones locales del modelo (número solo dígitos, repetidos…) se siguen haciendo antes de enviar, para avisar
+sin esperar al servidor; pero **quien decide es el servidor**. En modo `http` el alta no se anota en la bitácora
+local: la bitácora del servidor está pendiente.
+
+### Lo que no tiene API todavía (modo `http`)
+
+| Acción | Qué hace la pantalla |
+|---|---|
+| Editar una cuenta (botón del lápiz) | Aviso «La edición de cuentas todavía no está conectada al servidor.»; no abre el diálogo |
+| Importar desde CSV | Aviso «La importación todavía no está conectada al servidor.» |
+| Permisos por rol | Sin cambio (sigue en `localStorage`); no afecta lo que Django deja ver |
+
+### Correspondencia de campos (referencia)
+
+El módulo guarda hoy otra forma de cuenta:
 
 | Módulo (`localStorage`) | API |
 |---|---|
@@ -168,12 +278,12 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 
 | Archivo | Tipo | Qué cubre |
 |---|---|---|
-| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico |
+| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico, lista con roles vigentes en dos consultas |
 | `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy |
-| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación |
+| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
 
-Las pruebas con base de datos se corren en SQLite (`config.settings.test`, la que usa el CI) **y** en PostgreSQL
-(`config.settings.test_postgres`, ver `docs/PROBAR.md`). La restricción del correo sin mayúsculas solo se notaba
+Las pruebas con base de datos se corren en PostgreSQL (`config.settings.test`, también en el CI), la misma base
+del sistema; ver `docs/PROBAR.md`. Antes se corrían en SQLite: la restricción del correo sin mayúsculas solo se notaba
 en PostgreSQL.
 
 ## Quién toca qué
@@ -186,7 +296,8 @@ en PostgreSQL.
 | `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
 | `apps/identidad/tests/` | Los tres archivos de pruebas |
 | `apps/identidad/models.py` + migración `0006_correo_sin_mayusculas` | Restricción única del correo sin distinguir mayúsculas |
-| `config/settings/test_postgres.py` | **Nuevo.** Correr las pruebas contra PostgreSQL |
+| `config/settings/test.py` y `.github/workflows/ci.yml` | Las pruebas corren solo en PostgreSQL (el CI levanta el suyo) |
+| `apps/identidad/migrations/0007_roles_iniciales.py` + `tests/test_roles_iniciales.py` | **Nuevo.** Crea los roles de `MODULOS_POR_ROL` que falten. Las pruebas que creaban `DOCENTE`, `ADMINISTRADOR` o `JEFE_CARRERA` ahora los toman de la tabla |
 
-No se agregan tablas ni columnas. El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
+No se agregan tablas ni columnas (la migración `0007` solo agrega filas a `roles`). El cambio toca `apps/identidad`, que comparten todos: el pull request lo revisa
 alguien de otro equipo (`FLUJO_TRABAJO.md`).

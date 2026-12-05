@@ -29,7 +29,7 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 
 **Qué es.** El SIGD (Sistema Integral de Gestión Docente, UNISTMO) tiene 4 módulos: **Administración** (`/admin`), **Plan de Trabajo** (`/plan`), **Informe de Actividades** (`/informe`) y **Vicerrectoría/Reportes** (`/reportes`). Cada usuario entra a los módulos que le dan sus roles. El negocio está en `docs/CONTEXTO.md`.
 
-**Cómo está armado.** Angular 22 (`frontend/`) → Django 6.1 + DRF (`backend/`) → PostgreSQL 17, o SQLite en desarrollo. Docker Compose levanta db, backend, frontend y Mailpit. Las dos mitades usan **patrón repositorio** (sección 2).
+**Cómo está armado.** Angular 22 (`frontend/`) → Django 6.1 + DRF (`backend/`) → PostgreSQL 17 (también en las pruebas automáticas). Docker Compose levanta db, backend, frontend y Mailpit. Las dos mitades usan **patrón repositorio** (sección 2).
 
 **El grafo ya tiene las conexiones.** `graphify-out/graph.json` sabe qué clase llama a cuál, qué archivo importa qué y qué pruebas cubren qué. **No revises archivo por archivo**: pregúntale al grafo con `graphify query`, `explain`, `path` o `affected` (sección 1) y abre solo lo que te señale. Las comunidades tienen nombre en español, y el prefijo dice de qué zona son:
 
@@ -50,10 +50,10 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 | Sesión, roles y módulos por rol | ✅ | `identidad/servicios.py` (`MODULOS_POR_ROL`), `frontend/src/app/core/sesion/`, `core/modulos/modulos.registry.ts` |
 | Marco común (barra lateral, cabecera, selector de módulos) | ✅ | `frontend/src/app/layout/` |
 | Periodos | ✅ API de ejemplo con Django | `backend/apps/estructura/`, pantalla `/admin/periodos-api` |
-| Administración (6 pantallas) | 🟡 Funciona, pero **guarda en el navegador (localStorage), no en Django** | `modulos/administracion/` (se compila con `npm run build:sigd`), montaje en `features/administracion/integracion/` |
+| Administración (6 pantallas) | 🟡 Funciona; **las cuentas ya son de Django** (en el SIGD), lo demás todavía **guarda en el navegador (localStorage)** | `modulos/administracion/` (se compila con `npm run build:sigd`), montaje en `features/administracion/integracion/` |
 | Plan, Informe y Reportes | ⚪ Solo rutas con «pendiente» | `features/plan-trabajo/`, `features/informe-actividades/`, `features/reportes/` |
 | Las otras 9 apps de Django (`plan_trabajo`, `informe`, `reportes`, `catalogo`, `documentos`, …) | ⚪ Solo esqueleto: sin modelos, API ni pruebas | `backend/apps/<app>/` |
-| Alta de usuarios desde Administración | 🟡 La API `POST /api/identidad/usuarios/` existe, con pruebas; la pantalla de `modulos/administracion` todavía guarda en el navegador | `backend/apps/identidad/`, contrato en `docs/USUARIOS_CONTRATO.md` |
+| Alta de usuarios desde Administración | ✅ La pantalla de Usuarios lista (`GET`) y da de alta (`POST /api/identidad/usuarios/`) en Django dentro del SIGD; editar, dar de baja e importar aún no tienen API | `backend/apps/identidad/`, contrato en `docs/USUARIOS_CONTRATO.md` |
 | Versión Node (sistema anterior) | Convive, no se mezcla | `src/`, `public/`, `test/` en la raíz y `README-node.md` |
 
 **Datos para probar:** `python manage.py sembrar_demo` crea las cuentas demo (contraseña `Unistmo#2026`). Entre ellas está `diana.cruz@unistmo.example`, que no tiene contraseña para que se pueda probar la activación; en desarrollo vuelve sola a «sin activar» cada 10 minutos. Los pasos están en `docs/PROBAR.md`.
@@ -113,7 +113,7 @@ Reglas que no se rompen:
 
 1. **Pruebas.**
    ```bash
-   cd backend && python manage.py test --settings=config.settings.test   # backend (base en memoria; sin Docker ni PostgreSQL)
+   docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test   # backend, contra PostgreSQL (contenedor db encendido)
    cd frontend && npm test                    # frontend
    cd frontend && npm run build               # que compile
    ```

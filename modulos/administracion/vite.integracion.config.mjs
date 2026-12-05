@@ -5,6 +5,8 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // Modo «sigd»: las cuentas salen de la API de Django (src/config/fuente-datos.js).
+  mode: 'sigd',
   build: {
     lib: {
       entry: 'src/modules/admin/host.js',
