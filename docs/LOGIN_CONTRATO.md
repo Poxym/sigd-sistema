@@ -82,7 +82,7 @@ Las fechas son ISO 8601 en UTC (`Z`).
 ### Correo
 
 Asunto `SIGD · Activa tu cuenta` o `SIGD · Recupera tu contraseña`. Texto plano con el código, cuánto dura y un aviso de "si no fuiste tú, ignora este mensaje".
-En desarrollo sin Docker se usa el backend de consola de Django: **el código aparece en la terminal de `runserver`** (solo si la cuenta existe y aplica). Con Docker, Mailpit en http://localhost:8025.
+En desarrollo sin Docker se usa el backend de consola de Django: **el código aparece en la terminal de `runserver`** (solo si la cuenta existe y aplica). Con Docker, Mailpit en http://localhost:8025. Para enviar a Gmail mediante SMTP, configura en `.env` `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=1`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` (contraseña de aplicación de Google) y `DEFAULT_FROM_EMAIL` correspondiente al remitente Gmail. No uses la contraseña habitual de Gmail ni la guardes en el repositorio.
 
 ## Frontend · tipos y servicio (`core/sesion/`)
 

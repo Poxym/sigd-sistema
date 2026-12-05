@@ -2,6 +2,19 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-05 - Activacion de cuentas por Gmail SMTP
+
+La pantalla "Activar cuenta" y sus endpoints ya implementaban el envio y la validacion del codigo. Se dejo Docker Compose
+configurable para enviar esos mensajes por Gmail SMTP con credenciales del `.env`; Mailpit sigue siendo el valor local
+predeterminado. El correo ingresado debe ser el mismo que Administracion registro en la cuenta SIGD.
+
+| Archivo | Cambio |
+|---|---|
+| `docker-compose.yml`, `.env.example` | Variables SMTP configurables; Mailpit se conserva por defecto |
+| `backend/run-local.ps1`, `backend/preparar_demo_activacion.py` | Carga la configuracion local y prepara la cuenta demo con el correo Gmail remitente |
+| `docs/LOGIN_CONTRATO.md` | Instrucciones de configuracion Gmail SMTP para activacion y recuperacion |
+
+Se corrigio la carga de contrasenas de aplicacion con espacios, se valido el login SMTP con Gmail y se confirmo la entrega del codigo desde el frontend local. El backend necesita permiso de red saliente hacia Gmail SMTP.
 ---
 
 ## 2026-12-04 · Orden del repositorio: documentos al día y reglas de revisión
