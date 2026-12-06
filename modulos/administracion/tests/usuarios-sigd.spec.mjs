@@ -22,8 +22,21 @@ const LISTA = [
 const ELENA = cuentaApi('302', 'Elena Martínez', 'elena.martinez@unistmo.example', ['DOCENTE'], { pendiente_activacion: true });
 
 // API falsa: GET responde «lista» (o «falloGet»); POST responde «respuestaPost» y, si es 201, agrega la cuenta.
+// PATCH (editar y dar de baja) responde «respuestaPatch»; si es 200, aplica el cambio a la cuenta de la lista.
 function apiFalsa(page) {
-  const api = { lista: [...LISTA], gets: 0, posts: [], respuestaPost: { status: 201 }, falloGet: null, retenerGet: null };
+  const api = { lista: [...LISTA], gets: 0, posts: [], patches: [], respuestaPost: { status: 201 }, respuestaPatch: { status: 200 }, falloGet: null, retenerGet: null };
+  page.route('**/api/identidad/usuarios/*/', async (route) => {
+    const req = route.request();
+    const id = decodeURIComponent(req.url().split('/').at(-2));
+    const cuerpo = req.postDataJSON();
+    api.patches.push({ id, metodo: req.method(), cuerpo, csrf: req.headers()['x-csrftoken'] ?? null });
+    const r = api.respuestaPatch;
+    if (r.status !== 200) return route.fulfill({ status: r.status, json: r.json ?? {} });
+    const i = api.lista.findIndex((u) => u.id === id);
+    const cuenta = { ...api.lista[i], correo: cuerpo.correo, numero_empleado: cuerpo.numero_empleado, activo: cuerpo.activo };
+    api.lista = api.lista.map((u, j) => (j === i ? cuenta : u));
+    return route.fulfill({ status: 200, json: { ...cuenta, ...(r.json ?? {}) } });
+  });
   page.route(URL_API, async (route) => {
     const req = route.request();
     if (req.method() === 'GET') {
@@ -61,7 +74,7 @@ async function entrarAUsuarios(page) {
   await page.locator('#ni .ni', { hasText: 'Usuarios' }).click();
 }
 
-test('usuarios en modo SIGD: lista desde la API, «sin activar» y acciones sin API', async ({ page }) => {
+test('usuarios en modo SIGD: lista desde la API, «sin activar» e importación sin API', async ({ page }) => {
   const errores = await preparar(page);
   const api = apiFalsa(page);
   let soltar; api.retenerGet = new Promise((r) => { soltar = r; });
@@ -86,13 +99,7 @@ test('usuarios en modo SIGD: lista desde la API, «sin activar» y acciones sin 
   // Cada lápiz lleva el UUID de su cuenta (no su posición en la lista).
   expect(await page.locator('#userRows [data-user]').evaluateAll((bs) => bs.map((b) => b.dataset.user)))
     .toEqual(['uuid-001', 'uuid-118', 'uuid-301', 'uuid-500']);
-  // El lápiz no abre el diálogo: editar todavía no tiene API.
-  await page.locator('#userRows [data-user]').first().click();
-  expect(await avisos(page)).toEqual(['La edición de cuentas todavía no está conectada al servidor.']);
-  await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
-  await sinAvisos(page);
-
-  // Importar tampoco: avisa sin abrir el selector de archivo.
+  // Importar todavía no tiene API: avisa sin abrir el selector de archivo.
   let abrioSelector = false;
   page.once('filechooser', () => { abrioSelector = true; });
   await page.locator('#importUsers').click();
@@ -172,5 +179,93 @@ test('usuarios en modo SIGD: si la lista no carga, avisa y no muestra cuentas', 
   await expect(page.locator('#userRows')).toContainText('No se pudieron cargar las cuentas.');
   expect(await page.locator('#userRows [data-user]').count()).toBe(0);
   expect(await avisos(page)).toEqual(['Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.']);
+  expect(errores, 'errores de consola').toEqual([]);
+});
+
+test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ page }) => {
+  const errores = await preparar(page);
+  const api = apiFalsa(page);
+  await entrarAUsuarios(page);
+  await expect(page.locator('#userRows tr')).toHaveCount(4);
+  const lapiz = (id) => page.locator(`#userRows [data-user="${id}"]`).click();
+  const valor = (campo) => page.locator(`#modalContent [name="${campo}"]`).inputValue();
+  const llenar = async (datos) => { for (const [campo, v] of Object.entries(datos)) await page.locator(`#modalContent [name="${campo}"]`).fill(v); };
+  const elegir = (campo, v) => page.locator(`#modalContent [name="${campo}"]`).selectOption(v);
+  const enviar = async () => { await page.locator('#submitModal').click(); await page.waitForTimeout(150); };
+
+  // Diálogo «Editar usuario»: los mismos campos del alta, ya llenos, más el estado (así se da de baja).
+  await lapiz('uuid-301');
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  expect(await textos(page, '#modalTitle')).toEqual(['Editar usuario']);
+  expect(await textos(page, '#modalContent .modal-intro')).toEqual([
+    'Los cambios se guardan en el SIGD. Si cambias el estado a «Inactivo», la persona ya no podrá entrar.',
+  ]);
+  expect(await textos(page, '#modalContent label')).toEqual([
+    'Número de empleado', 'Nombres', 'Primer apellido', 'Segundo apellido', 'Correo institucional', 'Rol institucional', 'Estado',
+  ]);
+  expect([await valor('num'), await valor('nombres'), await valor('mail'), await valor('role'), await valor('status')])
+    .toEqual(['301', 'Diana Cruz', 'diana.cruz@unistmo.example', 'Docente', 'Activo']);
+
+  // Revisión local antes de enviar: no llega al servidor.
+  await llenar({ num: '001' });
+  await enviar();
+  expect(await avisos(page)).toEqual(['El número de empleado ya está asignado']);
+  expect(api.patches).toEqual([]);
+  await sinAvisos(page);
+
+  // Corregir el correo de una cuenta sin activar: Django vuelve a mandar el aviso.
+  await llenar({ num: '301', mail: 'diana.c@unistmo.example' });
+  api.respuestaPatch = { status: 200, json: { invitacion_enviada: true } };
+  await enviar();
+  expect(await avisos(page)).toEqual(['Usuario guardado. Le enviamos otra vez el correo para activar su cuenta.']);
+  await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
+  expect(api.patches.at(-1)).toEqual({
+    id: 'uuid-301', metodo: 'PATCH', csrf: 'tok-prueba',
+    cuerpo: { numero_empleado: '301', nombres: 'Diana Cruz', primer_apellido: '', segundo_apellido: '', correo: 'diana.c@unistmo.example', rol: 'DOCENTE', activo: true },
+  });
+  await expect(page.locator('#userRows')).toContainText('diana.c@unistmo.example');
+  expect(api.gets).toBe(2);
+  await sinAvisos(page);
+
+  // La única administración activa no se da de baja (revisión local, sin llamar al servidor).
+  const antes = api.patches.length;
+  await lapiz('uuid-001');
+  await elegir('status', 'Inactivo');
+  await enviar();
+  expect(await avisos(page)).toEqual(['Debe mantenerse una cuenta de administración general activa']);
+  expect(api.patches.length).toBe(antes);
+  await page.locator('#cancelModal').click();
+  await sinAvisos(page);
+
+  // Dar de baja: el servidor lo guarda y la tabla lo muestra «Inactivo».
+  api.respuestaPatch = { status: 200 };
+  await lapiz('uuid-118');
+  expect(await valor('role')).toBe('Jefe de carrera');
+  await elegir('status', 'Inactivo');
+  await enviar();
+  expect(await avisos(page)).toEqual(['Usuario guardado correctamente']);
+  expect(api.patches.at(-1).cuerpo).toMatchObject({ rol: 'JEFE_CARRERA', activo: false });
+  expect(await textos(page, '#userRows tr:nth-child(2)')).toEqual(['Luis López luis.lopez@unistmo.example 118 Jefe de carrera — Inactivo']);
+  await sinAvisos(page);
+
+  // Si el servidor la rechaza (422), se muestra su mensaje y el diálogo sigue abierto.
+  await lapiz('uuid-118');
+  api.respuestaPatch = { status: 422, json: { codigo: 'regla_negocio', mensaje: 'El correo institucional ya está registrado.', detalle: { campo: 'correo' } } };
+  await enviar();
+  expect(await avisos(page)).toEqual(['El correo institucional ya está registrado.']);
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  await page.locator('#cancelModal').click();
+  await sinAvisos(page);
+
+  // Una cuenta sin rol conserva «Sin rol (anterior)»: guardarla así no cambia sus roles (no se envía «rol»).
+  api.respuestaPatch = { status: 200 };
+  await lapiz('uuid-500');
+  expect(await valor('role')).toBe('Sin rol');
+  await elegir('status', 'Activo');
+  await enviar();
+  expect(api.patches.at(-1).cuerpo).toEqual({
+    numero_empleado: '500', nombres: 'Cuenta Baja', primer_apellido: '', segundo_apellido: '', correo: 'baja@unistmo.example', activo: true,
+  });
+
   expect(errores, 'errores de consola').toEqual([]);
 });

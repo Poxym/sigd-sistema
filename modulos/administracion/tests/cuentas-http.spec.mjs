@@ -31,6 +31,8 @@ test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
     // El id es el UUID de Django: no cambia aunque la lista cambie de orden.
     id: CUENTA_API.id, num: '118', name: 'Luis López', mail: 'luis.lopez@unistmo.example',
     role: 'Jefe de carrera', area: '—', status: 'Activo', pendingActivation: false, history: [],
+    // Para llenar el diálogo «Editar usuario» con el nombre en tres campos.
+    nombres: 'Luis', primerApellido: 'López', segundoApellido: '',
   });
   expect(r.baja).toEqual({ status: 'Inactivo', pendingActivation: true });
   expect(r.rolMayor).toBe('Administrador general');
@@ -109,4 +111,49 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
   expect(r.llamadasTrasRolSinCodigo).toBe(0);
   expect(r.listar403).toBe(SESION);
   expect(r.listarSinRed).toBe(CONEXION);
+});
+
+test('cuentas-http: editar y dar de baja con PATCH', async ({ page }) => {
+  await page.goto('/');
+  const r = await page.evaluate(async (cuentaApi) => {
+    const { crearCuentasHttp } = await import('/src/modules/admin/repositorio/cuentas-http.js');
+    const llamadas = [];
+    const responde = (estado, cuerpo) => async (url, opciones = {}) => {
+      llamadas.push({ url, metodo: opciones.method || 'GET', cabeceras: opciones.headers || {}, cuerpo: opciones.body ? JSON.parse(opciones.body) : null });
+      return new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } });
+    };
+    const cuentas = (fetch) => crearCuentasHttp({ fetch, leerCookie: () => 'csrftoken=tok-1' });
+    const f = { num: ' 118 ', nombres: 'Luis', primerApellido: 'López', segundoApellido: 'Cruz', mail: 'luis.lopez@unistmo.example', role: 'Docente', status: 'Inactivo' };
+
+    const bien = await cuentas(responde(200, cuentaApi)).editar(cuentaApi.id, f);
+    const patch = llamadas.shift();
+    const conAviso = await cuentas(responde(200, { ...cuentaApi, invitacion_enviada: true })).editar(cuentaApi.id, f);
+    const avisoFallido = await cuentas(responde(200, { ...cuentaApi, invitacion_enviada: false })).editar(cuentaApi.id, f);
+    llamadas.length = 0;
+    // Un rol sin código (p. ej. una cuenta «Sin rol» que se deja igual) no se envía: sus roles no cambian.
+    await cuentas(responde(200, cuentaApi)).editar(cuentaApi.id, { ...f, role: 'Sin rol', status: 'Activo' });
+    const sinRol = llamadas.shift().cuerpo;
+    return {
+      bien, patch, conAviso, avisoFallido, sinRol,
+      e422: await cuentas(responde(422, { codigo: 'regla_negocio', mensaje: 'Debe mantenerse una cuenta de administración general activa.', detalle: { campo: 'activo' } })).editar('x', f),
+      e404: await cuentas(responde(404, { codigo: 'no_encontrado', mensaje: 'La cuenta no existe.' })).editar('x', f),
+      e403: await cuentas(responde(403, { detail: 'x' })).editar('x', f),
+      sinRed: await cuentas(async () => { throw new TypeError('Failed to fetch'); }).editar('x', f),
+    };
+  }, CUENTA_API);
+
+  expect(r.bien).toEqual({ ok: true, invitacionEnviada: null });
+  expect(r.patch).toEqual({
+    url: `/api/identidad/usuarios/${CUENTA_API.id}/`, metodo: 'PATCH',
+    cabeceras: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': 'tok-1' },
+    cuerpo: { numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López', segundo_apellido: 'Cruz', correo: 'luis.lopez@unistmo.example', rol: 'DOCENTE', activo: false },
+  });
+  // Si se corrigió el correo de una cuenta sin activar, Django vuelve a mandar el aviso y dice si salió.
+  expect(r.conAviso).toEqual({ ok: true, invitacionEnviada: true });
+  expect(r.avisoFallido).toEqual({ ok: true, invitacionEnviada: false });
+  expect(r.sinRol).toEqual({ numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López', segundo_apellido: 'Cruz', correo: 'luis.lopez@unistmo.example', activo: true });
+  expect(r.e422).toEqual({ ok: false, mensaje: 'Debe mantenerse una cuenta de administración general activa.', campo: 'activo' });
+  expect(r.e404).toEqual({ ok: false, mensaje: 'La cuenta ya no existe. Actualiza la lista.', campo: null });
+  expect(r.e403).toEqual({ ok: false, mensaje: 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.', campo: null });
+  expect(r.sinRed).toEqual({ ok: false, mensaje: 'No se pudo conectar con el servidor. Intenta de nuevo.', campo: null });
 });

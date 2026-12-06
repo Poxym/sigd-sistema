@@ -32,6 +32,7 @@ from .serializers import (
     ActivarSerializer,
     AltaUsuarioSerializer,
     DesafioIdSerializer,
+    EdicionUsuarioSerializer,
     RecuperacionSerializer,
     RestablecerSerializer,
     UsuarioSerializer,
@@ -197,3 +198,24 @@ class UsuariosView(APIView):
         invitacion_enviada = servicio.invitar(usuario)
         salida = UsuarioSerializer(usuario, context={"roles": servicio.roles_vigentes(usuario)})
         return Response({**salida.data, "invitacion_enviada": invitacion_enviada}, status=status.HTTP_201_CREATED)
+
+
+class UsuarioDetalleView(APIView):
+    """PATCH: editar una cuenta o darla de baja (``activo: false``) / reactivarla (``activo: true``).
+
+    Mismos permisos y formato de errores que ``UsuariosView``; cuenta que no existe → 404 ``no_encontrado``.
+    Responde 200 con la cuenta. Si se corrigió el correo de una cuenta sin activar, se le manda otra vez el aviso y
+    la respuesta trae ``invitacion_enviada``.
+    """
+
+    permission_classes = [IsAuthenticated, acceso_a_modulo("admin")]
+    http_method_names = ["patch", "options"]
+
+    def patch(self, request, id):
+        d = _validar(EdicionUsuarioSerializer, request.data)
+        servicio = servicios.crear_servicio_usuarios()
+        edicion = servicio.editar(str(id), **d)
+        salida = UsuarioSerializer(edicion.usuario, context={"roles": servicio.roles_vigentes(edicion.usuario)}).data
+        if edicion.invitacion_enviada is not None:
+            salida = {**salida, "invitacion_enviada": edicion.invitacion_enviada}
+        return Response(salida)

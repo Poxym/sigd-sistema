@@ -53,7 +53,7 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 | Administración (6 pantallas) | 🟡 Funciona; **las cuentas ya son de Django** (en el SIGD), lo demás todavía **guarda en el navegador (localStorage)** | `modulos/administracion/` (se compila con `npm run build:sigd`), montaje en `features/administracion/integracion/` |
 | Plan, Informe y Reportes | ⚪ Solo rutas con «pendiente» | `features/plan-trabajo/`, `features/informe-actividades/`, `features/reportes/` |
 | Las otras 9 apps de Django (`plan_trabajo`, `informe`, `reportes`, `catalogo`, `documentos`, …) | ⚪ Solo esqueleto: sin modelos, API ni pruebas | `backend/apps/<app>/` |
-| Alta de usuarios desde Administración | ✅ La pantalla de Usuarios lista (`GET`) y da de alta (`POST /api/identidad/usuarios/`) en Django dentro del SIGD; editar, dar de baja e importar aún no tienen API | `backend/apps/identidad/`, contrato en `docs/USUARIOS_CONTRATO.md` |
+| Usuarios desde Administración | ✅ La pantalla de Usuarios lista (`GET`), da de alta (`POST /api/identidad/usuarios/`), edita y da de baja (`PATCH /api/identidad/usuarios/<id>/`, la baja es `activo: false`) en Django dentro del SIGD; importar aún no tiene API | `backend/apps/identidad/`, contrato en `docs/USUARIOS_CONTRATO.md` |
 | Versión Node (sistema anterior) | Convive, no se mezcla | `src/`, `public/`, `test/` en la raíz y `README-node.md` |
 
 **Datos para probar:** `python manage.py sembrar_demo` crea las cuentas demo (contraseña `Unistmo#2026`). Entre ellas está `diana.cruz@unistmo.example`, que no tiene contraseña para que se pueda probar la activación; en desarrollo vuelve sola a «sin activar» cada 10 minutos. Los pasos están en `docs/PROBAR.md`.

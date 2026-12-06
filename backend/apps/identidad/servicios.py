@@ -6,7 +6,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Callable
+from typing import Callable, Optional
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
@@ -16,7 +16,7 @@ from django.core.mail import send_mail
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
-from apps.core.excepciones import ReglaNegocio
+from apps.core.excepciones import NoEncontrado, ReglaNegocio
 
 from .correo import redactar_codigo, redactar_invitacion
 from .dominio_acceso import (
@@ -37,6 +37,7 @@ from .dominio_acceso import (
     ReenvioNoPermitido,
 )
 from .dominio_usuarios import (
+    MSJ_ADMINISTRACION_REQUERIDA,
     MSJ_ADMINISTRACION_UNICA,
     MSJ_CORREO_REPETIDO,
     MSJ_NUMERO_REPETIDO,
@@ -410,6 +411,90 @@ class ServicioUsuarios:
     def listar(self) -> list[tuple[Usuario, list[str]]]:
         """Todas las cuentas (activas o no), cada una con los códigos de sus roles de hoy."""
         return self.usuarios.listar_con_roles(self.hoy())
+
+    def editar(
+        self,
+        id: str,
+        *,
+        numero_empleado: Optional[str] = None,
+        nombres: Optional[str] = None,
+        primer_apellido: Optional[str] = None,
+        segundo_apellido: Optional[str] = None,
+        correo: Optional[str] = None,
+        rol: Optional[str] = None,
+        activo: Optional[bool] = None,
+    ) -> "Edicion":
+        """Cambia solo lo que llega (``None`` = no se toca). ``activo=False`` es dar de baja; ``True``, reactivar.
+
+        Revisa todo antes de cambiar nada, en el orden del contrato: número → correo → rol → administración.
+        Un ``rol`` que la cuenta ya tiene vigente no toca sus roles (así una cuenta con varios roles no pierde
+        los demás al editar su nombre). Si se corrige el correo de una cuenta que aún no se activa, se le manda
+        otra vez el aviso: el primero pudo llegar a un correo mal escrito.
+        """
+        usuario = self.usuarios.buscar(id)
+        if usuario is None:
+            raise NoEncontrado("La cuenta no existe.")
+        hoy = self.hoy()
+
+        numero = usuario.numero_empleado if numero_empleado is None else numero_empleado.strip()
+        if numero_empleado is not None:
+            if not _SOLO_DIGITOS.fullmatch(numero):
+                raise ReglaNegocio(MSJ_NUMERO_SOLO_DIGITOS, campo="numero_empleado")
+            otra = self.usuarios.buscar_por_numero(numero)
+            if otra is not None and str(otra.pk) != str(usuario.pk):
+                raise ReglaNegocio(MSJ_NUMERO_REPETIDO, campo="numero_empleado")
+
+        nuevo_correo = usuario.correo if correo is None else _normalizar(correo)
+        if correo is not None:
+            otra = self.usuarios.buscar_por_correo(nuevo_correo)
+            if otra is not None and str(otra.pk) != str(usuario.pk):
+                raise ReglaNegocio(MSJ_CORREO_REPETIDO, campo="correo")
+
+        vigentes = self.usuarios.codigos_de_rol_vigentes(usuario.pk, hoy)
+        rol_nuevo = None
+        if rol is not None:
+            rol_elegido = self.usuarios.rol_activo(rol.strip())
+            if rol_elegido is None:
+                raise ReglaNegocio(MSJ_ROL_INVALIDO, campo="rol")
+            if rol_elegido.codigo not in vigentes:
+                rol_nuevo = rol_elegido
+
+        # Administración general: una sola activa, y siempre al menos una.
+        activa_despues = usuario.is_active if activo is None else activo
+        admin_antes = usuario.is_active and ROL_ADMINISTRADOR in vigentes
+        admin_despues = activa_despues and (
+            rol_nuevo.codigo == ROL_ADMINISTRADOR if rol_nuevo is not None else ROL_ADMINISTRADOR in vigentes
+        )
+        otra_admin = self.usuarios.hay_cuenta_activa_con_rol(ROL_ADMINISTRADOR, hoy, excluir=usuario.pk)
+        if admin_despues and not admin_antes and otra_admin:
+            raise ReglaNegocio(MSJ_ADMINISTRACION_UNICA, campo="rol" if rol_nuevo is not None else "activo")
+        if admin_antes and not admin_despues and not otra_admin:
+            raise ReglaNegocio(MSJ_ADMINISTRACION_REQUERIDA, campo="activo" if not activa_despues else "rol")
+
+        correo_cambio = nuevo_correo != usuario.correo
+        usuario.numero_empleado = numero
+        usuario.correo = nuevo_correo
+        if nombres is not None:
+            usuario.nombres = nombres.strip()
+        if primer_apellido is not None:
+            usuario.primer_apellido = primer_apellido.strip()
+        if segundo_apellido is not None:
+            usuario.segundo_apellido = segundo_apellido.strip()
+        usuario.is_active = activa_despues
+        self.usuarios.actualizar(usuario, rol_nuevo, hoy)
+
+        invitacion = None
+        if correo_cambio and usuario.is_active and not usuario.has_usable_password():
+            invitacion = self.invitar(usuario)
+        return Edicion(usuario, invitacion)
+
+
+@dataclass
+class Edicion:
+    """Resultado de ``ServicioUsuarios.editar``. ``invitacion_enviada`` es ``None`` si no hacía falta el aviso."""
+
+    usuario: Usuario
+    invitacion_enviada: Optional[bool] = None
 
 
 def crear_servicio_usuarios() -> ServicioUsuarios:

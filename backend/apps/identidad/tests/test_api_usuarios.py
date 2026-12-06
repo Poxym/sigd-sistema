@@ -224,3 +224,98 @@ class ListaUsuariosApiTest(TestCase):
         self.assertEqual(self.c.get(reverse("usuarios")).status_code, 403)
         self.c.force_login(self.profe, backend=BACKEND)
         self.assertEqual(self.c.get(reverse("usuarios")).status_code, 403)
+
+
+class EditarUsuarioApiTest(TestCase):
+    """PATCH /api/identidad/usuarios/<id>/: editar y dar de baja (docs/USUARIOS_CONTRATO.md)."""
+
+    def setUp(self):
+        mail.outbox = []
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        self.jefe = Rol.objects.get(codigo="JEFE_CARRERA")
+        administrador = Rol.objects.get(codigo="ADMINISTRADOR")
+        self.admin = AltaUsuarioApiTest._cuenta("001", "administracion@unistmo.example", administrador)
+        self.profe = AltaUsuarioApiTest._cuenta("209", "ana.ramirez@unistmo.example", self.docente)
+        self.c = APIClient()
+
+    def url(self, usuario):
+        return reverse("usuario", args=[usuario.pk])
+
+    def editar(self, usuario, **datos):
+        return self.c.patch(self.url(usuario), datos, format="json")
+
+    def como_admin(self):
+        self.c.force_login(self.admin, backend=BACKEND)
+
+    def test_edita_y_responde_200_con_la_cuenta(self):
+        self.como_admin()
+        r = self.editar(self.profe, nombres="Ana María", primer_apellido="Ramírez", correo="Ana.Luna@unistmo.example")
+        self.assertEqual(r.status_code, 200, r.content)
+        cuerpo = r.json()
+        self.assertEqual(
+            (cuerpo["id"], cuerpo["nombre_completo"], cuerpo["correo"], cuerpo["roles"], cuerpo["activo"]),
+            (str(self.profe.pk), "Ana María Ramírez", "ana.luna@unistmo.example", ["DOCENTE"], True),
+        )
+        self.assertNotIn("invitacion_enviada", cuerpo)
+        self.profe.refresh_from_db()
+        self.assertEqual(self.profe.correo, "ana.luna@unistmo.example")
+        self.assertTrue(self.profe.check_password("Unistmo#2026"), "editar no toca la contraseña")
+
+    def test_cambio_de_rol_cierra_la_asignacion_anterior(self):
+        self.como_admin()
+        r = self.editar(self.profe, rol="JEFE_CARRERA")
+        self.assertEqual(r.json()["roles"], ["JEFE_CARRERA"])
+        anterior = AsignacionRol.objects.get(usuario=self.profe, rol=self.docente)
+        self.assertIsNotNone(anterior.fin)
+        self.assertTrue(AsignacionRol.objects.filter(usuario=self.profe, rol=self.jefe, fin__isnull=True).exists())
+
+    def test_dar_de_baja_impide_entrar_y_reactivar_lo_permite(self):
+        self.como_admin()
+        self.assertEqual(self.editar(self.profe, activo=False).json()["activo"], False)
+        entrar = {"correo": "ana.ramirez@unistmo.example", "password": "Unistmo#2026"}
+        cache.clear()
+        self.assertEqual(APIClient().post(reverse("acceso"), entrar, format="json").status_code, 400)
+        self.editar(self.profe, activo=True)
+        self.assertEqual(APIClient().post(reverse("acceso"), entrar, format="json").status_code, 200)
+
+    def test_corregir_correo_de_cuenta_sin_activar_reenvia_el_aviso(self):
+        self.como_admin()
+        nueva = self.c.post(reverse("usuarios"), ALTA, format="json").json()
+        mail.outbox = []
+        r = self.c.patch(reverse("usuario", args=[nueva["id"]]), {"correo": "elena.m@unistmo.example"}, format="json")
+        self.assertEqual(r.json()["invitacion_enviada"], True)
+        self.assertEqual(mail.outbox[0].to, ["elena.m@unistmo.example"])
+
+    def test_regla_rota_responde_422_con_el_campo(self):
+        self.como_admin()
+        r = self.editar(self.admin, activo=False)
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(
+            r.json(),
+            {"codigo": "regla_negocio", "mensaje": "Debe mantenerse una cuenta de administración general activa.",
+             "detalle": {"campo": "activo"}},
+        )
+
+    def test_forma_incorrecta_responde_400(self):
+        self.como_admin()
+        r = self.editar(self.profe, correo="no-es-correo", activo="tal vez")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(set(r.json()["detalle"]["campos"]), {"correo", "activo"})
+
+    def test_cuenta_que_no_existe_responde_404(self):
+        self.como_admin()
+        r = self.c.patch(reverse("usuario", args=["0193b2c4-0000-7000-8000-000000000000"]), {"nombres": "X"}, format="json")
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.json()["codigo"], "no_encontrado")
+
+    def test_sin_sesion_o_sin_modulo_admin_responde_403_y_no_cambia(self):
+        self.assertEqual(self.editar(self.profe, nombres="X").status_code, 403)
+        self.c.force_login(self.profe, backend=BACKEND)
+        self.assertEqual(self.editar(self.profe, nombres="X").status_code, 403)
+        self.profe.refresh_from_db()
+        self.assertEqual(self.profe.nombres, "Persona")
+
+    def test_solo_acepta_patch(self):
+        self.como_admin()
+        for metodo in (self.c.get, self.c.put, self.c.post, self.c.delete):
+            self.assertEqual(metodo(self.url(self.profe), {}, format="json").status_code, 405)

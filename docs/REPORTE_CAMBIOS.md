@@ -2,6 +2,42 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-06 · Editar y dar de baja usuarios desde Administración
+
+Rama `administracion/usuarios-editar-baja`. En la pantalla de Usuarios del SIGD, el **lápiz** ya no dice «todavía no
+está conectada»: abre «Editar usuario» con los datos de la cuenta y un campo nuevo, **Estado** (Activo / Inactivo).
+Al guardar, los cambios van a Django con `PATCH /api/identidad/usuarios/<id>/`.
+
+- **Dar de baja = poner «Inactivo».** La cuenta no se borra: se quedan sus datos y su historial de roles, pero la
+  persona ya no puede entrar. Para reactivarla se vuelve a poner «Activo».
+- **Cambiar el rol** cierra el rol anterior con fecha de ayer y el nuevo empieza hoy, así queda el historial. Si la
+  cuenta ya tiene ese rol, sus roles no se tocan (una cuenta con varios roles no pierde los demás al guardar).
+- **Administración general:** sigue habiendo una sola cuenta activa con ese rol, y ahora además **no se puede quedar
+  sin ninguna**: a la única administración activa no se le puede quitar el rol ni dar de baja («Debe mantenerse una
+  cuenta de administración general activa.»).
+- **Corregir el correo de una cuenta sin activar** le vuelve a mandar el aviso «Tu cuenta está lista» al correo nuevo.
+- Número y correo siguen sin repetirse, pero una cuenta puede conservar los suyos.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/dominio_usuarios.py` | Mensaje `MSJ_ADMINISTRACION_REQUERIDA` |
+| `backend/apps/identidad/repositorios.py` | `actualizar(usuario, rol_nuevo, fecha)` y `hay_cuenta_activa_con_rol(..., excluir=)`, en Django y en memoria (la de memoria ahora guarda el fin de cada rol) |
+| `backend/apps/identidad/servicios.py` | `ServicioUsuarios.editar` y `Edicion` |
+| `backend/apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `EdicionUsuarioSerializer`, `UsuarioDetalleView`, ruta `usuarios/<id>/` |
+| `backend/apps/identidad/tests/` | **Nuevo** `test_editar_usuarios.py` (20 pruebas); más pruebas en `test_api_usuarios.py` y `test_repositorio_usuarios.py` |
+| `modulos/administracion/src/modules/admin/repositorio/cuentas-http.js` | `editar(id, f)` con `PATCH`; la cuenta trae nombres y apellidos por separado |
+| `modulos/administracion/src/modules/admin/usuarios/modelo.js`, `controlador.js`, `vista-dialogos.js`, `app.js` | Diálogo «Editar usuario», revisión local (`revisarEdicion`) y guardado |
+| `modulos/administracion/tests/cuentas-http.spec.mjs`, `usuarios-sigd.spec.mjs` | Pruebas de la edición |
+| `frontend/public/modulos/administracion/administracion.js` | Recompilado con `npm run build:sigd` |
+| `docs/USUARIOS_CONTRATO.md` | Sección «Editar y dar de baja» |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(169 pruebas); módulo `cd modulos/administracion && npm test`. A mano: entra como `administracion@unistmo.example`
+(`Unistmo#2026`), ve a Usuarios, pulsa el lápiz de Luis López, cambia «Estado» a «Inactivo» y guarda: la fila dice
+«Inactivo» y Luis ya no puede iniciar sesión. Vuelve a ponerlo «Activo» y puede entrar otra vez.
+
+---
+
 ## 2026-12-06 · Se entra directo al módulo: adiós a «Elija un módulo»
 
 Rama `login/entrada-directa-modulo` (va después del PR #11). Al iniciar sesión, quien tenía más de un módulo

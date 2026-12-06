@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Iterable, Optional, Protocol
 
 from django.db import IntegrityError, transaction
@@ -31,8 +31,8 @@ class RepositorioUsuarios(Protocol):
         """El rol con ese código si existe y está activo; ``None`` si no."""
         ...
 
-    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool:
-        """¿Alguna cuenta activa tiene ese rol vigente en la fecha?"""
+    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date, excluir: str | None = None) -> bool:
+        """¿Alguna cuenta activa (salvo ``excluir``) tiene ese rol vigente en la fecha?"""
         ...
 
     def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario:
@@ -47,16 +47,29 @@ class RepositorioUsuarios(Protocol):
         """Todas las cuentas (activas o no), por apellidos y nombres, cada una con sus roles vigentes en la fecha."""
         ...
 
+    # Editar y dar de baja (docs/USUARIOS_CONTRATO.md)
+    def actualizar(self, usuario: Usuario, rol_nuevo: Optional[Rol], fecha: date) -> Usuario:
+        """Guarda los datos de la cuenta y, si llega ``rol_nuevo``, cambia su rol, en una sola transacción.
+
+        El cambio de rol cierra las asignaciones vigentes el día anterior a ``fecha`` (las que empiezan en
+        ``fecha`` o después se borran: nunca tuvieron efecto) y abre la nueva desde ``fecha``, sin fin.
+        Si el número o el correo ya son de otra cuenta, lanza ``ReglaNegocio`` con ``campo`` y no guarda nada.
+        """
+        ...
+
 
 # Orden de la lista: por apellidos y nombres; el número desempata.
 _ORDEN_LISTA = ("primer_apellido", "segundo_apellido", "nombres", "numero_empleado")
 
 
 def _error_de_duplicado(repo: "RepositorioUsuarios", usuario: Usuario) -> ReglaNegocio | None:
-    """Qué dato repetido impide guardar la cuenta, o ``None`` si no es un duplicado."""
-    if repo.buscar_por_numero(usuario.numero_empleado):
+    """Qué dato repetido (de OTRA cuenta) impide guardar la cuenta, o ``None`` si no es un duplicado."""
+    def de_otra(encontrada: Optional[Usuario]) -> bool:
+        return encontrada is not None and str(encontrada.pk) != str(usuario.pk)
+
+    if de_otra(repo.buscar_por_numero(usuario.numero_empleado)):
         return ReglaNegocio(MSJ_NUMERO_REPETIDO, campo="numero_empleado")
-    if repo.buscar_por_correo(usuario.correo):
+    if de_otra(repo.buscar_por_correo(usuario.correo)):
         return ReglaNegocio(MSJ_CORREO_REPETIDO, campo="correo")
     return None
 
@@ -86,10 +99,12 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
     def rol_activo(self, codigo: str) -> Optional[Rol]:
         return Rol.objects.filter(codigo=codigo, activo=True).first()
 
-    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date) -> bool:
+    def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date, excluir: str | None = None) -> bool:
         qs = AsignacionRol.objects.filter(
             rol__codigo=codigo, rol__activo=True, usuario__is_active=True, inicio__lte=fecha
         )
+        if excluir is not None:
+            qs = qs.exclude(usuario_id=excluir)
         return qs.filter(Q(fin__isnull=True) | Q(fin__gte=fecha)).exists()
 
     def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario:
@@ -116,13 +131,29 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
             roles.setdefault(str(usuario_id), set()).add(codigo)
         return [(u, sorted(roles.get(str(u.pk), ()))) for u in cuentas]
 
+    def actualizar(self, usuario: Usuario, rol_nuevo: Optional[Rol], fecha: date) -> Usuario:
+        try:
+            with transaction.atomic():
+                usuario.save()
+                if rol_nuevo is not None:
+                    vigentes = AsignacionRol.objects.filter(usuario=usuario).filter(Q(fin__isnull=True) | Q(fin__gte=fecha))
+                    vigentes.filter(inicio__gte=fecha).delete()  # nunca tuvieron efecto
+                    vigentes.update(fin=fecha - timedelta(days=1))
+                    AsignacionRol.objects.create(usuario=usuario, rol=rol_nuevo, inicio=fecha)
+        except IntegrityError:
+            error = _error_de_duplicado(self, usuario)
+            if error is None:
+                raise
+            raise error from None
+        return usuario
+
 
 class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
     """Para pruebas de servicio sin base de datos.
 
     ``roles``: {usuario_id: [códigos]} ya asignados (vigentes desde siempre).
     ``catalogo_roles``: los ``Rol`` que existen (para ``rol_activo``).
-    ``asignaciones``: lista de (usuario_id, código, inicio); se puede revisar desde las pruebas.
+    ``asignaciones``: lista de (usuario_id, código, inicio, fin); se puede revisar desde las pruebas.
     """
 
     def __init__(
@@ -132,8 +163,8 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
         catalogo_roles: Iterable[Rol] = (),
     ):
         super().__init__(iniciales)
-        self.asignaciones: list[tuple[str, str, date]] = [
-            (usuario_id, codigo, date.min) for usuario_id, codigos in (roles or {}).items() for codigo in codigos
+        self.asignaciones: list[tuple[str, str, date, Optional[date]]] = [
+            (usuario_id, codigo, date.min, None) for usuario_id, codigos in (roles or {}).items() for codigo in codigos
         ]
         self._catalogo = {r.codigo: r for r in catalogo_roles}
 
@@ -141,8 +172,12 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
         c = correo.strip().lower()
         return next((u for u in self._datos.values() if u.correo.lower() == c and u.is_active), None)
 
+    @staticmethod
+    def _vigente(inicio, fin, fecha):
+        return inicio <= fecha and (fin is None or fecha <= fin)
+
     def codigos_de_rol_vigentes(self, usuario_id, fecha):
-        return sorted({c for uid, c, inicio in self.asignaciones if uid == usuario_id and inicio <= fecha})
+        return sorted({c for uid, c, ini, fin in self.asignaciones if uid == usuario_id and self._vigente(ini, fin, fecha)})
 
     def guardar_contrasena(self, usuario, password):
         usuario.set_password(password)
@@ -160,10 +195,11 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
         rol = self._catalogo.get(codigo)
         return rol if rol is not None and rol.activo else None
 
-    def hay_cuenta_activa_con_rol(self, codigo, fecha):
+    def hay_cuenta_activa_con_rol(self, codigo, fecha, excluir=None):
         return any(
-            c == codigo and inicio <= fecha and (u := self._datos.get(uid)) is not None and u.is_active
-            for uid, c, inicio in self.asignaciones
+            c == codigo and uid != excluir and self._vigente(ini, fin, fecha)
+            and (u := self._datos.get(uid)) is not None and u.is_active
+            for uid, c, ini, fin in self.asignaciones
         )
 
     def crear_con_rol(self, usuario, rol, inicio):
@@ -172,12 +208,30 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
         if error is not None:
             raise error
         self._datos[usuario.id] = usuario
-        self.asignaciones.append((usuario.id, rol.codigo, inicio))
+        self.asignaciones.append((usuario.id, rol.codigo, inicio, None))
         return usuario
 
     def listar_con_roles(self, fecha):
         cuentas = sorted(self._datos.values(), key=lambda u: tuple(getattr(u, c) for c in _ORDEN_LISTA))
         return [(u, self.codigos_de_rol_vigentes(u.id, fecha)) for u in cuentas]
+
+    def actualizar(self, usuario, rol_nuevo, fecha):
+        # Imita las restricciones UNIQUE y la transacción: si hay duplicado, no cambia nada.
+        error = _error_de_duplicado(self, usuario)
+        if error is not None:
+            raise error
+        self._datos[usuario.id] = usuario
+        if rol_nuevo is not None:
+            nuevas = []
+            for uid, c, ini, fin in self.asignaciones:
+                if uid == usuario.id and (fin is None or fin >= fecha):
+                    if ini >= fecha:
+                        continue  # nunca tuvo efecto
+                    fin = fecha - timedelta(days=1)
+                nuevas.append((uid, c, ini, fin))
+            nuevas.append((usuario.id, rol_nuevo.codigo, fecha, None))
+            self.asignaciones = nuevas
+        return usuario
 
 
 # ---------------------------------------------------------------- desafíos de verificación

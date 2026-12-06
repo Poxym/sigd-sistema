@@ -8,6 +8,7 @@ from .views import (
     ReenviarCodigoView,
     RestablecerView,
     SesionView,
+    UsuarioDetalleView,
     UsuariosView,
 )
 
@@ -25,4 +26,6 @@ urlpatterns = [
     path("recuperacion/restablecer/", RestablecerView.as_view(), name="recuperacion-restablecer"),
     # Alta de usuarios desde Administración (docs/USUARIOS_CONTRATO.md).
     path("usuarios/", UsuariosView.as_view(), name="usuarios"),
+    # Editar y dar de baja una cuenta (PATCH).
+    path("usuarios/<uuid:id>/", UsuarioDetalleView.as_view(), name="usuario"),
 ]
