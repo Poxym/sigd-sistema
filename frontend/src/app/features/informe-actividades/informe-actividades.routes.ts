@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { proveerRepositorio } from '../../core/repositorios/proveer-repositorio';
+import { AvisosService } from './comun/avisos';
 import { rolInformeGuard } from './comun/permisos';
+import { InformeModulo } from './informe-modulo';
 import { InformeHttpRepository } from './data-access/informe.http.repository';
 import { InformeMemoriaRepository } from './data-access/informe.memoria.repository';
 import { InformeRepository } from './data-access/informe.repository';
@@ -15,7 +17,8 @@ const vistaPrevia = () => import('./pages/vista-previa/vista-previa.page').then(
 export default [
   {
     path: '',
-    providers: [proveerRepositorio(InformeRepository, InformeHttpRepository, InformeMemoriaRepository)],
+    component: InformeModulo,
+    providers: [proveerRepositorio(InformeRepository, InformeHttpRepository, InformeMemoriaRepository), AvisosService],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'panel' },
       { path: 'panel', loadComponent: () => import('./pages/panel/panel.page').then((m) => m.PanelPage) },

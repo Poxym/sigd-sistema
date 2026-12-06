@@ -8,10 +8,21 @@ export const SECCIONES: Record<ClaveSeccion, { nombre: string; titulo: string; i
   D: { nombre: 'Tutorías', titulo: 'TUTORÍAS', icono: 'user' },
   E: { nombre: 'Vinculación', titulo: 'VINCULACIÓN', icono: 'briefcase' },
   F: { nombre: 'Difusión de la cultura', titulo: 'DIFUSIÓN DE LA CULTURA', icono: 'book' },
-  G: { nombre: 'Gestión', titulo: 'GESTIÓN', icono: 'calendar' },
+  G: { nombre: 'Gestión', titulo: 'GESTIÓN', icono: 'clipboard-list' },
   H: { nombre: 'Distinciones', titulo: 'DISTINCIONES', icono: 'circle-check' },
-  I: { nombre: 'Promoción al desarrollo', titulo: 'PROMOCIÓN AL DESARROLLO', icono: 'chart-line' },
+  I: { nombre: 'Promoción al desarrollo', titulo: 'PROMOCIÓN AL DESARROLLO', icono: 'chart-bar' },
 };
+
+/** Píldora de estado (PL del prototipo): clase CSS e icono Tabler. */
+export const PILDORA_ESTADO: Record<EstadoDocumento, { clase: string; icono: string }> = {
+  BORRADOR: { clase: 'borrador', icono: 'pencil' },
+  ENVIADO: { clase: 'revision', icono: 'clock' },
+  APROBADO: { clase: 'aprobado', icono: 'circle-check' },
+  DEVUELTO: { clase: 'obs', icono: 'alert-triangle' },
+};
+
+/** Texto de las acciones que llegan en una etapa posterior. */
+export const disponibleEnEtapa = (n: number) => `Disponible en la etapa ${n}.`;
 
 /** Texto del estado del documento (STN del prototipo). */
 export const TEXTO_ESTADO: Record<EstadoDocumento, string> = {
