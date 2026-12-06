@@ -38,7 +38,7 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 | `Login · …` | Iniciar sesión, activar cuenta, recuperar contraseña, códigos por correo y reglas de contraseña (back y front) |
 | `Identidad · …` | Usuario, roles y su vigencia, modelos y datos demo |
 | `Backend · …` | Base común: errores (`ErrorDominio`), repositorio genérico, periodos |
-| `Front · …` | Arranque, interceptor HTTP, sesión, guards, selector de módulos, barra |
+| `Front · …` | Arranque, interceptor HTTP, sesión, guards, barra con el cambio de módulo |
 | `Admin · …` | El módulo Administración (proyecto Vite aparte en `modulos/administracion`) |
 | `Herramientas · …`, `Versión Node · …`, `CI …`, `Docker …` | Scripts, la versión Node que convive en la raíz, CI y Docker |
 
@@ -48,7 +48,7 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 |---|---|---|
 | Acceso: correo + contraseña; código por correo solo para **activar cuenta** y **recuperar contraseña** | ✅ Completo, con pruebas | `backend/apps/identidad/`, `frontend/src/app/features/acceso/`, contrato en `docs/LOGIN_CONTRATO.md` |
 | Sesión, roles y módulos por rol | ✅ | `identidad/servicios.py` (`MODULOS_POR_ROL`), `frontend/src/app/core/sesion/`, `core/modulos/modulos.registry.ts` |
-| Marco común (barra lateral, cabecera, selector de módulos) | ✅ | `frontend/src/app/layout/` |
+| Marco común (barra lateral y cabecera con el cambio de módulo; al entrar se va directo al primer módulo, sin pantalla intermedia) | ✅ | `frontend/src/app/layout/` |
 | Periodos | ✅ API de ejemplo con Django | `backend/apps/estructura/`, pantalla `/admin/periodos-api` |
 | Administración (6 pantallas) | 🟡 Funciona; **las cuentas ya son de Django** (en el SIGD), lo demás todavía **guarda en el navegador (localStorage)** | `modulos/administracion/` (se compila con `npm run build:sigd`), montaje en `features/administracion/integracion/` |
 | Plan, Informe y Reportes | ⚪ Solo rutas con «pendiente» | `features/plan-trabajo/`, `features/informe-actividades/`, `features/reportes/` |
