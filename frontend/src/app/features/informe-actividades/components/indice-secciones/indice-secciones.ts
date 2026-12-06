@@ -18,10 +18,13 @@ export class IndiceSecciones {
   /** El informe con lo capturado en pantalla. */
   readonly informe = input.required<Informe>();
   readonly actual = input.required<ClaveSeccion>();
+  /** Número junto a cada sección. Sin él: las observaciones no atendidas (editor). En la revisión: las nuevas. */
+  readonly cuentas = input<Partial<Record<ClaveSeccion, number>> | null>(null);
   readonly elegir = output<ClaveSeccion>();
 
   protected items = computed(() => {
     const inf = this.informe();
+    const cuentas = this.cuentas();
     return CLAVES_SECCION.map((k) => {
       const e = estadoVisible(inf, k);
       return {
@@ -29,7 +32,7 @@ export class IndiceSecciones {
         nombre: `${k}. ${SECCIONES[k].nombre}`,
         etiqueta: etiquetaSeccion(inf, k),
         falta: e === 'FALTA_DATOS',
-        observaciones: inf.observaciones.filter((o) => !o.atendida_en && o.clave_seccion === k).length,
+        observaciones: cuentas ? (cuentas[k] ?? 0) : inf.observaciones.filter((o) => !o.atendida_en && o.clave_seccion === k).length,
         ...ICONO_ESTADO[e],
       };
     });
