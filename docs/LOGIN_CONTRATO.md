@@ -8,7 +8,7 @@ se anota en el reporte de cambios en lugar de cambiar el contrato por cuenta pro
 | Regla | Valor |
 |---|---|
 | Iniciar sesión | **Correo institucional + contraseña**, sin código. Una cuenta sin activar responde «correo o contraseña incorrectos» |
-| Activar cuenta | Para cuentas dadas de alta **sin contraseña** (`create_user(correo, None, …)`). Paso 1: correo → llega un código. Paso 2: código + contraseña nueva + confirmación → la cuenta queda activa. **No inicia sesión**: después se entra con correo y contraseña |
+| Activar cuenta | Para cuentas dadas de alta **sin contraseña**. Paso 1: correo → llega un código (si Administración ya envió uno vigente, se reutiliza sin invalidarlo). Paso 2: código + contraseña nueva + confirmación → la cuenta queda activa. **No inicia sesión**: después se entra con correo y contraseña |
 | Recuperar contraseña | Paso 1: correo → llega un código. Paso 2: código + contraseña nueva + confirmación |
 | El código | **6 dígitos**, vence a los **15 minutos**, **3 intentos** (al tercero se bloquea) |
 | Reenvío | 60 s después del último envío, máximo 3 por solicitud. Cada reenvío genera un código nuevo y reinicia los 15 min y los 3 intentos |

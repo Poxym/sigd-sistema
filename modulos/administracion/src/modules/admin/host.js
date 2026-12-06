@@ -28,7 +28,7 @@ export const NX = (() => {
 const ICONS = cssIconos;
 let host = null, root = null, box = null, api = null, cb = () => {}, cur_view = 'inicio';
 const VIEWS = ['inicio', 'solicitudes', 'catalogos', 'usuarios', 'periodos', 'bitacora'];
-function build() {
+function build(integraciones) {
   host = document.createElement('div'); host.id = 'nxhost'; root = host.attachShadow({ mode: 'open' });
   root.innerHTML = '<style>' + ICONS + cssAdmin + cssInicio + cssSolicitudes + cssCatalogosPantalla + cssUsuarios + cssPeriodos + cssBitacora + cssAlineacion + cssCatalogos + cssM3 + '</style><div class="nxb" id="nxroot">' + vistaAdmin + '</div>'; box = root.querySelector('.nxb');
   const doc = new Proxy(document, { get(t, k) {
@@ -38,9 +38,9 @@ function build() {
     if (k === 'body') return box; if (k === 'documentElement') return host; if (k === 'activeElement') return root.activeElement || document.activeElement;
     if (k === 'addEventListener') return (ty, f, o) => document.addEventListener(ty, e => { if (host.isConnected) f(e); }, o);
     const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
-  try { api = nxApp(doc); } catch (e) { console.error('NX', e); }
+  try { api = nxApp(doc, integraciones); } catch (e) { console.error('NX', e); }
 }
-function mount(el) { if (!host) build(); el.appendChild(host); if (api) api.navigate(cur_view); cb(); }
+function mount(el, integraciones = {}) { if (!host) build(integraciones); el.appendChild(host); if (api) api.navigate(cur_view); cb(); }
 function go(v) { cur_view = v; if (api) api.navigate(v); window.scrollTo(0, 0); cb(); }
 return { mount, go, views: VIEWS, active: () => cur_view, set onChange(f) { cb = f; } };
 })();

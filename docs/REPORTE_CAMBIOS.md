@@ -2,6 +2,47 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-06 - Guía local sin Docker y verificación previa a push
+
+Se actualizaron las instrucciones para que una persona nueva levante el SIGD en Windows sin Docker, con SQLite,
+el script `backend/run-local.ps1` y Gmail SMTP. Se aclaró que el código llega al destinatario y que la cuenta demo
+301 usa la dirección remitente. También se alinearon el README y los comentarios de `.env.example` con el flujo real.
+
+| Archivo | Cambio |
+|---|---|
+| `docs/PROBAR.md` | Pasos de instalación, `.env`, Python, Node, arranque de ambos servidores y prueba de alta/activación sin Docker |
+| `README.md` | Aclara que sin Docker el código se envía por Gmail SMTP al correo destinatario |
+| `.env.example` | Diferencia la configuración Gmail de `run-local.ps1`, el backend manual y Mailpit |
+
+Verificación: 115 pruebas backend, 46 pruebas Angular y 33 pruebas Node pasaron; 2 Node se omitieron por proveedor
+externo. `makemigrations --check --dry-run` no detectó cambios y `npm run build:sigd` reprodujo el bundle sin
+diferencias. La suite Playwright de Administración no finalizó en este entorno local; no se considera aprobada.
+`.env` y `backend/db.sqlite3` están ignorados por Git. No se hizo commit ni push.
+---
+
+## 2026-12-05 - Alta administrativa conectada a Django y activación por correo
+
+El formulario «Nuevo usuario» integrado con SIGD guarda la cuenta mediante `POST /api/identidad/usuarios/`.
+Al completarse el alta, Django intenta enviar el código de activación con el servicio de correo existente. La
+cuenta permanece sin contraseña utilizable y la persona debe entrar a «Activar cuenta» para validar el código y
+crear su contraseña. Esa pantalla reutiliza el desafío vigente y no invalida el primer correo. Si SMTP falla,
+el desafío fallido se invalida, el alta se conserva y la persona puede solicitar otro código.
+El módulo Vite independiente conserva su comportamiento local. La integración solo cubre altas: edición, bajas,
+importación CSV y los demás datos del módulo aún no se persisten en Django. Los roles institucionales sin una
+equivalencia definida en el backend se rechazan explícitamente.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/api/views.py` | Emite activación al completar el alta; informa el resultado SMTP en `X-Activation-Email-Sent` sin cambiar el JSON ni revertir el registro |
+| `backend/apps/identidad/servicios.py`, `repositorios.py` | Reutiliza el desafío vigente y descarta desafíos cuyo envío SMTP falló |
+| `frontend/src/app/features/administracion/integracion/modulo-administracion.ts` | Conecta el alta con Django por `HttpClient`, conservando sesión y CSRF |
+| `modulos/administracion/src/modules/admin/` | Permite al host inyectar la integración y guarda localmente solo tras el alta en backend |
+| `frontend/public/modulos/administracion/administracion.js` | Bundle integrado actualizado |
+| `docs/USUARIOS_CONTRATO.md` | Documenta activación, respuesta SMTP y equivalencias pendientes |
+
+Verificación: `npm run build:sigd` y `npm run build` completaron correctamente. No se ejecutaron pruebas.
+---
+
 ## 2026-12-05 - Activacion de cuentas por Gmail SMTP
 
 La pantalla "Activar cuenta" y sus endpoints ya implementaban el envio y la validacion del codigo. Se dejo Docker Compose
@@ -12,6 +53,8 @@ predeterminado. El correo ingresado debe ser el mismo que Administracion registr
 |---|---|
 | `docker-compose.yml`, `.env.example` | Variables SMTP configurables; Mailpit se conserva por defecto |
 | `backend/run-local.ps1`, `backend/preparar_demo_activacion.py` | Carga la configuracion local y prepara la cuenta demo con el correo Gmail remitente |
+| `backend/apps/identidad/correo.py`, `backend/apps/identidad/templates/identidad/codigo_verificacion.html` | Correo HTML de marca con alternativa de texto plano |
+| `backend/apps/identidad/servicios.py` | Envia el mensaje multipart de texto y HTML |
 | `docs/LOGIN_CONTRATO.md` | Instrucciones de configuracion Gmail SMTP para activacion y recuperacion |
 
 Se corrigio la carga de contrasenas de aplicacion con espacios, se valido el login SMTP con Gmail y se confirmo la entrega del codigo desde el frontend local. El backend necesita permiso de red saliente hacia Gmail SMTP.

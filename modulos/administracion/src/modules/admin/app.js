@@ -17,8 +17,9 @@ import { nxFormulario } from './formulario/index.js';
 import { empty } from '../../shared/tabla.js';
 
 /* Aplicación del módulo. Recibe un `document` propio que apunta a su Shadow DOM, así no choca con el marco. */
-export function nxApp(document) {
+export function nxApp(document, integraciones) {
 'use strict';
+integraciones = integraciones || {};
 const { labelRoles, types, v39TypeCatalog, capabilities, v41SeedOptions, v41FormatPlan, v41FormatReport } = NXD;
 const $=id=>document.getElementById(id);
 const repo = crearRepositorio(crearAlmacenLocal());
@@ -58,7 +59,7 @@ const inicio=()=>inicioUI||(inicioUI=nxInicio({$,esc,stateTag,fechaDMA,hoyLocal,
 function irConFiltro(v,estado){if(v==='solicitudes'){$('requestSearch').value='';$('requestFilter').value=estado||'all'}else if(v==='usuarios'){$('userSearch').value='';$('userRole').value='all';$('userStatus').value=estado||'all'}navigate(v)}
 /* Usuarios y permisos: ver usuarios/index.js */
 let usuariosUI=null;
-const usuarios=()=>usuariosUI||(usuariosUI=nxUsuarios({$,esc,includes,stateTag,empty,document,repo,getModal:()=>({action:modalAction,item:modalItem}),labelRoles,capabilities,notify,render:()=>render(),input,select,openDialog:(...a)=>openDialog(...a),setModal:(accion,id)=>{modalAction=accion;modalItem=id},hoyLocal}));
+const usuarios=()=>usuariosUI||(usuariosUI=nxUsuarios({$,esc,includes,stateTag,empty,document,repo,getModal:()=>({action:modalAction,item:modalItem}),labelRoles,capabilities,notify,render:()=>render(),input,select,openDialog:(...a)=>openDialog(...a),setModal:(accion,id)=>{modalAction=accion;modalItem=id},hoyLocal,crearUsuarioBackend:integraciones.crearUsuarioBackend}));
 function renderUsers(){usuarios().render()}
 function renderAudit(){bitacora().render()}
 function openDialog(title,eyebrow,html,button='Guardar'){ $('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('submitModal').textContent=button;$('submitModal').classList.remove('hidden');$('cancelModal').textContent='Cancelar';$('editor').showModal();setTimeout(()=>$('modalContent').querySelector('input,select,textarea,button')?.focus(),30);

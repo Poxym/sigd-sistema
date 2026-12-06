@@ -197,6 +197,13 @@ class ServicioAcceso:
         usuario = self.usuarios.buscar_por_correo_activo(correo) if correo else None
         if usuario is not None and usuario.has_usable_password():
             usuario = None  # ya activada: para entrar se usa el acceso o «¿Olvidaste tu contraseña?»
+        if usuario is not None:
+            # Si Administración ya envió el código, la pantalla «Activar cuenta» reutiliza
+            # ese desafío: no invalida el mensaje que acaba de recibir la persona.
+            desafio = self.desafios.buscar_ultimo_abierto(usuario.id, Proposito.ACTIVACION)
+            if (desafio is not None and not desafio.bloqueado and desafio.intentos_restantes > 0
+                    and self.reloj() < desafio.expira_en):
+                return self._emitido(desafio)
         return self._emitir(Proposito.ACTIVACION, correo, usuario)
 
     def activar_cuenta(self, desafio_id: str, codigo: str, password: str) -> None:
@@ -242,7 +249,14 @@ class ServicioAcceso:
         )
         codigo = self._preparar(desafio, ahora, usuario)
         self.desafios.guardar(desafio)
-        self._enviar(desafio, usuario, codigo)
+        try:
+            self._enviar(desafio, usuario, codigo)
+        except Exception:
+            # No dejar vigente un desafío cuyo código no llegó al correo; la siguiente
+            # solicitud podrá generar y enviar uno nuevo.
+            desafio.usado_en = ahora
+            self.desafios.guardar(desafio)
+            raise
         return self._emitido(desafio)
 
     def _preparar(self, desafio: DesafioVerificacion, ahora: datetime, usuario: Usuario | None) -> str:
@@ -259,9 +273,9 @@ class ServicioAcceso:
     def _enviar(self, desafio: DesafioVerificacion, usuario: Usuario | None, codigo: str) -> None:
         if usuario is None:
             return
-        asunto, cuerpo = redactar_codigo(desafio.proposito, codigo, usuario.nombres)
+        asunto, cuerpo, cuerpo_html = redactar_codigo(desafio.proposito, codigo, usuario.nombres)
         # Si el correo no sale, que se note: el usuario no recibiría su código.
-        send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo])
+        send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo], html_message=cuerpo_html)
 
     def _abierto(self, desafio_id: str, proposito: str | None = None) -> DesafioVerificacion:
         desafio = self.desafios.buscar(str(desafio_id or ""))

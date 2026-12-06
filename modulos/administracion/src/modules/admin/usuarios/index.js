@@ -18,14 +18,14 @@ import { crearControladorUsuarios } from './controlador.js';
 
 export function nxUsuarios(env) {
   const { $, esc, includes, stateTag, empty, repo, labelRoles, document, input, select, openDialog, getModal, setModal,
-    notify, render, hoyLocal, capabilities } = env;
+    notify, render, hoyLocal, capabilities, crearUsuarioBackend } = env;
   const modelo = crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capabilities });
   const vista = crearVistaUsuarios({ $, esc, stateTag, empty, document });
   const datos = { adscripcionesDisponibles: modelo.adscripcionesDisponibles, categoriasDisponibles: modelo.categoriasDisponibles,
     carrerasDisponibles: modelo.carrerasDisponibles, esAcademico: modelo.esAcademico };
   const dialogos = crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, labelRoles, document, hoyLocal, datos });
   const vistaPermisos = crearVistaPermisos({ $, esc, labelRoles, capabilities });
-  const controlador = crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo: render });
+  const controlador = crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo: render, crearUsuarioBackend });
 
   return { render: controlador.render, init: controlador.init, abrir: controlador.abrir, renderPermisos: controlador.renderPermisos,
     guardar: controlador.guardar };

@@ -1,6 +1,9 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { SesionService } from '../../../core/sesion/sesion.service';
+import { API } from '../../../core/http/api';
 
 /**
  * Integración del módulo Administración (proyecto propio en modulos/administracion).
@@ -10,15 +13,16 @@ import { SesionService } from '../../../core/sesion/sesion.service';
  *   - cada ruta del menú lateral llama a NX.go(<vista>);
  *   - si el módulo cambia de vista por dentro (p. ej. una cifra de Inicio abre Solicitudes),
  *     se actualiza la URL para que el menú lateral marque la opción correcta.
- * Sus datos viven por ahora en el navegador (su repositorio, ADR-006); conectarlo a la API
- * se hace cambiando su adaptador de almacenamiento, no este componente.
+ * El alta de usuarios usa la API Django para crear la cuenta y emitir su correo de activación;
+ * las demás pantallas del módulo conservan por ahora su repositorio local (ADR-006).
  */
 interface NxApi {
-  mount(el: HTMLElement): void;
+  mount(el: HTMLElement, integraciones?: { crearUsuarioBackend?: (formulario: Record<string, string>) => Promise<UsuarioCreado> }): void;
   go(vista: string): void;
   active(): string;
   views: string[];
 }
+interface UsuarioCreado { id: string; activacion_enviada: boolean }
 declare global {
   interface Window { SigdAdministracion?: { NX: NxApi } }
 }
@@ -53,6 +57,7 @@ export class ModuloAdministracion implements OnDestroy {
   vista = input.required<string>();
   private anfitrion = viewChild.required<ElementRef<HTMLElement>>('anfitrion');
   private router = inject(Router);
+  private http = inject(HttpClient);
   private sesion = inject(SesionService);
   protected error = signal<string | null>(null);
   private nx: NxApi | null = null;
@@ -65,13 +70,45 @@ export class ModuloAdministracion implements OnDestroy {
       cargarModulo()
         .then((nx) => {
           this.nx = nx;
-          if (!el.firstChild) { nx.mount(el); this.vigilarNavegacionInterna(el); }
+          if (!el.firstChild) {
+            nx.mount(el, { crearUsuarioBackend: (f) => this.crearUsuarioBackend(f) });
+            this.vigilarNavegacionInterna(el);
+          }
           if (nx.active() !== vista) nx.go(vista);
           // Inicio cuenta los accesos: se le avisa ya que está montado y escuchando.
           this.sesion.avisarInicioDeSesion();
         })
         .catch((e: Error) => this.error.set(e.message));
     });
+  }
+
+  /** Persiste el alta en Django. Angular añade la cabecera CSRF y conserva la cookie de sesión. */
+  private async crearUsuarioBackend(f: Record<string, string>): Promise<UsuarioCreado> {
+    const roles: Record<string, string> = {
+      'Docente': 'DOCENTE',
+      'Jefe de carrera': 'JEFE_CARRERA',
+      'Rectoría': 'RECTORIA',
+      'Vicerrectoría': 'VICERRECTORIA',
+      'Administrador general': 'ADMINISTRADOR',
+    };
+    const rol = roles[f['role']];
+    if (!rol) throw new Error(`El rol «${f['role']}» aún no tiene equivalencia configurada en el backend.`);
+    try {
+      const respuesta = await firstValueFrom(this.http.post<{ id: string }>(`${API}/identidad/usuarios/`, {
+        numero_empleado: f['num']?.trim(),
+        nombres: f['name']?.trim(),
+        primer_apellido: '',
+        segundo_apellido: '',
+        correo: f['mail']?.trim(),
+        rol,
+      }, { observe: 'response' }));
+      if (!respuesta.body) throw new Error('El backend creó la cuenta, pero no devolvió sus datos.');
+      return { id: respuesta.body.id, activacion_enviada: respuesta.headers.get('X-Activation-Email-Sent') === 'true' };
+    } catch (error) {
+      const respuesta = error as HttpErrorResponse;
+      const mensaje = respuesta.error?.mensaje || respuesta.error?.detail;
+      throw new Error(mensaje || 'No se pudo crear la cuenta. Revisa tu sesión y vuelve a intentarlo.');
+    }
   }
 
   /** Si el módulo cambia de vista por su cuenta, la URL lo sigue (sin recargar nada). */

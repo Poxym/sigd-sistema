@@ -120,13 +120,13 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
   }
 
   // Paso 9 (antes la rama «user» de la función base) · Guardar la cuenta (sin avisos: los da el paso 6).
-  function guardarCuenta(f, modalItem) {
+  function guardarCuenta(f, modalItem, idBackend) {
   // El número se guarda sin espacios alrededor, igual que se revisó (fix/usuarios-numero-empleado).
   // Se cambia f mismo porque los pasos 10 y 11 lo usan para encontrar la cuenta nueva.
   f.num=String(f.num||'').trim();
   // Aquí se revisaban otra vez la adscripción del catálogo y el número repetido, con las mismas listas y
   // condiciones que el paso 6 (revisar), que corre antes: nunca se alcanzaban (refactor/revisiones-inalcanzables).
-  let u=cuentas().find(x=>x.id===modalItem);if(u){let old=u.role;repo.usuarios.actualizar(u.id,f,['movementDate','movementReason']);/* fix/usuarios-campos-movimiento: solo sirven para los historiales, como en Catálogos */if(old!==f.role){repo.usuarios.anotarCambioDeRol(u.id,`${old} → ${f.role} · ${new Date().toLocaleDateString('es-MX')}`)}audit('Usuario','Actualización de '+u.name,old,f.role)}else{repo.usuarios.agregar({...f,id:idOf(cuentas()),history:['Alta de usuario · '+new Date().toLocaleDateString('es-MX')]});audit('Usuario','Alta de cuenta '+f.name)}
+  let u=cuentas().find(x=>x.id===modalItem);if(u){let old=u.role;repo.usuarios.actualizar(u.id,f,['movementDate','movementReason']);/* fix/usuarios-campos-movimiento: solo sirven para los historiales, como en Catálogos */if(old!==f.role){repo.usuarios.anotarCambioDeRol(u.id,`${old} → ${f.role} · ${new Date().toLocaleDateString('es-MX')}`)}audit('Usuario','Actualización de '+u.name,old,f.role)}else{repo.usuarios.agregar({...f,id:idBackend||idOf(cuentas()),history:['Alta de usuario · '+new Date().toLocaleDateString('es-MX')]});audit('Usuario','Alta de cuenta '+f.name)}
   return null;
   }
 

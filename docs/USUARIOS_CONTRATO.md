@@ -14,7 +14,7 @@ Rama: `administracion/usuarios-api`. Sigue el mismo patrón de capas que `apps/e
 | La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Adscripción (campus), carrera y categoría docente: dependen de `estructura` y `docentes`, que aún no tienen esas tablas |
 | Solo quien tiene acceso al módulo `admin` | Bitácora del alta: la app `bitacora` está pendiente |
 | | Importación por CSV |
-| | Conectar la pantalla de `modulos/administracion` (cambiar `almacen-local.js` por un adaptador HTTP) |
+| Alta desde la pantalla integrada de `modulos/administracion`, conectada a `POST /api/identidad/usuarios/` | Listar, editar, dar de baja (`GET`, `PATCH`, `DELETE`) |
 
 ## Reglas de negocio
 
@@ -31,7 +31,7 @@ pasadas al servidor, que es quien decide.
 | Administración única | No se puede dar de alta una cuenta con rol `ADMINISTRADOR` si ya hay **otra cuenta activa** con ese rol vigente |
 | Estado inicial | Activa (`is_active = true`) y **sin contraseña utilizable** (`set_unusable_password()`): no puede entrar hasta activarla |
 | Atomicidad | La cuenta y su asignación de rol se guardan en la **misma transacción**: o quedan las dos o ninguna |
-| Correo de bienvenida | **No** se envía. La persona entra a «Activar mi cuenta» con su correo y recibe ahí el código |
+| Activación | Al crear una cuenta desde la pantalla integrada se intenta enviar el código de activación. La cuenta sigue sin contraseña; la persona debe ir a «Activar cuenta», escribir su correo, validar el código y elegir su contraseña. La pantalla reutiliza el desafío vigente para que no se invalide ese correo. Si el correo falla, el alta se conserva y la persona puede pedir otro código desde esa pantalla |
 
 Orden de las revisiones (la primera que falle es la que se responde): número → correo → rol → administración única.
 
@@ -141,16 +141,18 @@ Nunca incluye la contraseña ni su hash.
 ```
 
 `pendiente_activacion` es `true` mientras la cuenta no tenga contraseña utilizable.
+La cabecera `X-Activation-Email-Sent` (`true` o `false`) indica si SMTP aceptó el mensaje. Si es `false`, la cuenta
+igualmente se creó sin contraseña y la persona puede solicitar un código desde «Activar cuenta».
 
-## Correspondencia con el módulo de Administración (para cuando se conecte)
+## Correspondencia con el módulo integrado de Administración
 
-El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá que traducir:
+El formulario conectado traduce los campos del módulo a la API así:
 
 | Módulo (`localStorage`) | API |
 |---|---|
 | `id` numérico | `id` texto (UUID v7) |
 | `num` | `numero_empleado` |
-| `name` (nombre completo en un solo campo) | `nombres`, `primer_apellido`, `segundo_apellido` |
+| `name` (nombre completo en un solo campo) | `nombres` (el formulario integrado conserva el nombre completo en este campo), apellidos vacíos |
 | `mail` | `correo` |
 | `role` (etiqueta, p. ej. «Docente») | `rol` (código, p. ej. `DOCENTE`) |
 | `status` «Activo» / «Inactivo» | `activo` (en el alta siempre `true`) |
@@ -159,7 +161,8 @@ El módulo guarda hoy otra forma de cuenta. Al escribir su adaptador HTTP habrá
 ## Pendientes de decidir (no bloquean esta versión)
 
 - **Etiquetas sin código de rol.** «Secretaría de Rectoría», «Secretaría de Vicerrectoría» y «Representante de
-  distinciones» existen en el módulo, pero no en `MODULOS_POR_ROL`. Falta acordar su código y qué módulos ven.
+  distinciones» existen en el módulo, pero no tienen una equivalencia acordada con los roles del backend. El alta
+  integrada las rechaza hasta definir sus códigos y módulos.
 - **Dos administradores en los datos demo.** `sembrar_demo` crea `administracion@` y `coordinacion.sigd@`, ambas con
   `ADMINISTRADOR`. La regla de administración única solo se revisa al dar de alta; no corrige datos que ya existen.
 - **Dominio del correo.** Hoy no se exige que sea del dominio institucional. Si se quiere, va en el servicio.

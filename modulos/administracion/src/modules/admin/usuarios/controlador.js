@@ -8,7 +8,7 @@
    - Diálogo y guardado: abre el diálogo (setModal antes de abrirlo) y guarda con el mismo orden de antes
      (usuarios/guardar.js): avisos, guardado, cierre del diálogo, repintado e historiales (pasos 10 y 11).
    Sin reglas de negocio ni acceso a datos. */
-export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo }) {
+export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo, crearUsuarioBackend }) {
   let rolElegido;
 
   // ───── Lista ─────
@@ -51,7 +51,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   }
 
   // ───── Guardado (lo llama formulario/index.js con la acción 'user') ─────
-  function guardar(f) {
+  async function guardar(f) {
     const modalItem = getModal().item;
     // Paso 1 · Categoría y carrera de docentes; motivo del cambio de carrera.
     let aviso = modelo.revisarDocente(f, modalItem); if (aviso) { notify(aviso); return }
@@ -61,9 +61,22 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     const antes = modelo.anotar(modalItem);
     // Pasos 6 y 7 · Administración general, número, correo, adscripción, vigencia y motivo.
     aviso = modelo.revisar(f, modalItem); if (aviso) { notify(aviso); return }
+    let usuarioBackend = null;
+    // En SIGD, la API es la fuente persistente del alta. El módulo conserva el modo local
+    // cuando se ejecuta de forma independiente, como en su entorno de diseño.
+    if (!modalItem && crearUsuarioBackend) {
+      if (f.status !== 'Activo') { notify('El backend solo permite dar de alta cuentas activas; cambia el estado a Activo'); return }
+      try { usuarioBackend = await crearUsuarioBackend(f); }
+      catch (err) { notify(err?.message || 'No se pudo crear la cuenta en el backend'); return }
+    }
     // Paso 9 · Guardar la cuenta (ya no tiene avisos: los da el paso 6).
-    modelo.guardarCuenta(f, modalItem);
-    notify('Usuario guardado correctamente'); dialogos.cerrarDialogo(); renderTodo();
+    modelo.guardarCuenta(f, modalItem, usuarioBackend?.id);
+    if (usuarioBackend) {
+      notify(usuarioBackend.activacion_enviada
+        ? 'Cuenta creada. Se envió el código; la persona debe activar su cuenta y crear su contraseña.'
+        : 'Cuenta creada, pero no se pudo enviar el código. La persona puede solicitarlo desde «Activar cuenta».');
+    } else notify('Usuario guardado correctamente');
+    dialogos.cerrarDialogo(); renderTodo();
     // Pasos 10 y 11 · Historiales de adscripción y de carrera, y la base se guarda una vez.
     // Antes corrían «si la bitácora creció» y guardaban la base hasta tres veces; el paso 9 siempre la hace crecer.
     modelo.historialAdscripcion(f, antes);
