@@ -4,6 +4,49 @@ Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
 ---
 
+## 2026-12-06 · Informe de Actividades, etapa 1: pantallas visibles (frontend)
+
+Rama `informe/frontend`, un commit por pantalla. Las cinco pantallas del módulo Informe ya se ven como en el
+prototipo v3, con los estilos del marco y los datos de ejemplo en memoria. Se cambió el orden de las etapas que
+faltan (tabla en [`docs/INFORME_CONTRATO.md`](INFORME_CONTRATO.md)): 2 acciones del docente, 3 acciones de
+Jefatura, 4 evidencias y PDF, 5 cierre.
+
+**Qué se ve ahora:**
+- **Panel del docente** («Panel de control» de Ana, Luis y Diana): periodo activo, fecha límite, estado,
+  «Mis informes» con sus acciones y alertas. Funcionan Nuevo informe, Editar, Eliminar borrador y Consultar.
+- **Editor** («Mi informe»): progreso, índice A–I, Anterior/Siguiente y pestañas por apartado. A calcula
+  reprobados y porcentaje y pide justificación desde 30 %. B tiene proyectos, artículos y sus apartados. C–I se
+  dibujan desde el catálogo. Las observaciones de Jefatura van en una columna al lado. Funcionan Guardar
+  borrador, Guardar sección (con el mensaje de la regla si falta algo), Sin actividad, agregar y quitar cursos,
+  registros, proyectos y artículos, y Marcar observaciones como atendidas.
+- **Revisión del jefe** (`/informe/revision/:id`): las secciones en tablas de solo lectura, con la reprobación
+  en rojo y la justificación. Se navega por secciones y se abre la vista previa.
+- **Panel de Jefatura**: contadores, pendientes y revisados. Coordinación lo ve en «Panel de control» y Luis en
+  «Revisión de informes». «Revisar» abre la revisión.
+- **Vista previa**: hoja con escudo, datos generales, secciones A–I, evidencias anexas y firmas. Se puede imprimir.
+- Lo que llega después muestra el aviso «Disponible en la etapa N»: enviar a revisión (2), agregar
+  observaciones, devolver y aprobar (3), evidencias y PDF (4).
+- Diferencia con el prototipo: el índice A–I va dentro de la página, porque el menú lateral es del marco común.
+
+**Archivos:** solo dentro de `frontend/src/app/features/informe-actividades/`:
+- nuevos: `informe-modulo.*`, `comun/` (`avisos`, `fechas`, `presentacion`, `editor`, `bloques`, `_campos.scss`,
+  `_disposicion.scss`) y `components/` (paneles, secciones del editor, índice, pestañas, observaciones,
+  contenido de solo lectura, píldora y aviso);
+- reescritas: las páginas `panel`, `mi-informe`, `revision`, `revision-lista` y `vista-previa`;
+- se quitó `components/en-construccion`.
+
+Además, en `docs/` se actualizaron `INFORME_CONTRATO.md` (etapas, piezas y pruebas) y este reporte.
+
+**Cómo se prueba:**
+- `cd frontend && npm test` (118 pruebas) y `npm run build` sin avisos.
+- Con `npm run start:demo`:
+  - **Ana:** panel → «Editar» → observaciones a la derecha.
+  - **Luis:** «Mi informe» (avance 8 de 9) → «Revisión de informes» → «Revisar» el de Laura → «Vista previa».
+  - **Coordinación:** el panel de Jefatura.
+  - **Diana:** primero se activa con el código `246810` y luego usa «Nuevo informe».
+
+---
+
 ## 2026-12-06 · Informe de Actividades, etapa 0: modelos, contrato y datos de ejemplo (frontend)
 
 Rama `informe/frontend`. Primera etapa de la migración del módulo Informe desde el prototipo v3. Todavía **no hay

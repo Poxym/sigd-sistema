@@ -21,6 +21,19 @@ Código del frontend: `frontend/src/app/features/informe-actividades/`.
 | Implementación HTTP (los endpoints de abajo) | `data-access/informe.http.repository.ts` |
 | Implementación en memoria (mismas reglas) | `data-access/informe.memoria.repository.ts`, `informe.memoria.datos.ts`, `catalogo.memoria.ts` |
 | Reglas de negocio | `comun/reglas.ts` |
+| Contenido de solo lectura (revisión, vista previa y PDF) | `comun/bloques.ts` |
+| Ayudantes del editor (etiquetas, pestañas, financiamiento) | `comun/editor.ts` |
+
+### Etapas del frontend
+
+| Etapa | Qué entra | Estado |
+|---|---|---|
+| 0 | Modelos, contrato, repositorio en memoria, reglas y rutas | ✅ |
+| 1 | Pantallas visibles fieles al prototipo v3: panel del docente, editor A–I, revisión del jefe, panel de Jefatura y vista previa. Solo se conecta lo que el repositorio ya resuelve; lo demás avisa «Disponible en la etapa N» | ✅ |
+| 2 | Acciones y validaciones del docente: enviar a revisión con su lista de verificación y campos marcados en rojo | Pendiente |
+| 3 | Acciones de Jefatura: agregar y quitar observaciones, devolver y aprobar | Pendiente |
+| 4 | Evidencias PDF (subir, ver anexos) y descarga del PDF | Pendiente |
+| 5 | Cierre y PR | Pendiente |
 
 ## Estados
 
@@ -262,7 +275,7 @@ con guion bajo. Las fechas con hora terminan en `_en`, como `creado_en` en `apps
 - `review_visits`: Node exige visitar todas las secciones antes de aprobar; el prototipo v3 no lo exige. Decidir.
 - Concurrencia optimista con `documents.version` → 409 `conflicto_version`.
 - Al enviar, crear `document_versions` (`event` enviado, contenido congelado y `digest`).
-- Generación del PDF en el servidor (hoy lo hace el frontend con `ExportadorInforme`, etapa 6).
+- Generación del PDF en el servidor (lo hará el frontend en la etapa 4).
 
 ## Datos de demostración (`npm run start:demo`)
 
@@ -273,8 +286,12 @@ con guion bajo. Las fechas con hora terminan en `_en`, como `creado_en` en `apps
 | `diana.cruz@…` (docente) | **Sin informe**, para probar «Nuevo informe». Primero se activa la cuenta con el código `246810` |
 | `coordinacion.sigd@…` (admin + jefe) | Solo la parte de Jefatura |
 
-Los datos viven en memoria mientras la app esté abierta. Se puede entrar como Ana, enviar, salir y revisar como
-Luis. Al recargar la página vuelven a los de ejemplo.
+Los datos viven en memoria mientras la app esté abierta. Cuando se conecten el envío (etapa 2) y la revisión
+(etapa 3), se podrá entrar como Ana, enviar, salir y revisar como Luis. Al recargar la página vuelven a los de ejemplo.
+
+En la etapa 1, Luis abre su panel de docente en «Panel de control» y su Jefatura en «Revisión de informes».
+El índice A–I del editor y de la revisión va dentro de la página: en el prototipo vive en el menú lateral del
+SIGD, que es del marco común.
 
 ## Pruebas del frontend
 
@@ -284,3 +301,10 @@ Luis. Al recargar la página vuelven a los de ejemplo.
 | `data-access/informe.memoria.repository.spec.ts` | Datos de Ana, Luis y Diana; crear, eliminar, guardar, confirmar, evidencias, permisos; flujo devuelto → enviado → devuelto y aprobación |
 | `data-access/catalogo.memoria.spec.ts` | El catálogo coincide con `G` del prototipo (apartados, campos, tipos y opciones) |
 | `comun/permisos.spec.ts` | Guard por rol de `mi-informe` y `revision` |
+| `comun/bloques.spec.ts` | Tablas de solo lectura: reprobación marcada, justificación, opciones por su etiqueta, fechas, proyectos, artículos y evidencias |
+| `comun/editor.spec.ts`, `comun/fechas.spec.ts`, `comun/presentacion.spec.ts` | Etiquetas del índice, sección inicial, pestañas, financiamiento, fechas, acciones y alertas del panel |
+| `components/panel-docente/panel-docente.spec.ts` | Ana (3 informes y alertas) y Luis (borrador) |
+| `components/panel-jefatura/panel-jefatura.spec.ts` | Luis (2 pendientes, 3 revisados), «Revisar» y «Consultar» |
+| `pages/mi-informe/mi-informe.page.spec.ts` | Luis (avance 8/9, A con 2 cursos), apartados de B, guardar y «Sin actividad», observaciones de Ana |
+| `pages/revision/revision.page.spec.ts` | Revisión del informe de Laura, navegación y solo consulta de un revisado |
+| `pages/vista-previa/vista-previa.page.spec.ts` | Vista previa del docente y de Jefatura, volver y PDF pendiente |
