@@ -2,6 +2,54 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-06 · Activación por correo: trabajo del PR #9 sobre la pantalla de usuarios, con correcciones
+
+Rama `login/activacion-correo`. Toma el trabajo de Andréz Talin (PR #9, `feature/activacion-gmail-smtp`: SMTP por
+`.env`, correo HTML, `run-local.ps1`, guía local; sus entradas siguen abajo) y lo pone encima de la pantalla de
+usuarios (PR #10). Al revisarlo se encontraron cuatro cosas, y se corrigen aquí:
+
+- **«Activar mi cuenta» dejaba saber qué cuentas estaban pendientes y permitía bloquearlas.** Si ya había un código
+  vigente, la pantalla devolvía ese mismo desafío, con sus fechas de cuando se creó. Un correo que no existe recibe
+  fechas nuevas, así que se notaba la diferencia; y con el id del desafío, un extraño podía gastar los 3 intentos
+  del código que le llegó a la persona. Ahora **cada solicitud crea un desafío nuevo** (como antes del PR #9).
+- **El alta ya no manda un código, manda un aviso.** Mandar el código al dar de alta solo funcionaba gracias a la
+  reutilización anterior. Ahora llega «SIGD · Tu cuenta está lista», con el enlace a «Activar mi cuenta» y **sin
+  código**; el código llega cuando la persona lo pide en esa pantalla. Son dos correos, pero ninguno se puede usar
+  en contra de nadie. El enlace sale de `SIGD_URL_FRONTEND` (por defecto `http://localhost:4200`).
+- **El alta pasa por la pantalla que ya existía.** El PR #9 hacía el `POST` desde Angular, con el nombre en un solo
+  campo y los apellidos vacíos. Se quedó el adaptador del módulo (`cuentas-http.js`, PR #10); la respuesta 201 trae
+  `invitacion_enviada` (en lugar de la cabecera `X-Activation-Email-Sent`) y la pantalla avisa si el correo no salió.
+- **Si el servidor de correo falla**, «Activar mi cuenta» y «Reenviar» responden 503 `correo_no_enviado` con un
+  mensaje claro (antes, error 500 genérico). El desafío se cierra, como ya hacía el PR #9.
+
+Además: el correo HTML se separó en una base común (`correo_base.html`) para el código y la invitación; se quitó
+`backend/preparar_demo_activacion.py`, que cambiaba el correo de la cuenta demo 301 por el de quien envía (ya no
+hace falta: se da de alta una cuenta propia); y `PROBAR.md` explica cómo usar Gmail también con Docker.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/servicios.py` | `solicitar_activacion` sin reutilizar; `_enviar` responde `CorreoNoEnviado`; **nuevo** `ServicioUsuarios.invitar` |
+| `backend/apps/identidad/dominio_acceso.py` | **Nuevo** `CorreoNoEnviado` (503) |
+| `backend/apps/identidad/repositorios.py` | Se quitó `buscar_ultimo_abierto` (ya no se usa) |
+| `backend/apps/identidad/correo.py`, `templates/identidad/` | **Nuevos** `redactar_invitacion`, `correo_base.html`, `invitacion.html`; el del código extiende la base |
+| `backend/apps/identidad/api/views.py` | El alta llama a `invitar` y responde `invitacion_enviada` |
+| `backend/config/settings/base.py`, `.env.example` | `SIGD_URL_FRONTEND`; comentarios de Gmail con Docker |
+| `backend/run-local.ps1`; **borrado** `backend/preparar_demo_activacion.py` | Ya no cambia la cuenta demo |
+| `modulos/administracion/src/.../cuentas-http.js`, `usuarios/controlador.js`, `app.js` | Lee `invitacion_enviada` y avisa; texto de ayuda del alta |
+| `frontend/public/modulos/administracion/administracion.js` | Compilado nuevo (`npm run build:sigd`) |
+| `docs/LOGIN_CONTRATO.md`, `docs/USUARIOS_CONTRATO.md`, `docs/PROBAR.md`, `docs/GUIA_LOCAL_SIGD.html` y `.pdf` | Flujo de dos correos, `correo_no_enviado`, Gmail con Docker |
+
+**Cómo se prueba:**
+- Backend: **135/135** contra PostgreSQL (eran 125). Las 10 nuevas fallaron antes del cambio; entre ellas, que dos
+  solicitudes den desafíos distintos y que la respuesta con un código pendiente sea igual a la de un correo que no
+  existe.
+- Módulo de Administración: `npm test` (44 pruebas; dos de ellas revisan ahora el aviso de invitación). Sabotaje: si el controlador muestra siempre el aviso de éxito,
+  `usuarios-sigd.spec.mjs` falla.
+- A mano: Gmail en `.env` (`PROBAR.md`), dar de alta una cuenta propia, recibir el aviso, pedir el código en
+  «Activar mi cuenta» y entrar.
+
+---
+
 ## 2026-12-06 - Guía local sin Docker y verificación previa a push
 
 Se actualizaron las instrucciones para que una persona nueva levante el SIGD en Windows sin Docker, con SQLite,
@@ -18,6 +66,7 @@ Verificación: 115 pruebas backend, 46 pruebas Angular y 33 pruebas Node pasaron
 externo. `makemigrations --check --dry-run` no detectó cambios y `npm run build:sigd` reprodujo el bundle sin
 diferencias. La suite Playwright de Administración no finalizó en este entorno local; no se considera aprobada.
 `.env` y `backend/db.sqlite3` están ignorados por Git. No se hizo commit ni push.
+
 ---
 
 ## 2026-12-05 - Alta administrativa conectada a Django y activación por correo

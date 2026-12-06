@@ -10,14 +10,16 @@ El código de 6 dígitos (15 minutos, 3 intentos) solo se usa para **activar una
 | `luis.lopez@unistmo.example` | Plan, Informe y Reportes (docente + jefatura) |
 | `ana.ramirez@unistmo.example` | Plan e Informe (docente) |
 | `vicerrectoria@unistmo.example` | Solo Reportes (entra directo, sin selector) |
-| `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar mi cuenta». Con `run-local.ps1`, la cuenta de empleado `301` recibe el correo remitente de Gmail configurado; en ese modo activa usando ese correo remitente. En desarrollo vuelve sola a «sin activar» **10 minutos** después de activarla (cámbialo con `SIGD_DEMO_REINICIO_MINUTOS` en `.env`; 0 = nunca). |
+| `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar mi cuenta» (su código llega a Mailpit o a la terminal; para recibirlo en un correo real, da de alta tu propia cuenta, ver opción C, paso 4). En desarrollo vuelve sola a «sin activar» **10 minutos** después de activarla (cámbialo con `SIGD_DEMO_REINICIO_MINUTOS` en `.env`; 0 = nunca). |
 
 **¿Dónde veo el código (al activar o recuperar)?**
 
 | Cómo lo corres | Dónde aparece |
 |---|---|
-| Sin Docker (opción C) | Llega por Gmail al correo registrado en la cuenta. La terminal de Django muestra los errores SMTP, no el código |
+| Sin Docker (opción C, `run-local.ps1`) | Llega por Gmail al correo registrado en la cuenta. La terminal de Django muestra los errores SMTP, no el código |
+| Sin Docker, con `runserver` a mano | En la terminal de `runserver` |
 | Con Docker (opción A) | En **Mailpit**: http://localhost:8025 |
+| Con Docker y Gmail en `.env` | Llega por Gmail al correo registrado en la cuenta |
 | Solo frontend (`npm run start:demo`) | Siempre es `246810` y la pantalla te lo recuerda |
 
 ## Opción A · Todo con Docker (recomendada)
@@ -40,6 +42,25 @@ docker compose exec backend python manage.py sembrar_demo
 Abre http://localhost:4200 · la API responde en http://localhost:8000/api/salud/
 
 Para apagar: `Ctrl+C` y luego `docker compose down` (agrega `-v` si quieres borrar la base de datos).
+
+### Con Docker y correos reales de Gmail
+
+Agrega a tu `.env` los datos de una cuenta Gmail que envíe (la contraseña es una **contraseña de aplicación** de
+Google, escrita sin espacios; cómo crearla, en el paso 1 de la opción C) y vuelve a levantar con
+`docker compose up --build`:
+
+```dotenv
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=1
+EMAIL_HOST_USER=remitente@gmail.com
+EMAIL_HOST_PASSWORD=xxxxxxxxxxxxxxxx
+DEFAULT_FROM_EMAIL=remitente@gmail.com
+```
+
+`docker-compose.yml` toma esos valores en lugar de Mailpit. Para volver a Mailpit, borra o comenta esas líneas. La
+prueba de alta y activación es la del paso 4 de la opción C. Si algo falla, el detalle está en
+`docker compose logs backend` (`SMTPAuthenticationError` = contraseña de aplicación equivocada).
 
 ## Opción B · Solo el frontend, sin backend (para revisar diseño)
 
@@ -96,13 +117,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\run-local.ps1
 
 Si solo tienes Python 3.12, cambia `-3.13` por `-3.12`. Si ya existe `backend\.venv`, omite la creación del
 entorno. `run-local.ps1` lee el `.env` de la raíz, selecciona SQLite,
-ejecuta las migraciones y `sembrar_demo`, prepara la cuenta demo de activación y deja Django escuchando en
-http://localhost:8000. Conserva abierta esta terminal. La base local queda en `backend/db.sqlite3` y no se sube
-al repositorio.
-
-> La preparación de la cuenta demo asigna el correo remitente a la cuenta de empleado `301`, que queda pendiente
-> de activar. Para probar altas nuevas, usa como destinatario un correo Gmail diferente al remitente y un número
-> de empleado disponible.
+ejecuta las migraciones y `sembrar_demo` y deja Django escuchando en http://localhost:8000. Conserva abierta esta
+terminal. La base local queda en `backend/db.sqlite3` y no se sube al repositorio.
 
 ### 3. Instalar e iniciar Angular
 
@@ -123,20 +139,28 @@ de Administración ya está incluido en el repositorio; solo necesitas instalar 
 1. Inicia sesión con `administracion@unistmo.example` y la contraseña demo `Unistmo#2026`.
 2. En **Administración → Usuarios → Nuevo usuario**, registra un número libre, el nombre, un Gmail al que tengas
    acceso, rol **Docente** y estado **Activo**.
-3. Confirma que la pantalla indique que el código se envió y revisa la bandeja de entrada y Spam del destinatario.
-4. Cierra sesión y abre **Activar cuenta**. Escribe el correo registrado, introduce el código y establece una
-   contraseña que cumpla los requisitos.
+3. La pantalla dice «Usuario guardado. Le enviamos un correo para activar su cuenta.». En la bandeja del
+   destinatario (revisa también Spam) llega **«SIGD · Tu cuenta está lista»**, con el botón «Activar mi cuenta».
+   Ese aviso no trae código.
+4. Cierra sesión y abre el enlace del correo (o «Activar mi cuenta» en la pantalla de acceso). Escribe el correo
+   registrado: llega un **segundo correo, «SIGD · Activa tu cuenta»**, con el código de 6 dígitos. Escríbelo y crea
+   una contraseña que cumpla los requisitos.
 5. Inicia sesión con el nuevo correo y la contraseña que acabas de crear.
 
-El alta solo admite los roles con equivalencia configurada en Django. La respuesta de alta se conserva aunque
-SMTP falle; en ese caso revisa el error en la terminal del backend. La pantalla de activación responde igual si
-el correo no corresponde a una cuenta pendiente, por lo que primero hay que registrar la cuenta desde
-Administración.
+El alta solo admite los roles con equivalencia configurada en Django. Si el aviso no sale (SMTP mal configurado),
+la cuenta se crea igual y la pantalla lo dice: «Usuario guardado, pero no se pudo enviar el correo de aviso…»; el
+error queda en la terminal del backend. Si lo que falla es el correo del código, «Activar mi cuenta» muestra «No
+pudimos enviar el correo con tu código…». La pantalla de activación responde igual si el correo no corresponde a
+una cuenta pendiente, por lo que primero hay que registrar la cuenta desde Administración.
+
+**¿Por qué dos correos?** Si el aviso del alta trajera el código, «Activar mi cuenta» tendría que reutilizar ese
+mismo código, y cualquiera que escribiera tu correo en esa pantalla podría gastarte los 3 intentos. Cada código se
+crea en el momento en que la persona lo pide (`docs/LOGIN_CONTRATO.md`).
 
 ## Qué revisar
 
 1. **Acceso**: entra con `ana.ramirez@unistmo.example` y una contraseña equivocada (debe mostrar el error). Luego con la correcta: entras directo.
-1b. **Activar cuenta**: «Activar mi cuenta» → `diana.cruz@unistmo.example` → código en el correo Gmail configurado + contraseña nueva que cumpla la lista → «Tu cuenta está activa» → «Iniciar sesión» con esa contraseña. Si se usa un correo que no existe, la pantalla responde igual pero no llega código (a propósito).
+1b. **Activar cuenta**: «Activar mi cuenta» → `diana.cruz@unistmo.example` → código (Mailpit con Docker, terminal con `runserver`) + contraseña nueva que cumpla la lista → «Tu cuenta está activa» → «Iniciar sesión» con esa contraseña. Si se usa un correo que no existe, la pantalla responde igual pero no llega código (a propósito).
 1c. **Código** (en la activación o en la recuperación): escribe uno incorrecto («Código incorrecto. Te quedan 2 intentos»), luego el correcto. Con 3 errores seguidos se bloquea y hay que pedir otro. El reenvío se habilita al minuto.
 1d. **Recuperar contraseña**: «¿Olvidaste tu contraseña?» → correo → código + contraseña nueva → aviso verde en el acceso → entra con la nueva. Con un correo que no existe la pantalla responde igual (a propósito).
 2. **Selector de módulo**: con Coordinación o Luis aparece «Elija un módulo»; con Vicerrectoría entra directo a Reportes.
@@ -150,7 +174,7 @@ Administración.
 ## Pruebas automáticas
 
 ```bash
-# Backend (125 pruebas) · contra PostgreSQL, la misma base del sistema (con el contenedor db encendido).
+# Backend (135 pruebas) · contra PostgreSQL, la misma base del sistema (con el contenedor db encendido).
 # Django crea una base aparte (test_sigd) y la borra al terminar: no toca tus datos.
 docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test
 
