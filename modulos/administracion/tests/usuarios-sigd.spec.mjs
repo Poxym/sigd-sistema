@@ -113,7 +113,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
   // El texto de ayuda dice lo que de verdad pasa en el SIGD (el alta aún no deja historial en la cuenta).
   expect(await textos(page, '#modalContent .modal-intro')).toEqual([
-    'La cuenta se crea sin contraseña: la persona la activa con «Activar mi cuenta» en la pantalla de acceso.',
+    'La cuenta se crea sin contraseña. A la persona le llega un correo para activarla con «Activar mi cuenta».',
   ]);
   expect(await textos(page, '#modalContent label')).toEqual([
     'Número de empleado', 'Nombres', 'Primer apellido', 'Segundo apellido', 'Correo institucional', 'Rol institucional',
@@ -143,7 +143,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   api.respuestaPost = { status: 201 };
   await enviar();
   await expect(page.locator('#userRows tr')).toHaveCount(5);
-  expect(await avisos(page)).toEqual(['Usuario guardado correctamente']);
+  expect(await avisos(page)).toEqual(['Usuario guardado. Le enviamos un correo para activar su cuenta.']);
   await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
   expect(api.posts.at(-1)).toEqual({
     cuerpo: { numero_empleado: '302', nombres: 'Elena', primer_apellido: 'Martínez', segundo_apellido: '', correo: 'elena.martinez@unistmo.example', rol: 'DOCENTE' },
@@ -151,6 +151,15 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   });
   expect(api.gets).toBe(2);
   expect(await textos(page, '#userRows tr:last-child')).toEqual(['Elena Martínez elena.martinez@unistmo.example 302 Docente — Activo sin activar']);
+  await sinAvisos(page);
+
+  // Si el correo de aviso no salió, la cuenta igual se creó: se le dice a Administración qué hacer.
+  await page.locator('#newUser').click();
+  await llenar({ num: '303', nombres: 'Raúl', primerApellido: 'Vera', mail: 'raul.vera@unistmo.example' });
+  api.respuestaPost = { status: 201, json: { ...ELENA, invitacion_enviada: false } };
+  await enviar();
+  expect(await avisos(page)).toEqual(['Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».']);
+  await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
 
   expect(errores, 'errores de consola').toEqual([]);
 });

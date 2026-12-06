@@ -4,7 +4,7 @@
    de usuarios conectada a la API».
    - listar(): GET /api/identidad/usuarios/ → cuentas con la forma del módulo ({id, num, name, mail, role, ...}).
      Si falla, lanza un Error con el mensaje para el aviso.
-   - darDeAlta(f): POST con la cuenta nueva → {ok:true} o {ok:false, mensaje, campo}. Nunca lanza.
+   - darDeAlta(f): POST con la cuenta nueva → {ok:true, invitacionEnviada} o {ok:false, mensaje, campo}. Nunca lanza.
    Es la ÚNICA pieza que sabe de la API y la que lee la cookie csrftoken (del document GLOBAL: la cookie es de la
    página, no del Shadow DOM del módulo). fetch y la lectura de la cookie llegan por parámetro para poder probarlo
    sin backend. */
@@ -92,7 +92,12 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
         body: JSON.stringify(cuerpo),
       });
     } catch { return { ok: false, mensaje: MSJ_CONEXION, campo: null }; }
-    if (r.status === 201) return { ok: true };
+    if (r.status === 201) {
+      // invitacion_enviada: si salió el correo que avisa a la persona (docs/USUARIOS_CONTRATO.md). Solo un false
+      // explícito cuenta como fallo: la cuenta ya quedó creada y no hay que alarmar sin motivo.
+      const cuenta = await r.json().catch(() => ({}));
+      return { ok: true, invitacionEnviada: cuenta?.invitacion_enviada !== false };
+    }
     if (r.status === 401 || r.status === 403) return { ok: false, mensaje: MSJ_SESION, campo: null };
     if (r.status === 400) return { ok: false, mensaje: MSJ_DATOS, campo: null };
     if (r.status === 422) {

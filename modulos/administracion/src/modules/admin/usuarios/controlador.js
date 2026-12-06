@@ -94,7 +94,10 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     try {
       const r = await modelo.darDeAltaEnServidor(f);
       if (!r.ok) { notify(r.mensaje); return }
-      notify('Usuario guardado correctamente'); dialogos.cerrarDialogo();
+      notify(r.invitacionEnviada
+        ? 'Usuario guardado. Le enviamos un correo para activar su cuenta.'
+        : 'Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».');
+      dialogos.cerrarDialogo();
       await recargar();
     } finally { enviando = false; }
   }

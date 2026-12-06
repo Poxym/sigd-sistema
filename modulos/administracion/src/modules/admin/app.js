@@ -70,7 +70,7 @@ function openDialog(title,eyebrow,html,button='Guardar'){ $('modalTitle').textCo
  // Ajuste editorial (antes la envoltura v26): texto de ayuda según el diálogo e historiales largos plegados.
  const body=$('modalContent');
  // Modo SIGD: el alta va a Django y todavía no deja historial en la cuenta; el texto dice lo que sí pasa.
- const hints={user:cuentasSigd?'La cuenta se crea sin contraseña: la persona la activa con «Activar mi cuenta» en la pantalla de acceso.':'Los cambios se registran en el historial de la cuenta.',catalog:'Mantén la denominación y las relaciones oficiales actualizadas.',request:'Describe el alcance y registra el respaldo del cambio.',requestAction:'Consulta los antecedentes antes de confirmar una transición.'};
+ const hints={user:cuentasSigd?'La cuenta se crea sin contraseña. A la persona le llega un correo para activarla con «Activar mi cuenta».':'Los cambios se registran en el historial de la cuenta.',catalog:'Mantén la denominación y las relaciones oficiales actualizadas.',request:'Describe el alcance y registra el respaldo del cambio.',requestAction:'Consulta los antecedentes antes de confirmar una transición.'};
  if(modalAction&&hints[modalAction]){
   const intro=document.createElement('p');intro.className='modal-intro';intro.textContent=hints[modalAction];body.prepend(intro);
  }

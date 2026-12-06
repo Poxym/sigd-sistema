@@ -185,7 +185,6 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
 
 class RepositorioDesafios(Protocol):
     def buscar(self, id: str) -> Optional[DesafioVerificacion]: ...
-    def buscar_ultimo_abierto(self, usuario_id: str, proposito: str) -> Optional[DesafioVerificacion]: ...
     def guardar(self, desafio: DesafioVerificacion) -> DesafioVerificacion: ...
 
     def consumir_intento(self, id: str) -> int:
@@ -204,11 +203,6 @@ class RepositorioDesafios(Protocol):
 
 class RepositorioDesafiosDjango(RepositorioDjango[DesafioVerificacion]):
     modelo = DesafioVerificacion
-
-    def buscar_ultimo_abierto(self, usuario_id, proposito):
-        return self._qs().filter(
-            usuario_id=usuario_id, proposito=proposito, usado_en__isnull=True
-        ).order_by("-creado_en").first()
 
     def consumir_intento(self, id):
         abiertos = self._qs().filter(pk=id, intentos_restantes__gt=0, bloqueado=False, usado_en__isnull=True)
@@ -232,13 +226,6 @@ class RepositorioDesafiosDjango(RepositorioDjango[DesafioVerificacion]):
 
 class RepositorioDesafiosMemoria(RepositorioMemoria[DesafioVerificacion]):
     """Para pruebas de servicio sin base de datos."""
-
-    def buscar_ultimo_abierto(self, usuario_id, proposito):
-        candidatos = (
-            d for d in self._datos.values()
-            if d.usuario_id == usuario_id and d.proposito == proposito and d.usado_en is None
-        )
-        return max(candidatos, key=lambda d: d.creado_en, default=None)
 
     def consumir_intento(self, id):
         d = self._datos.get(id)

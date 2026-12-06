@@ -52,3 +52,26 @@ def redactar_codigo(proposito: str, codigo: str, nombre: str = "") -> tuple[str,
         },
     )
     return ASUNTOS[proposito], cuerpo, html
+
+
+ASUNTO_INVITACION = "SIGD · Tu cuenta está lista"
+
+
+def redactar_invitacion(nombre: str, url_activar: str) -> tuple[str, str, str]:
+    """Aviso de cuenta nueva (lo manda el alta de Administración). Sin código: el código se pide en
+    «Activar mi cuenta», que siempre crea un desafío nuevo."""
+    saludo = f"Hola, {nombre}:" if nombre else "Hola:"
+    cuerpo = (
+        f"{saludo}\n\n"
+        "Administración creó tu cuenta en el Sistema Integral de Gestión Docente (SIGD).\n"
+        "Para entrar, actívala y crea tu contraseña:\n\n"
+        f"    {url_activar}\n\n"
+        "En esa pantalla escribe tu correo institucional: te llegará un código para crear tu contraseña.\n\n"
+        "Si no esperabas este mensaje, ignóralo: sin acceso a tu correo nadie puede activar la cuenta.\n\n"
+        "— SIGD · Universidad del Istmo\n"
+    )
+    html = render_to_string(
+        "identidad/invitacion.html",
+        {"nombre": nombre, "url": url_activar, "titulo": "Tu cuenta está lista"},
+    )
+    return ASUNTO_INVITACION, cuerpo, html

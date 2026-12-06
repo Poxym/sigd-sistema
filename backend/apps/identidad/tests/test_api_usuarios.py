@@ -1,6 +1,8 @@
 """API del alta de usuarios, de punta a punta: vista → ServicioUsuarios → repositorio Django → BD de prueba
 (docs/USUARIOS_CONTRATO.md). Las reglas una por una se prueban sin BD en test_usuarios.py."""
 from datetime import date
+from smtplib import SMTPException
+from unittest import mock
 
 from django.core import mail
 from django.core.cache import cache
@@ -64,11 +66,28 @@ class AltaUsuarioApiTest(TestCase):
                 "activo": True,
                 "pendiente_activacion": True,
                 "roles": ["DOCENTE"],
+                "invitacion_enviada": True,
             },
         )
         nuevo = Usuario.objects.get(numero_empleado="302")
         self.assertFalse(nuevo.has_usable_password())
         self.assertEqual(AsignacionRol.objects.get(usuario=nuevo).rol, self.docente)
+
+    def test_el_alta_manda_la_invitacion_a_la_persona(self):
+        self.como_admin()
+        self.alta()
+        [m] = mail.outbox
+        self.assertEqual(m.to, ["elena.martinez@unistmo.example"])
+        self.assertEqual(m.subject, "SIGD · Tu cuenta está lista")
+
+    def test_si_la_invitacion_no_sale_la_cuenta_se_crea_igual(self):
+        self.como_admin()
+        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+            with self.assertLogs("apps.identidad.servicios", level="ERROR"):
+                r = self.alta()
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertIs(r.json()["invitacion_enviada"], False)
+        self.assertTrue(Usuario.objects.filter(numero_empleado="302").exists())
 
     def test_la_respuesta_nunca_incluye_la_contrasena(self):
         self.como_admin()

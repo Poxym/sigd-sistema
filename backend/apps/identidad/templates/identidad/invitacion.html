@@ -1,0 +1,26 @@
+{% extends "identidad/correo_base.html" %}
+{% block preencabezado %}Ya tienes cuenta en el SIGD. Actívala y crea tu contraseña.{% endblock %}
+{% block etiqueta %}CUENTA NUEVA{% endblock %}
+{% block contenido %}
+                <p style="margin:0 0 24px;font-size:16px;line-height:24px;color:#62737E;">
+                  Hola{% if nombre %}, {{ nombre }}{% endif %}. Administración creó tu cuenta en el Sistema Integral de
+                  Gestión Docente. Para entrar, actívala y crea tu contraseña.
+                </p>
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                  <tr><td style="border-radius:10px;background-color:#285C76;">
+                    <a href="{{ url }}" style="display:inline-block;padding:13px 22px;font-size:15px;line-height:20px;font-weight:700;color:#FFFFFF;text-decoration:none;">Activar mi cuenta</a>
+                  </td></tr>
+                </table>
+                <p style="margin:18px 0 0;font-size:14px;line-height:21px;color:#22313B;">
+                  En esa pantalla escribe tu correo institucional: te llegará un código de 6 dígitos para crear tu
+                  contraseña.
+                </p>
+                <p style="margin:12px 0 0;font-size:12px;line-height:18px;color:#62737E;word-break:break-all;">
+                  Si el botón no funciona, copia esta dirección en tu navegador: {{ url }}
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
+                  <tr><td style="border-left:3px solid #5E9A86;padding:2px 0 2px 13px;font-size:13px;line-height:20px;color:#62737E;">
+                    Si no esperabas este mensaje, ignóralo: sin acceso a tu correo nadie puede activar la cuenta.
+                  </td></tr>
+                </table>
+{% endblock %}

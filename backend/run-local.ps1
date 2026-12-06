@@ -49,11 +49,7 @@ try {
   & $python manage.py sembrar_demo
   if ($LASTEXITCODE -ne 0) { throw 'No se pudieron crear las cuentas demo.' }
 
-  # La cuenta demo pendiente recibira el correo en la cuenta Gmail remitente configurada.
-  & $python preparar_demo_activacion.py
-  if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar la cuenta demo de activacion.' }
-
-  Write-Host 'Backend local listo. La cuenta demo pendiente usa el correo remitente configurado.'
+  Write-Host 'Backend local listo. Da de alta en Administracion una cuenta con un Gmail al que tengas acceso.'
   Write-Host 'Deja esta terminal abierta; inicia el frontend en otra terminal con cd frontend; npm start.'
   & $python manage.py runserver 127.0.0.1:8000
 }

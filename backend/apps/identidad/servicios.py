@@ -1,5 +1,6 @@
 """Sesión del usuario, módulos a los que tiene acceso, acceso por correo, códigos de activación y recuperación,
 y alta de usuarios."""
+import logging
 import math
 import re
 import secrets
@@ -17,7 +18,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 
 from apps.core.excepciones import ReglaNegocio
 
-from .correo import redactar_codigo
+from .correo import redactar_codigo, redactar_invitacion
 from .dominio_acceso import (
     DURACION_CODIGO,
     ESPERA_REENVIO,
@@ -27,6 +28,7 @@ from .dominio_acceso import (
     CodigoExpirado,
     CodigoIncorrecto,
     ContrasenaInvalida,
+    CorreoNoEnviado,
     CredencialesInvalidas,
     DesafioEmitido,
     DesafioInvalido,
@@ -119,6 +121,9 @@ MSJ_CREDENCIALES = "Correo o contraseña incorrectos."
 MSJ_DESAFIO_INVALIDO = "La verificación ya no es válida. Vuelve a empezar."
 MSJ_EXPIRADO = "El código venció. Pide uno nuevo."
 MSJ_AGOTADOS = f"Agotaste los {INTENTOS_MAXIMOS} intentos. Vuelve a empezar para recibir un código nuevo."
+MSJ_CORREO_NO_ENVIADO = "No pudimos enviar el correo con tu código. Intenta de nuevo en unos minutos."
+
+logger = logging.getLogger(__name__)
 
 
 class ServicioAcceso:
@@ -177,7 +182,7 @@ class ServicioAcceso:
         desafio.reenvios_restantes -= 1
         codigo = self._preparar(desafio, ahora, usuario)
         self.desafios.guardar(desafio)
-        self._enviar(desafio, usuario, codigo)
+        self._enviar(desafio, usuario, codigo, ahora)
         return self._emitido(desafio)
 
     def solicitar_recuperacion(self, correo: str) -> DesafioEmitido:
@@ -192,18 +197,15 @@ class ServicioAcceso:
 
         Responde igual si la cuenta no existe, si ya está activada o si está dada de baja (desafío
         «vacío», sin correo): no revela qué cuentas existen ni cuáles faltan por activar.
+
+        Cada solicitud crea un desafío nuevo y deja sin efecto el anterior. Nunca se devuelve un
+        desafío que ya existía: su id es lo único que separa a un extraño de los intentos del código
+        que le llegó a la persona.
         """
         correo = _normalizar(correo)
         usuario = self.usuarios.buscar_por_correo_activo(correo) if correo else None
         if usuario is not None and usuario.has_usable_password():
             usuario = None  # ya activada: para entrar se usa el acceso o «¿Olvidaste tu contraseña?»
-        if usuario is not None:
-            # Si Administración ya envió el código, la pantalla «Activar cuenta» reutiliza
-            # ese desafío: no invalida el mensaje que acaba de recibir la persona.
-            desafio = self.desafios.buscar_ultimo_abierto(usuario.id, Proposito.ACTIVACION)
-            if (desafio is not None and not desafio.bloqueado and desafio.intentos_restantes > 0
-                    and self.reloj() < desafio.expira_en):
-                return self._emitido(desafio)
         return self._emitir(Proposito.ACTIVACION, correo, usuario)
 
     def activar_cuenta(self, desafio_id: str, codigo: str, password: str) -> None:
@@ -249,14 +251,7 @@ class ServicioAcceso:
         )
         codigo = self._preparar(desafio, ahora, usuario)
         self.desafios.guardar(desafio)
-        try:
-            self._enviar(desafio, usuario, codigo)
-        except Exception:
-            # No dejar vigente un desafío cuyo código no llegó al correo; la siguiente
-            # solicitud podrá generar y enviar uno nuevo.
-            desafio.usado_en = ahora
-            self.desafios.guardar(desafio)
-            raise
+        self._enviar(desafio, usuario, codigo, ahora)
         return self._emitido(desafio)
 
     def _preparar(self, desafio: DesafioVerificacion, ahora: datetime, usuario: Usuario | None) -> str:
@@ -270,12 +265,19 @@ class ServicioAcceso:
         desafio.bloqueado = False
         return codigo
 
-    def _enviar(self, desafio: DesafioVerificacion, usuario: Usuario | None, codigo: str) -> None:
+    def _enviar(self, desafio: DesafioVerificacion, usuario: Usuario | None, codigo: str, ahora: datetime) -> None:
+        """Manda el código. Si el servidor de correo falla, el desafío se cierra (un código que no llegó
+        no debe quedar vigente) y se responde ``CorreoNoEnviado``: la persona vuelve a empezar."""
         if usuario is None:
             return
         asunto, cuerpo, cuerpo_html = redactar_codigo(desafio.proposito, codigo, usuario.nombres)
-        # Si el correo no sale, que se note: el usuario no recibiría su código.
-        send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo], html_message=cuerpo_html)
+        try:
+            send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo], html_message=cuerpo_html)
+        except OSError as e:  # smtplib.SMTPException y los errores de conexión heredan de OSError
+            logger.exception("No se pudo enviar el código (%s) del desafío %s", desafio.proposito, desafio.id)
+            desafio.usado_en = ahora
+            self.desafios.guardar(desafio)
+            raise CorreoNoEnviado(MSJ_CORREO_NO_ENVIADO) from e
 
     def _abierto(self, desafio_id: str, proposito: str | None = None) -> DesafioVerificacion:
         desafio = self.desafios.buscar(str(desafio_id or ""))
@@ -384,6 +386,22 @@ class ServicioUsuarios:
         )
         usuario.set_unusable_password()  # se activa en «Activar mi cuenta»
         return self.usuarios.crear_con_rol(usuario, rol_elegido, hoy)
+
+    def invitar(self, usuario: Usuario) -> bool:
+        """Avisa a la persona que su cuenta existe y cómo activarla. Devuelve si el correo salió.
+
+        El aviso no trae código: el código se pide en «Activar mi cuenta», que siempre crea un desafío
+        nuevo (ver ``ServicioAcceso.solicitar_activacion``). Si el correo falla, la cuenta ya quedó
+        guardada; la persona puede activarla igual desde esa pantalla.
+        """
+        url = f"{settings.SIGD_URL_FRONTEND.rstrip('/')}/acceso/activar"
+        asunto, cuerpo, cuerpo_html = redactar_invitacion(usuario.nombres, url)
+        try:
+            send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo], html_message=cuerpo_html)
+        except OSError:
+            logger.exception("No se pudo enviar la invitación de la cuenta %s", usuario.id)
+            return False
+        return True
 
     def roles_vigentes(self, usuario: Usuario) -> list[str]:
         """Códigos de los roles que la cuenta tiene hoy (para responder a la API)."""

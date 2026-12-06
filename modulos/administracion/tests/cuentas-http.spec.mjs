@@ -64,14 +64,16 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
 
     const lista = await cuentas(responde(200, [cuentaApi, { ...cuentaApi, id: 'uuid-209', numero_empleado: '209' }])).listar();
     const get = llamadas.shift();
-    const altaBien = await cuentas(responde(201, { ...cuentaApi, numero_empleado: '302' })).darDeAlta(alta);
+    const altaBien = await cuentas(responde(201, { ...cuentaApi, numero_empleado: '302', invitacion_enviada: true })).darDeAlta(alta);
     const post = llamadas.shift();
+    const altaSinInvitacion = await cuentas(responde(201, { ...cuentaApi, numero_empleado: '302', invitacion_enviada: false })).darDeAlta(alta);
+    llamadas.shift();
     const rolSinCodigo = await cuentas(responde(201, cuentaApi)).darDeAlta({ ...alta, role: 'Secretaría de Rectoría' });
     const llamadasTrasRolSinCodigo = llamadas.length;
     return {
       rolSinCodigo, llamadasTrasRolSinCodigo,
       lista: lista.map((u) => [u.id, u.num]), get,
-      altaBien, post,
+      altaBien, post, altaSinInvitacion,
       alta422: await cuentas(responde(422, { codigo: 'regla_negocio', mensaje: 'El correo institucional ya está registrado.', detalle: { campo: 'correo' } })).darDeAlta(alta),
       alta400: await cuentas(responde(400, { codigo: 'datos_invalidos', mensaje: 'Revisa los datos enviados.', detalle: { campos: { correo: ['x'] } } })).darDeAlta(alta),
       alta403: await cuentas(responde(403, { detail: 'x' })).darDeAlta(alta),
@@ -86,7 +88,9 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
   expect(r.lista).toEqual([[CUENTA_API.id, '118'], ['uuid-209', '209']]);
   expect(r.get).toEqual({ url: '/api/identidad/usuarios/', metodo: 'GET', credenciales: 'same-origin', cabeceras: { Accept: 'application/json' }, cuerpo: null });
 
-  expect(r.altaBien).toEqual({ ok: true });
+  expect(r.altaBien).toEqual({ ok: true, invitacionEnviada: true });
+  // Si el correo de aviso no salió, la cuenta sí se creó: la pantalla lo dice a Administración.
+  expect(r.altaSinInvitacion).toEqual({ ok: true, invitacionEnviada: false });
   expect(r.post).toEqual({
     url: '/api/identidad/usuarios/', metodo: 'POST', credenciales: 'same-origin',
     cabeceras: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': 'tok-1' },

@@ -69,3 +69,10 @@ class ReenvioNoPermitido(ErrorDominio):
 class ContrasenaInvalida(ErrorDominio):
     codigo = "contrasena_invalida"
     estado_http = 422
+
+
+class CorreoNoEnviado(ErrorDominio):
+    """El servidor de correo no aceptó el mensaje: la persona no recibiría su código."""
+
+    codigo = "correo_no_enviado"
+    estado_http = 503
