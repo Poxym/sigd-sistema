@@ -192,5 +192,8 @@ class UsuariosView(APIView):
         d = _validar(AltaUsuarioSerializer, request.data)
         servicio = servicios.crear_servicio_usuarios()
         usuario = servicio.dar_de_alta(**d)
+        # Aviso por correo para que la persona active su cuenta. Si no sale, la cuenta ya quedó guardada:
+        # la respuesta lo dice para que la pantalla avise a Administración.
+        invitacion_enviada = servicio.invitar(usuario)
         salida = UsuarioSerializer(usuario, context={"roles": servicio.roles_vigentes(usuario)})
-        return Response(salida.data, status=status.HTTP_201_CREATED)
+        return Response({**salida.data, "invitacion_enviada": invitacion_enviada}, status=status.HTTP_201_CREATED)

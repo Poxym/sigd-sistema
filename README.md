@@ -19,7 +19,7 @@ docker compose exec backend python manage.py sembrar_demo   # cuentas del protot
 | API (salud) | http://localhost:8000/api/salud/ |
 | Admin de Django | http://localhost:8000/django-admin/ |
 
-Cuentas de demostración (se entra con el **correo** + `Unistmo#2026`): `ana.ramirez@unistmo.example` docente · `luis.lopez@unistmo.example` docente y jefatura · `vicerrectoria@unistmo.example` Vicerrectoría · `administracion@unistmo.example` Administración · `coordinacion.sigd@unistmo.example` todos los módulos. `diana.cruz@unistmo.example` está dada de alta sin contraseña para probar «Activar mi cuenta»; el código de activación o de recuperación aparece en la terminal de `runserver` (sin Docker) o en Mailpit, http://localhost:8025 (con Docker). Ver [docs/PROBAR.md](docs/PROBAR.md).
+Cuentas de demostración (se entra con el **correo** + `Unistmo#2026`): `ana.ramirez@unistmo.example` docente · `luis.lopez@unistmo.example` docente y jefatura · `vicerrectoria@unistmo.example` Vicerrectoría · `administracion@unistmo.example` Administración · `coordinacion.sigd@unistmo.example` todos los módulos. Para activar una cuenta sin contraseña, el código llega al correo de la cuenta: por Gmail SMTP en el modo local sin Docker o a Mailpit (`http://localhost:8025`) con Docker. Consulta [docs/PROBAR.md](docs/PROBAR.md) para configurar y probar ambos modos.
 
 **Sin backend** (solo diseño de pantallas): `cd frontend && npm install && npm run start:demo` usa repositorios en memoria con los mismos datos.
 

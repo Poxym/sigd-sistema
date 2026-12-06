@@ -1,0 +1,26 @@
+{% extends "identidad/correo_base.html" %}
+{% block preencabezado %}{{ preencabezado }} Código válido durante {{ minutos }} minutos.{% endblock %}
+{% block etiqueta %}VERIFICACIÓN DE CORREO{% endblock %}
+{% block contenido %}
+                <p style="margin:0 0 24px;font-size:16px;line-height:24px;color:#62737E;">
+                  Hola{% if nombre %}, {{ nombre }}{% endif %}. {{ instruccion }}
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#E8F1F8;border:1px solid #D7E5ED;border-radius:12px;">
+                  <tr><td align="center" style="padding:20px 16px 22px;">
+                    <div style="margin-bottom:8px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.2px;color:#62737E;">TU CÓDIGO DE VERIFICACIÓN</div>
+                    <div style="font-family:Inter,Arial,Helvetica,sans-serif;font-size:34px;line-height:42px;font-weight:800;letter-spacing:9px;color:#183E56;font-variant-numeric:tabular-nums;">{{ codigo }}</div>
+                  </td></tr>
+                </table>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:18px;background-color:#E8F8EF;border-radius:10px;">
+                  <tr>
+                    <td width="42" align="center" valign="middle" style="width:42px;padding:13px 0 13px 12px;color:#16724A;font-size:18px;font-weight:700;">✓</td>
+                    <td style="padding:13px 14px 13px 8px;font-size:14px;line-height:21px;color:#22313B;">El código vence en <strong>{{ minutos }} minutos</strong> y solo puede usarse una vez.</td>
+                  </tr>
+                </table>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
+                  <tr><td style="border-left:3px solid #5E9A86;padding:2px 0 2px 13px;font-size:13px;line-height:20px;color:#62737E;">
+                    No compartas este código. El personal del SIGD nunca te lo pedirá.<br />
+                    Si no solicitaste esta operación, ignora este mensaje.
+                  </td></tr>
+                </table>
+{% endblock %}

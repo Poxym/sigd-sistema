@@ -1,9 +1,12 @@
 """Alta de usuarios: reglas de ServicioUsuarios con el repositorio en memoria, sin base de datos
 (docs/USUARIOS_CONTRATO.md)."""
+import re
 from datetime import date
+from smtplib import SMTPException
+from unittest import mock
 
 from django.core import mail
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from apps.core.excepciones import ReglaNegocio
 
@@ -104,6 +107,30 @@ class AltaUsuarioTest(SimpleTestCase):
         self.assertEqual(mail.outbox[-1].to, ["elena.martinez@unistmo.example"])
         acceso.activar_cuenta(d.desafio_id, "111111", NUEVA)
         self.assertEqual(acceso.iniciar_acceso("elena.martinez@unistmo.example", NUEVA).id, u.id)
+
+    # ------------------------------------------------------------ invitación por correo
+
+    @override_settings(SIGD_URL_FRONTEND="https://sigd.example")
+    def test_invitar_manda_un_aviso_con_el_enlace_y_sin_codigo(self):
+        u = self.alta()
+        self.assertTrue(self.s.invitar(u))
+        [m] = mail.outbox
+        self.assertEqual(m.to, ["elena.martinez@unistmo.example"])
+        self.assertEqual(m.subject, "SIGD · Tu cuenta está lista")
+        self.assertIn("https://sigd.example/acceso/activar", m.body)
+        self.assertIn("Elena", m.body)
+        # Sin código: el código solo se pide desde «Activar mi cuenta» (docs/LOGIN_CONTRATO.md).
+        self.assertIsNone(re.search(r"(?<!\d)\d{6}(?!\d)", m.body))
+        [(html, tipo)] = m.alternatives
+        self.assertEqual(tipo, "text/html")
+        self.assertIn("https://sigd.example/acceso/activar", html)
+
+    def test_si_la_invitacion_no_sale_la_cuenta_queda_y_responde_false(self):
+        u = self.alta()
+        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+            with self.assertLogs("apps.identidad.servicios", level="ERROR"):
+                self.assertFalse(self.s.invitar(u))
+        self.assertIsNotNone(self.usuarios.buscar_por_numero("302"))
 
     # ------------------------------------------------------------ número de empleado
 

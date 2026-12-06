@@ -15,7 +15,6 @@ Rama: `administracion/usuarios-api`. Sigue el mismo patrón de capas que `apps/e
 | La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Adscripción (campus), carrera y categoría docente: dependen de `estructura` y `docentes`, que aún no tienen esas tablas |
 | Solo quien tiene acceso al módulo `admin` | Bitácora del alta: la app `bitacora` está pendiente |
 | | Importación por CSV |
-| | Conectar la pantalla de `modulos/administracion`: en curso, ver «Pantalla de usuarios conectada a la API» |
 
 ## Reglas de negocio
 
@@ -32,7 +31,7 @@ pasadas al servidor, que es quien decide.
 | Administración única | No se puede dar de alta una cuenta con rol `ADMINISTRADOR` si ya hay **otra cuenta activa** con ese rol vigente |
 | Estado inicial | Activa (`is_active = true`) y **sin contraseña utilizable** (`set_unusable_password()`): no puede entrar hasta activarla |
 | Atomicidad | La cuenta y su asignación de rol se guardan en la **misma transacción**: o quedan las dos o ninguna |
-| Correo de bienvenida | **No** se envía. La persona entra a «Activar mi cuenta» con su correo y recibe ahí el código |
+| Correo de aviso (invitación) | Al guardar la cuenta se le manda un aviso: «SIGD · Tu cuenta está lista», con el enlace a `{SIGD_URL_FRONTEND}/acceso/activar`. **No trae código**: el código se pide en «Activar mi cuenta», que siempre crea un desafío nuevo (`LOGIN_CONTRATO.md`, «No revelar cuentas»). Si el correo no sale, la cuenta **se queda** guardada y la respuesta lo dice con `invitacion_enviada: false` |
 
 Orden de las revisiones (la primera que falle es la que se responde): número → correo → rol → administración única.
 
@@ -77,6 +76,7 @@ class ServicioUsuarios:
         primer_apellido: str = "", segundo_apellido: str = "",
     ) -> Usuario: ...
 
+    def invitar(self, usuario: Usuario) -> bool: ...               # aviso por correo; True si salió
     def roles_vigentes(self, usuario: Usuario) -> list[str]: ...   # para el campo «roles» de la respuesta
     def listar(self) -> list[tuple[Usuario, list[str]]]: ...       # todas las cuentas, con sus roles de hoy
 
@@ -101,7 +101,7 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
 | Método y ruta | Permiso | Cuerpo | Respuesta correcta |
 |---|---|---|---|
 | `GET /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | — | **200** lista de `Usuario` |
-| `POST /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | `AltaUsuario` | **201** `Usuario` |
+| `POST /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | `AltaUsuario` | **201** `Usuario` + `invitacion_enviada` |
 
 - CSRF: obligatorio (cookie `csrftoken` → cabecera `X-CSRFToken`). Como ya hay sesión, `SessionAuthentication` lo exige sola.
 - Sin sesión o sin acceso al módulo `admin`: **403** (formato estándar de DRF: `{"detail": "..."}`).
@@ -152,6 +152,9 @@ Nunca incluye la contraseña ni su hash.
 ```
 
 `pendiente_activacion` es `true` mientras la cuenta no tenga contraseña utilizable.
+
+La respuesta del **alta** (`POST`, 201) trae además `"invitacion_enviada": true | false`: si salió el correo de aviso.
+La lista (`GET`) no lo trae.
 
 ## Pantalla de usuarios conectada a la API (rama `administracion/usuarios-pantalla`)
 
@@ -234,7 +237,8 @@ Al guardar:
 
 | Respuesta | Qué hace la pantalla |
 |---|---|
-| 201 | «Usuario guardado correctamente», cierra el diálogo y vuelve a pedir la lista |
+| 201 con `invitacion_enviada: true` | «Usuario guardado. Le enviamos un correo para activar su cuenta.», cierra el diálogo y vuelve a pedir la lista |
+| 201 con `invitacion_enviada: false` | «Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».», y lo mismo |
 | 422 | Muestra `mensaje` del servidor en el aviso de siempre (los textos ya son los del módulo) y deja el diálogo abierto |
 | 400 | «Revisa los datos enviados.» y deja el diálogo abierto |
 | 403 | «Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.» |
@@ -279,8 +283,8 @@ El módulo guarda hoy otra forma de cuenta:
 | Archivo | Tipo | Qué cubre |
 |---|---|---|
 | `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico, lista con roles vigentes en dos consultas |
-| `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy |
-| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
+| `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy; la invitación lleva el enlace y ningún código, y si el correo falla la cuenta se queda |
+| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; el alta manda la invitación y responde `invitacion_enviada` (también `false` si el correo falla, con la cuenta creada); `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
 
 Las pruebas con base de datos se corren en PostgreSQL (`config.settings.test`, también en el CI), la misma base
 del sistema; ver `docs/PROBAR.md`. Antes se corrían en SQLite: la restricción del correo sin mayúsculas solo se notaba

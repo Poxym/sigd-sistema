@@ -1,5 +1,7 @@
 """Activar cuenta: correo → código por correo → código + contraseña nueva (docs/LOGIN_CONTRATO.md)."""
 from datetime import date
+from smtplib import SMTPException
+from unittest import mock
 
 from django.contrib.auth.hashers import make_password
 from django.core import mail
@@ -12,6 +14,7 @@ from rest_framework.test import APIClient
 from ..dominio_acceso import (
     CodigoIncorrecto,
     ContrasenaInvalida,
+    CorreoNoEnviado,
     CredencialesInvalidas,
     DesafioInvalido,
     IntentosAgotados,
@@ -124,6 +127,57 @@ class ServicioActivacionTest(SimpleTestCase):
             self.s.iniciar_acceso("diana.cruz@unistmo.example", "")
         self.assertEqual(mail.outbox, [])
 
+    # ------------------------------------------------------------ no revelar cuentas pendientes
+
+    def test_cada_solicitud_crea_un_desafio_nuevo_y_el_anterior_deja_de_servir(self):
+        """Si se reutilizara el desafío abierto, cualquiera que escriba el correo obtendría el id del código
+        que le llegó a la persona y podría gastarle los 3 intentos."""
+        primero = self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        segundo = self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        self.assertNotEqual(primero.desafio_id, segundo.desafio_id)
+        with self.assertRaises(DesafioInvalido):
+            self.s.activar_cuenta(primero.desafio_id, "111111", NUEVA)
+        self.s.activar_cuenta(segundo.desafio_id, "222222", NUEVA)
+        self.assertTrue(self.diana.check_password(NUEVA))
+
+    def test_con_un_codigo_pendiente_responde_igual_que_si_la_cuenta_no_existiera(self):
+        self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        self.reloj.avanzar(minutes=5)
+        pendiente = self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        nadie = self.s.solicitar_activacion("nadie@unistmo.example")
+        for campo in ("expira_en", "intentos_restantes", "reenviar_desde", "reenvios_restantes"):
+            self.assertEqual(getattr(pendiente, campo), getattr(nadie, campo), campo)
+
+    # ------------------------------------------------------------ el correo no sale
+
+    def test_si_el_correo_no_sale_avisa_y_el_desafio_no_queda_vigente(self):
+        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+            with self.assertRaises(CorreoNoEnviado) as ctx:
+                self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        self.assertEqual(ctx.exception.estado_http, 503)
+        [desafio] = self.desafios.listar()
+        self.assertIsNotNone(desafio.usado_en)
+        # La siguiente solicitud funciona normal.
+        d = self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        self.s.activar_cuenta(d.desafio_id, "222222", NUEVA)
+
+    def test_si_el_reenvio_no_sale_avisa_y_hay_que_volver_a_empezar(self):
+        d = self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        self.reloj.avanzar(seconds=60)
+        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+            with self.assertRaises(CorreoNoEnviado):
+                self.s.reenviar_codigo(d.desafio_id)
+        with self.assertRaises(DesafioInvalido):
+            self.s.activar_cuenta(d.desafio_id, "222222", NUEVA)
+
+    def test_el_correo_trae_version_html_con_el_codigo(self):
+        self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        [m] = mail.outbox
+        [(html, tipo)] = m.alternatives
+        self.assertEqual(tipo, "text/html")
+        self.assertIn("111111", html)
+        self.assertIn("Diana", html)
+
 
 class ComposicionTest(SimpleTestCase):
     def test_dice_todo_lo_que_falta(self):
@@ -183,6 +237,13 @@ class ActivacionApiTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["proposito"], "ACTIVACION")
         self.assertEqual(mail.outbox, [])
+
+    def test_si_el_correo_no_sale_responde_503(self):
+        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+            r = self.post("activacion", {"correo": "diana.cruz@unistmo.example"})
+        self.assertEqual(r.status_code, 503, r.content)
+        self.assertEqual(r.json()["codigo"], "correo_no_enviado")
+        self.assertTrue(r.json()["mensaje"])
 
     def test_reenvio_por_su_ruta(self):
         r = self.post("activacion", {"correo": "diana.cruz@unistmo.example"})
