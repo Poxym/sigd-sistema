@@ -8,7 +8,7 @@ se anota en el reporte de cambios en lugar de cambiar el contrato por cuenta pro
 | Regla | Valor |
 |---|---|
 | Iniciar sesión | **Correo institucional + contraseña**, sin código. Una cuenta sin activar responde «correo o contraseña incorrectos» |
-| Activar cuenta | Para cuentas dadas de alta **sin contraseña** (`create_user(correo, None, …)`). Paso 1: correo → llega un código. Paso 2: código + contraseña nueva + confirmación → la cuenta queda activa. **No inicia sesión**: después se entra con correo y contraseña |
+| Activar cuenta | Para cuentas dadas de alta **sin contraseña**. Paso 1: correo → llega un código (si Administración ya envió uno vigente, se reutiliza sin invalidarlo). Paso 2: código + contraseña nueva + confirmación → la cuenta queda activa. **No inicia sesión**: después se entra con correo y contraseña |
 | Recuperar contraseña | Paso 1: correo → llega un código. Paso 2: código + contraseña nueva + confirmación |
 | El código | **6 dígitos**, vence a los **15 minutos**, **3 intentos** (al tercero se bloquea) |
 | Reenvío | 60 s después del último envío, máximo 3 por solicitud. Cada reenvío genera un código nuevo y reinicia los 15 min y los 3 intentos |
@@ -82,7 +82,7 @@ Las fechas son ISO 8601 en UTC (`Z`).
 ### Correo
 
 Asunto `SIGD · Activa tu cuenta` o `SIGD · Recupera tu contraseña`. Texto plano con el código, cuánto dura y un aviso de "si no fuiste tú, ignora este mensaje".
-En desarrollo sin Docker se usa el backend de consola de Django: **el código aparece en la terminal de `runserver`** (solo si la cuenta existe y aplica). Con Docker, Mailpit en http://localhost:8025.
+En desarrollo sin Docker se usa el backend de consola de Django: **el código aparece en la terminal de `runserver`** (solo si la cuenta existe y aplica). Con Docker, Mailpit en http://localhost:8025. Para enviar a Gmail mediante SMTP, configura en `.env` `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=1`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` (contraseña de aplicación de Google) y `DEFAULT_FROM_EMAIL` correspondiente al remitente Gmail. No uses la contraseña habitual de Gmail ni la guardes en el repositorio.
 
 ## Frontend · tipos y servicio (`core/sesion/`)
 

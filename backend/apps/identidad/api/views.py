@@ -8,6 +8,7 @@ cuando ya hay usuario autenticado. Como todo el flujo de acceso ocurre *sin* ses
 de acceso llevan ``csrf_protect`` explícito: sin cookie ``csrftoken`` + cabecera ``X-CSRFToken``
 responden 403. ``GET sesion/`` entrega la cookie.
 """
+import logging
 import math
 from dataclasses import asdict
 
@@ -38,6 +39,7 @@ from .serializers import (
 )
 
 BACKEND_AUTENTICACION = "django.contrib.auth.backends.ModelBackend"
+logger = logging.getLogger(__name__)
 
 
 class DatosInvalidos(ErrorDominio):
@@ -192,5 +194,16 @@ class UsuariosView(APIView):
         d = _validar(AltaUsuarioSerializer, request.data)
         servicio = servicios.crear_servicio_usuarios()
         usuario = servicio.dar_de_alta(**d)
+        # El alta no establece una contraseña: la persona debe completar el flujo
+        # «Activar cuenta» con este código y elegir la suya. El fallo SMTP no revierte
+        # una cuenta que ya quedó guardada; el usuario puede solicitar otro código.
+        try:
+            servicios.crear_servicio_acceso().solicitar_activacion(usuario.correo)
+            activacion_enviada = True
+        except Exception:
+            logger.exception("No se pudo enviar el código de activación a la cuenta recién creada")
+            activacion_enviada = False
         salida = UsuarioSerializer(usuario, context={"roles": servicio.roles_vigentes(usuario)})
-        return Response(salida.data, status=status.HTTP_201_CREATED)
+        respuesta = Response(salida.data, status=status.HTTP_201_CREATED)
+        respuesta["X-Activation-Email-Sent"] = str(activacion_enviada).lower()
+        return respuesta
