@@ -9,7 +9,7 @@ El código de 6 dígitos (15 minutos, 3 intentos) solo se usa para **activar una
 | `administracion@unistmo.example` | Solo Administración (Carlos Mendoza): las seis pantallas del módulo ya funcionan |
 | `luis.lopez@unistmo.example` | Plan, Informe y Reportes (docente + jefatura) |
 | `ana.ramirez@unistmo.example` | Plan e Informe (docente) |
-| `vicerrectoria@unistmo.example` | Solo Reportes (entra directo, sin selector) |
+| `vicerrectoria@unistmo.example` | Solo Reportes (entra directo) |
 | `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar mi cuenta» (su código llega a Mailpit o a la terminal; para recibirlo en un correo real, da de alta tu propia cuenta, ver opción C, paso 4). En desarrollo vuelve sola a «sin activar» **10 minutos** después de activarla (cámbialo con `SIGD_DEMO_REINICIO_MINUTOS` en `.env`; 0 = nunca). |
 
 **¿Dónde veo el código (al activar o recuperar)?**
@@ -163,13 +163,13 @@ crea en el momento en que la persona lo pide (`docs/LOGIN_CONTRATO.md`).
 1b. **Activar cuenta**: «Activar mi cuenta» → `diana.cruz@unistmo.example` → código (Mailpit con Docker, terminal con `runserver`) + contraseña nueva que cumpla la lista → «Tu cuenta está activa» → «Iniciar sesión» con esa contraseña. Si se usa un correo que no existe, la pantalla responde igual pero no llega código (a propósito).
 1c. **Código** (en la activación o en la recuperación): escribe uno incorrecto («Código incorrecto. Te quedan 2 intentos»), luego el correcto. Con 3 errores seguidos se bloquea y hay que pedir otro. El reenvío se habilita al minuto.
 1d. **Recuperar contraseña**: «¿Olvidaste tu contraseña?» → correo → código + contraseña nueva → aviso verde en el acceso → entra con la nueva. Con un correo que no existe la pantalla responde igual (a propósito).
-2. **Selector de módulo**: con Coordinación o Luis aparece «Elija un módulo»; con Vicerrectoría entra directo a Reportes.
+2. **Entrada directa**: al iniciar sesión se entra directo al primer módulo del perfil, sin pantalla intermedia: Ana a Plan, Coordinación a Administración, Vicerrectoría a Reportes. Con más de un módulo se cambia desde la barra superior.
 3. **Marco**: cambia de módulo en la barra superior; el menú lateral cambia con él. Prueba «Ocultar menú» y recarga (recuerda la preferencia).
 4. **Celular**: en el navegador, F12 → modo dispositivo (390 px). El menú se abre con el botón ☰.
 5. **Roles en el menú**: en Plan, Ana (`ana.ramirez@…`) ve «Mi plan» e «Historial»; Luis (`luis.lopez@…`) además ve «Bandeja de revisión».
 6. **Administración**: con `administracion@…` recorre las seis pantallas del menú. En Inicio, «Accesos hoy» debe contar tu acceso; al dar clic en una cifra (p. ej. «Usuarios activos») te lleva a esa pantalla y el menú lateral la marca. Sus datos se guardan en el navegador.
 6b. **Ejemplo con API**: entra a http://localhost:4200/admin/periodos-api. Crea un periodo; luego otro con fechas encimadas: Django lo rechaza con «Las fechas se traslapan con otro periodo».
-7. **Permisos**: con Ana escribe a mano http://localhost:4200/admin/usuarios: te regresa al selector. Aunque se llame a la API directo, Django responde 403.
+7. **Permisos**: con Ana escribe a mano http://localhost:4200/admin/usuarios: te regresa a su módulo (Plan). Aunque se llame a la API directo, Django responde 403.
 
 ## Pruebas automáticas
 
@@ -178,7 +178,7 @@ crea en el momento en que la persona lo pide (`docs/LOGIN_CONTRATO.md`).
 # Django crea una base aparte (test_sigd) y la borra al terminar: no toca tus datos.
 docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test
 
-# Frontend (46 pruebas) · desde PowerShell en frontend
+# Frontend (49 pruebas) · desde PowerShell en frontend
 npx.cmd ng test --watch=false
 ```
 

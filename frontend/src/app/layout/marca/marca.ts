@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-/** Escudo + «SIGD» + subtítulo. Se usa en la barra superior, el acceso y el selector. */
+/** Escudo + «SIGD» + subtítulo. Se usa en la barra superior y el acceso. */
 @Component({
   selector: 'sigd-marca',
   template: `

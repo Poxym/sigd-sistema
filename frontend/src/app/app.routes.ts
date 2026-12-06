@@ -24,7 +24,6 @@ export const routes: Routes = [
       { path: '**', redirectTo: '' },
     ],
   },
-  { path: 'modulos', canActivate: [sesionGuard], loadComponent: () => import('./layout/selector-modulo/selector-modulo').then((m) => m.SelectorModulo) },
   {
     path: '',
     component: Shell,

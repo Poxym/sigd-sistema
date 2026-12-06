@@ -37,7 +37,7 @@ sigd/
 │       └── reportes/  administracion/  bitacora/  notificaciones/
 ├── frontend/src/app/
 │   ├── core/                sesión, guards, registro de módulos, http, repositorios
-│   ├── layout/              MARCO COMPARTIDO: shell, barra superior, menú lateral, selector de módulo, marca
+│   ├── layout/              MARCO COMPARTIDO: shell, barra superior, menú lateral, marca
 │   ├── shared/ui/           componentes reutilizables (encabezado de página, página pendiente…)
 │   └── features/            acceso · administracion · plan-trabajo · informe-actividades · reportes
 ├── modulos/

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { ErrorAcceso } from './perfil.model';
 import { CODIGO_DEMO, PASSWORD_DEMO, SesionMemoriaRepository, SesionRepository } from './sesion.repository';
 import { SesionService } from './sesion.service';
@@ -53,10 +53,28 @@ describe('SesionService', () => {
       expect(avisos).toEqual([{ cuenta: '209' }]);
     });
 
-    it('docente con dos módulos va al selector', async () => {
+    it('docente con dos módulos entra directo al primero (Plan), sin pantalla intermedia', async () => {
       await entrar(ANA);
       expect(s.modulos().map((m) => m.id)).toEqual(['plan', 'informe']);
-      expect(s.rutaInicial()).toBe('/modulos');
+      expect(s.rutaInicial()).toBe('/plan');
+    });
+
+    it('con todos los módulos entra directo al primero del registro (Administración)', async () => {
+      await entrar('coordinacion.sigd@unistmo.example');
+      expect(s.rutaInicial()).toBe('/admin');
+    });
+
+    it('una cuenta sin módulos no queda dentro: se cierra la sesión y avisa', async () => {
+      const ana = await entrar(ANA);
+      await s.cerrar();
+      vi.spyOn(repo, 'iniciarAcceso').mockReturnValue(of({ ...ana, modulos: [] }));
+      const cerrar = vi.spyOn(repo, 'cerrar');
+      const e = await error(firstValueFrom(s.iniciarAcceso({ correo: ANA, password: PASSWORD_DEMO })));
+      expect(e.codigo).toBe('sin_modulos');
+      expect(e.mensaje).toBeTruthy();
+      expect(cerrar).toHaveBeenCalled();
+      expect(s.autenticado()).toBe(false);
+      expect(s.rutaInicial()).toBe('/acceso');
     });
 
     it('Vicerrectoría entra directo a Reportes', async () => {

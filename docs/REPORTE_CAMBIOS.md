@@ -2,6 +2,35 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-06 · Se entra directo al módulo: adiós a «Elija un módulo»
+
+Rama `login/entrada-directa-modulo` (va después del PR #11). Al iniciar sesión, quien tenía más de un módulo
+(por ejemplo Ana, docente: Plan e Informe) pasaba por una pantalla intermedia, «Elija un módulo». Esa pantalla ya
+no existe: **se entra directo al primer módulo del perfil**, en el orden del registro (Administración, Plan,
+Informe, Reportes). Los demás módulos se cambian desde la barra superior, que ya tenía esos botones.
+
+- Ana entra a Plan; Coordinación (los 4 módulos) entra a Administración; Vicerrectoría, a Reportes como antes.
+- Si alguien escribe a mano un módulo que no le toca (o la dirección vieja `/modulos`), regresa a su primer módulo.
+- **Cuenta sin módulos** (sin roles vigentes): antes veía el selector vacío; ahora no queda dentro. Al iniciar
+  sesión se cierra la sesión y el acceso muestra «Tu cuenta no tiene módulos asignados…». Si recarga con una
+  sesión así, se le trata como invitado (sin redirigir en ciclo).
+- Los estilos `.picker` siguen en `styles/marco.css` porque ese archivo es copia fiel del prototipo y no se edita;
+  ya nada los usa. La versión Node (`public/index.html`) tiene su propio selector y no se toca (convive aparte).
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/app/core/sesion/sesion.service.ts` | `rutaInicial()` va al primer módulo; cuenta sin módulos: se cierra la sesión (`sin_modulos`) |
+| `frontend/src/app/app.routes.ts` | Sin la ruta `/modulos` |
+| `frontend/src/app/layout/selector-modulo/selector-modulo.ts` | Borrado |
+| `frontend/src/app/core/sesion/sesion.service.spec.ts`, `sesion.guards.spec.ts` | 3 pruebas nuevas y 2 ajustadas |
+| `frontend/src/app/layout/marca/marca.ts` | Comentario |
+| `CLAUDE.md`, `README.md`, `docs/ARQUITECTURA.md`, `docs/PROBAR.md` | Sin menciones al selector |
+
+**Cómo se prueba:** `cd frontend && npm test` (49 pruebas) y `npm run build`. A mano: entra con
+`ana.ramirez@unistmo.example` (`Unistmo#2026`): debes llegar directo a Plan, y en la barra superior cambiar a Informe.
+
+---
+
 ## 2026-12-06 · Activación por correo: trabajo del PR #9 sobre la pantalla de usuarios, con correcciones
 
 Rama `login/activacion-correo`. Toma el trabajo de Andréz Talin (PR #9, `feature/activacion-gmail-smtp`: SMTP por

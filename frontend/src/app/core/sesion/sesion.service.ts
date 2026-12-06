@@ -1,9 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { MonoTypeOperatorFunction, Observable, catchError, defer, firstValueFrom, tap, throwError } from 'rxjs';
+import { MonoTypeOperatorFunction, Observable, catchError, defer, firstValueFrom, of, switchMap, tap, throwError } from 'rxjs';
 import { MODULOS } from '../modulos/modulos.registry';
 import { CredencialesAcceso, Desafio, ErrorAcceso, Perfil } from './perfil.model';
 import { SesionRepository } from './sesion.repository';
+
+const MSJ_SIN_MODULOS = 'Tu cuenta no tiene módulos asignados. Pide a Administración que revise tus roles.';
+
+/** El perfil puede entrar a algo: tiene al menos un módulo del registro. */
+function tieneModulos(p: Perfil): boolean {
+  return MODULOS.some((m) => p.modulos.includes(m.id));
+}
 
 /** Nombre visible de cada rol (mismos textos del prototipo v17). */
 export const NOMBRE_ROL: Record<string, string> = {
@@ -40,7 +47,9 @@ export class SesionService {
   async asegurarCargada(): Promise<void> {
     if (this.cargada) return;
     try {
-      this._perfil.set(await firstValueFrom(this.repo.actual()));
+      // Una sesión sin módulos no tiene a dónde entrar: se trata como invitado (evita redirigir en ciclo).
+      const p = await firstValueFrom(this.repo.actual());
+      this._perfil.set(p && tieneModulos(p) ? p : null);
     } catch {
       this._perfil.set(null);
     }
@@ -52,6 +61,15 @@ export class SesionService {
   /** Correo + contraseña. Al ok: perfil y aviso pendiente a los módulos. Sin código. */
   iniciarAcceso(c: CredencialesAcceso): Observable<Perfil> {
     return this.repo.iniciarAcceso(c).pipe(
+      // Sin módulos no hay a dónde entrar: se cierra la sesión que abrió el backend y se avisa en el acceso.
+      switchMap((p) =>
+        tieneModulos(p)
+          ? of(p)
+          : this.repo.cerrar().pipe(
+              catchError(() => of(undefined)),
+              switchMap(() => throwError(() => new HttpErrorResponse({ status: 403, error: { codigo: 'sin_modulos', mensaje: MSJ_SIN_MODULOS } }))),
+            ),
+      ),
       tap((p) => {
         this._perfil.set(p);
         this.cargada = true;
@@ -165,10 +183,13 @@ export class SesionService {
     return roles.some((r) => mios.includes(r));
   }
 
-  /** A dónde ir al entrar: directo al módulo si solo tiene uno; si no, al selector. */
+  /**
+   * A dónde ir al entrar: directo al primer módulo del perfil (orden del registro). No hay pantalla
+   * intermedia para elegir; los demás módulos se cambian desde la barra superior.
+   */
   rutaInicial(): string {
     const mods = this.modulos();
-    if (!this.autenticado()) return '/acceso';
-    return mods.length === 1 ? `/${mods[0].ruta}` : '/modulos';
+    if (!this.autenticado() || !mods.length) return '/acceso';
+    return `/${mods[0].ruta}`;
   }
 }

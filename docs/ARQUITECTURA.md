@@ -37,7 +37,7 @@ Un módulo nunca importa `models` de otro para escribir: usa el servicio del otr
 
 ```
 core/      singleton de la app: sesión, guards, registro de módulos, interceptor http
-layout/    marco compartido (shell, barra superior, menú lateral, selector, marca)
+layout/    marco compartido (shell, barra superior, menú lateral, marca)
 shared/    piezas visuales reutilizables, sin estado de negocio
 features/<modulo>/
    <modulo>.routes.ts    rutas + providers del módulo (aquí se eligen los repositorios)
