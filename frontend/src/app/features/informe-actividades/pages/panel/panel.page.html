@@ -1,6 +1,5 @@
 @if (esDocente()) {
   <sigd-inf-panel-docente />
 } @else {
-  <sigd-encabezado-pagina titulo="Panel de control" [subtitulo]="activo.modulo()?.nombre" />
-  <sigd-inf-en-construccion [etapa]="1" descripcion="Panel de Jefatura: contadores, informes pendientes y revisados recientemente." />
+  <sigd-inf-panel-jefatura />
 }
