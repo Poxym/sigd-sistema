@@ -168,3 +168,14 @@ class AltaUsuarioTest(SimpleTestCase):
 
     def test_orden_correo_antes_que_rol(self):
         self.assertRechaza(MSJ_CORREO_REPETIDO, "correo", correo="ana.ramirez@unistmo.example", rol="X")
+
+
+class ListaUsuariosTest(SimpleTestCase):
+    def test_lista_cada_cuenta_con_sus_roles_de_hoy(self):
+        ana = _cuenta("u1", "209", "ana@unistmo.example")
+        ana.primer_apellido = "Ramírez"
+        luis = _cuenta("u2", "118", "luis@unistmo.example")
+        luis.primer_apellido = "López"
+        usuarios = RepositorioUsuariosMemoria([ana, luis], roles={"u1": ["DOCENTE"]})
+        s = ServicioUsuarios(usuarios, hoy=lambda: HOY)
+        self.assertEqual([(u.id, roles) for u, roles in s.listar()], [("u2", []), ("u1", ["DOCENTE"])])

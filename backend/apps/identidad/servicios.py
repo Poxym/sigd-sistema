@@ -375,6 +375,10 @@ class ServicioUsuarios:
         """Códigos de los roles que la cuenta tiene hoy (para responder a la API)."""
         return self.usuarios.codigos_de_rol_vigentes(usuario.id, self.hoy())
 
+    def listar(self) -> list[tuple[Usuario, list[str]]]:
+        """Todas las cuentas (activas o no), cada una con los códigos de sus roles de hoy."""
+        return self.usuarios.listar_con_roles(self.hoy())
+
 
 def crear_servicio_usuarios() -> ServicioUsuarios:
     """Fábrica con el repositorio Django."""

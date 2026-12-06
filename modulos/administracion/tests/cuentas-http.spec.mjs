@@ -1,0 +1,108 @@
+// Prueba del ADAPTADOR HTTP de cuentas (src/modules/admin/repositorio/cuentas-http.js).
+// Es la pieza que, al compilar con `npm run build:sigd`, lleva las cuentas a Django en lugar de localStorage
+// (contrato: docs/USUARIOS_CONTRATO.md del SIGD, «Pantalla de usuarios conectada a la API»).
+// Se usa con un fetch FALSO: no hace falta el backend. Compara valores escritos aquí, no imágenes.
+import { test, expect } from '@playwright/test';
+
+const CUENTA_API = {
+  id: '0193b2c4-0000-7000-8000-000000000001', numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López',
+  segundo_apellido: '', nombre_completo: 'Luis López', correo: 'luis.lopez@unistmo.example', activo: true,
+  pendiente_activacion: false, roles: ['DOCENTE', 'JEFE_CARRERA'],
+};
+
+test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
+  await page.goto('/');
+  const r = await page.evaluate(async (cuentaApi) => {
+    const m = await import('/src/modules/admin/repositorio/cuentas-http.js');
+    const conRoles = (roles, extra = {}) => m.cuentaDesdeApi({ ...cuentaApi, ...extra, roles }).role;
+    return {
+      cuenta: m.cuentaDesdeApi(cuentaApi),
+      baja: (({ status, pendingActivation }) => ({ status, pendingActivation }))(m.cuentaDesdeApi({ ...cuentaApi, activo: false, pendiente_activacion: true })),
+      rolMayor: conRoles(['ADMINISTRADOR', 'JEFE_CARRERA']),
+      rolUnico: conRoles(['RECTORIA']),
+      sinRol: conRoles([]),
+      sinEtiqueta: conRoles(['SECRETARIA_ACADEMICA']),
+      rolesDelAlta: m.ROLES_DEL_ALTA,
+      cookie: [m.leerCsrf('sessionid=x; csrftoken=abc123; otra=1'), m.leerCsrf('')],
+    };
+  }, CUENTA_API);
+
+  expect(r.cuenta).toEqual({
+    // El id es el UUID de Django: no cambia aunque la lista cambie de orden.
+    id: CUENTA_API.id, num: '118', name: 'Luis López', mail: 'luis.lopez@unistmo.example',
+    role: 'Jefe de carrera', area: '—', status: 'Activo', pendingActivation: false, history: [],
+  });
+  expect(r.baja).toEqual({ status: 'Inactivo', pendingActivation: true });
+  expect(r.rolMayor).toBe('Administrador general');
+  expect(r.rolUnico).toBe('Rectoría');
+  expect(r.sinRol).toBe('Sin rol');
+  expect(r.sinEtiqueta).toBe('SECRETARIA_ACADEMICA');
+  expect(r.rolesDelAlta).toEqual(['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría', 'Administrador general']);
+  expect(r.cookie).toEqual(['abc123', '']);
+});
+
+test('cuentas-http: con npm run dev / npm test las cuentas siguen en localStorage', async ({ page }) => {
+  await page.goto('/');
+  const fuente = await page.evaluate(async () => (await import('/src/config/fuente-datos.js')).FUENTE_CUENTAS);
+  expect(fuente).toBe('local');
+});
+
+test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => {
+  await page.goto('/');
+  const r = await page.evaluate(async (cuentaApi) => {
+    const { crearCuentasHttp } = await import('/src/modules/admin/repositorio/cuentas-http.js');
+    // fetch falso: anota cada llamada y responde lo que diga «respuesta».
+    const llamadas = [];
+    const responde = (estado, cuerpo) => async (url, opciones = {}) => {
+      llamadas.push({ url, metodo: opciones.method || 'GET', credenciales: opciones.credentials, cabeceras: opciones.headers || {}, cuerpo: opciones.body ? JSON.parse(opciones.body) : null });
+      return new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } });
+    };
+    const sinRed = async () => { throw new TypeError('Failed to fetch'); };
+    const cuentas = (fetch) => crearCuentasHttp({ fetch, leerCookie: () => 'csrftoken=tok-1' });
+    const alta = { num: '302', nombres: 'Elena', primerApellido: 'Martínez', segundoApellido: '', mail: 'elena@unistmo.example', role: 'Docente' };
+    const atrapar = async (f) => { try { await f(); return null; } catch (e) { return e.message; } };
+
+    const lista = await cuentas(responde(200, [cuentaApi, { ...cuentaApi, id: 'uuid-209', numero_empleado: '209' }])).listar();
+    const get = llamadas.shift();
+    const altaBien = await cuentas(responde(201, { ...cuentaApi, numero_empleado: '302' })).darDeAlta(alta);
+    const post = llamadas.shift();
+    const rolSinCodigo = await cuentas(responde(201, cuentaApi)).darDeAlta({ ...alta, role: 'Secretaría de Rectoría' });
+    const llamadasTrasRolSinCodigo = llamadas.length;
+    return {
+      rolSinCodigo, llamadasTrasRolSinCodigo,
+      lista: lista.map((u) => [u.id, u.num]), get,
+      altaBien, post,
+      alta422: await cuentas(responde(422, { codigo: 'regla_negocio', mensaje: 'El correo institucional ya está registrado.', detalle: { campo: 'correo' } })).darDeAlta(alta),
+      alta400: await cuentas(responde(400, { codigo: 'datos_invalidos', mensaje: 'Revisa los datos enviados.', detalle: { campos: { correo: ['x'] } } })).darDeAlta(alta),
+      alta403: await cuentas(responde(403, { detail: 'x' })).darDeAlta(alta),
+      alta500: await cuentas(responde(500, undefined)).darDeAlta(alta),
+      altaSinRed: await cuentas(sinRed).darDeAlta(alta),
+      listar403: await atrapar(() => cuentas(responde(403, { detail: 'x' })).listar()),
+      listarSinRed: await atrapar(() => cuentas(sinRed).listar()),
+    };
+  }, CUENTA_API);
+
+  // Cada cuenta conserva el UUID que manda Django como id.
+  expect(r.lista).toEqual([[CUENTA_API.id, '118'], ['uuid-209', '209']]);
+  expect(r.get).toEqual({ url: '/api/identidad/usuarios/', metodo: 'GET', credenciales: 'same-origin', cabeceras: { Accept: 'application/json' }, cuerpo: null });
+
+  expect(r.altaBien).toEqual({ ok: true });
+  expect(r.post).toEqual({
+    url: '/api/identidad/usuarios/', metodo: 'POST', credenciales: 'same-origin',
+    cabeceras: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': 'tok-1' },
+    cuerpo: { numero_empleado: '302', nombres: 'Elena', primer_apellido: 'Martínez', segundo_apellido: '', correo: 'elena@unistmo.example', rol: 'DOCENTE' },
+  });
+
+  const SESION = 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.';
+  const CONEXION = 'No se pudo conectar con el servidor. Intenta de nuevo.';
+  expect(r.alta422).toEqual({ ok: false, mensaje: 'El correo institucional ya está registrado.', campo: 'correo' });
+  expect(r.alta400).toEqual({ ok: false, mensaje: 'Revisa los datos enviados.', campo: null });
+  expect(r.alta403).toEqual({ ok: false, mensaje: SESION, campo: null });
+  expect(r.alta500).toEqual({ ok: false, mensaje: CONEXION, campo: null });
+  expect(r.altaSinRed).toEqual({ ok: false, mensaje: CONEXION, campo: null });
+  // Una etiqueta sin código ni siquiera llega al servidor.
+  expect(r.rolSinCodigo).toEqual({ ok: false, mensaje: 'Selecciona un rol institucional válido.', campo: 'rol' });
+  expect(r.llamadasTrasRolSinCodigo).toBe(0);
+  expect(r.listar403).toBe(SESION);
+  expect(r.listarSinRed).toBe(CONEXION);
+});

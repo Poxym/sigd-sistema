@@ -36,7 +36,7 @@ class PeriodosApiTest(TestCase):
     def setUp(self):
         self.cliente = APIClient()
         self.admin = Usuario.objects.create_user("admin@unistmo.example", "x", numero_empleado="001", nombres="Admin", primer_apellido="SIGD")
-        rol = Rol.objects.create(codigo="ADMINISTRADOR", nombre="Administrador")
+        rol = Rol.objects.get(codigo="ADMINISTRADOR")  # lo crea la migración 0007
         AsignacionRol.objects.create(usuario=self.admin, rol=rol, inicio=date(2026, 1, 1))
         self.docente = Usuario.objects.create_user("ana@unistmo.example", "x", numero_empleado="209", nombres="Ana", primer_apellido="Ramírez")
 
