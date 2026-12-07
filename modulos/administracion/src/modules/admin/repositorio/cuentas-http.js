@@ -7,6 +7,12 @@
    - darDeAlta(f): POST con la cuenta nueva → {ok:true, invitacionEnviada} o {ok:false, mensaje, campo}. Nunca lanza.
    - editar(id, f): PATCH a la cuenta (editar, dar de baja o reactivar) → {ok:true, invitacionEnviada: true|false|null}
      o {ok:false, mensaje, campo}. Nunca lanza. invitacionEnviada es null si no hacía falta reenviar el aviso.
+   - opciones(): GET …/usuarios/opciones/ → {ok:true, campus, carreras, categorias} (lo que ofrece el diálogo) o
+     {ok:false, mensaje}. Nunca lanza.
+   - detalle(id): GET …/usuarios/<id>/ → {ok:true, cuenta, historial} (historial de roles, carreras, categorías y
+     estados, cada tramo {nombre, inicio, fin, motivo}) o {ok:false, mensaje}. Nunca lanza.
+   El alta y la edición mandan la ficha (campus, carrera y categoría por id; campus vacío = Institucional) y la edición,
+   además, la fecha efectiva y el motivo del movimiento o de la baja.
    Es la ÚNICA pieza que sabe de la API y la que lee la cookie csrftoken (del document GLOBAL: la cookie es de la
    página, no del Shadow DOM del módulo). fetch y la lectura de la cookie llegan por parámetro para poder probarlo
    sin backend. */
@@ -14,11 +20,14 @@
 const URL_USUARIOS = '/api/identidad/usuarios/';
 
 // Etiqueta del módulo ↔ código de rol en Django, en orden de prioridad: si una cuenta tiene varios roles, la tabla
-// muestra el primero de esta lista que tenga. Las etiquetas sin código (Secretarías y Representante) no están.
+// muestra el primero de esta lista que tenga.
 const ROLES = [
   ['Administrador general', 'ADMINISTRADOR'],
   ['Rectoría', 'RECTORIA'],
   ['Vicerrectoría', 'VICERRECTORIA'],
+  ['Secretaría de Rectoría', 'SECRETARIA_RECTORIA'],
+  ['Secretaría de Vicerrectoría', 'SECRETARIA_VICERRECTORIA'],
+  ['Representante de distinciones', 'REPRESENTANTE_INSTITUCIONAL'],
   ['Jefe de carrera', 'JEFE_CARRERA'],
   ['Docente', 'DOCENTE'],
 ];
@@ -26,7 +35,8 @@ const CODIGO_DE = new Map(ROLES);
 const ETIQUETA_DE = new Map(ROLES.map(([etiqueta, codigo]) => [codigo, etiqueta]));
 
 // Roles que ofrece «Nuevo usuario» en modo SIGD, en el orden de siempre (el de labelRoles en config/dominio.js).
-export const ROLES_DEL_ALTA = ['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría', 'Administrador general'];
+export const ROLES_DEL_ALTA = ['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría', 'Secretaría de Rectoría',
+  'Secretaría de Vicerrectoría', 'Representante de distinciones', 'Administrador general'];
 
 const MSJ_SESION = 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.';
 const MSJ_CONEXION = 'No se pudo conectar con el servidor. Intenta de nuevo.';
@@ -49,7 +59,7 @@ export function cuentaDesdeApi(u) {
     name: u.nombre_completo,
     mail: u.correo,
     role: etiquetaDeRoles(u.roles || []),
-    area: '—',
+    area: u.campus?.nombre || 'Institucional',
     status: u.activo ? 'Activo' : 'Inactivo',
     pendingActivation: Boolean(u.pendiente_activacion),
     history: [],
@@ -57,6 +67,12 @@ export function cuentaDesdeApi(u) {
     nombres: u.nombres,
     primerApellido: u.primer_apellido,
     segundoApellido: u.segundo_apellido,
+    // Ficha institucional de hoy (ids de Django y nombres para la tabla).
+    campusId: u.campus?.id || '',
+    careerId: u.carrera?.id || '',
+    careerName: u.carrera?.nombre || '',
+    categoryId: u.categoria?.id || '',
+    categoryName: u.categoria?.nombre || '',
   };
 }
 
@@ -86,6 +102,33 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
     segundo_apellido: String(f.segundoApellido || '').trim(),
     correo: String(f.mail || '').trim(),
   });
+  // Ficha del formulario (ids; vacío = sin campus / sin carrera / sin categoría).
+  const fichaDe = (f) => ({ campus: f.campusId || null, carrera: f.careerId || null, categoria: f.categoryId || null });
+
+  // GET de solo lectura → {ok:true, cuerpo} o {ok:false, mensaje}.
+  async function leer(url) {
+    let r;
+    try {
+      r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    } catch { return { ok: false, mensaje: MSJ_CONEXION }; }
+    if (r.status === 401 || r.status === 403) return { ok: false, mensaje: MSJ_SESION };
+    if (r.status === 404) return { ok: false, mensaje: MSJ_NO_EXISTE };
+    if (!r.ok) return { ok: false, mensaje: MSJ_CONEXION };
+    try { return { ok: true, cuerpo: await r.json() }; } catch { return { ok: false, mensaje: MSJ_CONEXION }; }
+  }
+
+  async function opciones() {
+    const r = await leer(`${URL_USUARIOS}opciones/`);
+    if (!r.ok) return r;
+    const { campus = [], carreras = [], categorias = [] } = r.cuerpo || {};
+    return { ok: true, campus, carreras, categorias };
+  }
+
+  async function detalle(id) {
+    const r = await leer(`${URL_USUARIOS}${encodeURIComponent(id)}/`);
+    if (!r.ok) return r;
+    return { ok: true, cuenta: cuentaDesdeApi(r.cuerpo), historial: r.cuerpo.historial || {} };
+  }
 
   // Envía el cuerpo con la cookie de sesión y el token CSRF → la respuesta, o null si no hubo conexión.
   async function enviar(metodo, url, cuerpo) {
@@ -116,7 +159,7 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
   async function darDeAlta(f) {
     const rol = CODIGO_DE.get(f.role);
     if (!rol) return { ok: false, mensaje: MSJ_ROL, campo: 'rol' };
-    const r = await enviar('POST', URL_USUARIOS, { ...datosDe(f), rol });
+    const r = await enviar('POST', URL_USUARIOS, { ...datosDe(f), rol, ...fichaDe(f) });
     if (r?.status === 201) {
       // invitacion_enviada: si salió el correo que avisa a la persona (docs/USUARIOS_CONTRATO.md). Solo un false
       // explícito cuenta como fallo: la cuenta ya quedó creada y no hay que alarmar sin motivo.
@@ -130,7 +173,10 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
   // un código que la tabla muestra tal cual) es el que la cuenta ya tenía: no se envía y sus roles no cambian.
   async function editar(id, f) {
     const rol = CODIGO_DE.get(f.role);
-    const cuerpo = { ...datosDe(f), ...(rol ? { rol } : {}), activo: f.status === 'Activo' };
+    const cuerpo = {
+      ...datosDe(f), ...(rol ? { rol } : {}), activo: f.status === 'Activo', ...fichaDe(f),
+      fecha_efectiva: f.movementDate || null, motivo: String(f.movementReason || '').trim(),
+    };
     const r = await enviar('PATCH', `${URL_USUARIOS}${encodeURIComponent(id)}/`, cuerpo);
     if (r?.status === 200) {
       const cuenta = await r.json().catch(() => ({}));
@@ -139,5 +185,5 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
     return fallo(r);
   }
 
-  return { listar, darDeAlta, editar };
+  return { listar, darDeAlta, editar, opciones, detalle };
 }

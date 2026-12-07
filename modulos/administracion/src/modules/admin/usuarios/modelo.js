@@ -20,7 +20,14 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
 
   // ───── Lista ─────
   // Busca en nombre, número, correo y adscripción; rol y estado: 'all' = todos.
-  const filtrar = (q, r, s) => cuentas().filter(u => (r === 'all' || u.role === r) && (s === 'all' || u.status === s) && [u.name, u.num, u.mail, u.area].some(v => includes(v, q)));
+  // Modo SIGD: «Sin activar» (activa, sin contraseña todavía) es un estado aparte: «Activos» no la incluye.
+  const conEstado = (u, s) => {
+    if (s === 'all') return true;
+    if (!servidor) return u.status === s;
+    if (s === 'Sin activar') return u.status === 'Activo' && u.pendingActivation;
+    return u.status === s && !(s === 'Activo' && u.pendingActivation);
+  };
+  const filtrar = (q, r, s) => cuentas().filter(u => (r === 'all' || u.role === r) && conEstado(u, s) && [u.name, u.num, u.mail, u.area].some(v => includes(v, q)));
 
   // Cuentas activas por grupo de roles (las tarjetas de arriba).
   function activosPorGrupo() {
@@ -217,8 +224,37 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
   }
   // Envía el alta a la API → {ok:true} o {ok:false, mensaje, campo}.
   const darDeAltaEnServidor = (f) => servidor.darDeAlta(f);
+  // Opciones del diálogo (campus, carreras con sus campus y categorías activos). Se piden una vez y se guardan mientras
+  // la página esté abierta → {ok:true, campus, carreras, categorias} o {ok:false, mensaje}.
+  let opcionesSigd = null;
+  async function cargarOpciones() {
+   if (opcionesSigd) return { ok: true, ...opcionesSigd };
+   const r = await servidor.opciones();
+   if (r.ok) opcionesSigd = { campus: r.campus, carreras: r.carreras, categorias: r.categorias };
+   return r;
+  }
+  // La cuenta con su historial (roles, carreras, categorías y estados) → {ok:true, cuenta, historial} o {ok:false, mensaje}.
+  const cargarDetalle = (id) => servidor.detalle(id);
+
+  // Ficha institucional, en el orden del contrato: campus → carrera → categoría. Un rol académico (Docente, Jefe de
+  // carrera) pide las tres; los demás, campus opcional (vacío = Institucional). Se acepta lo que la cuenta ya tenía.
+  function revisarFicha(f, antes) {
+   const o = opcionesSigd || { campus: [], carreras: [], categorias: [] };
+   const campusId = f.campusId || '', careerId = f.careerId || '', categoryId = f.categoryId || '';
+   const campusValido = o.campus.some(c => c.id === campusId) || (campusId && campusId === antes?.campusId);
+   if (campusId && !campusValido) return 'Selecciona una adscripción institucional vigente';
+   if (!v41AcademicRole(f.role)) return null;
+   if (!campusId) return 'Selecciona una adscripción institucional vigente';
+   const misma = antes && careerId && careerId === antes.careerId && campusId === antes.campusId;
+   const carrera = o.carreras.find(c => c.id === careerId);
+   if (!careerId || !(misma || carrera?.campus.includes(campusId))) return 'Selecciona una carrera vigente del campus indicado';
+   if (!categoryId || !(o.categorias.some(c => c.id === categoryId) || categoryId === antes?.categoryId)) return 'Selecciona una categoría docente vigente';
+   return null;
+  }
+
   // Revisión del alta antes de enviarla, con las cuentas ya cargadas, en el orden del contrato (número → correo →
-  // rol → administración única) y con los textos de siempre. Avisa sin esperar al servidor, pero quien decide es él.
+  // rol → campus → carrera → categoría → administración única) y con los textos de siempre. Avisa sin esperar al
+  // servidor, pero quien decide es él.
   function revisarAlta(f) {
    const users=cuentas(), n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
    if(!/^\d+$/.test(n))return 'El número de empleado debe contener solo dígitos';
@@ -226,14 +262,17 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
    if(!mail)return 'El correo institucional es obligatorio';
    if(users.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
    if(!ROLES_DEL_ALTA.includes(f.role))return 'Selecciona un rol institucional válido';
+   const ficha=revisarFicha(f,null);if(ficha)return ficha;
    if(f.role==='Administrador general'&&users.some(u=>u.role==='Administrador general'&&u.status==='Activo'))return 'La administración general solo puede asignarse a una cuenta activa';
    return null;
   }
   // Editar y dar de baja (status 'Inactivo') en la API → {ok:true, invitacionEnviada} o {ok:false, mensaje, campo}.
   const editarEnServidor = (id, f) => servidor.editar(id, f);
   // Revisión de la edición antes de enviarla, con las mismas reglas que Django (docs/USUARIOS_CONTRATO.md) y los textos
-  // de siempre: número → correo → rol → administración general (una sola activa, y siempre al menos una).
-  // El rol que la cuenta ya tenía se acepta aunque no esté en la lista del alta (p. ej. «Sin rol»).
+  // de siempre: número → correo → rol → campus → carrera → categoría → administración general (una sola activa, y
+  // siempre al menos una) → movimiento (fecha efectiva y motivo si cambia rol, campus, carrera o categoría) → motivo de
+  // la baja o la reactivación. El rol que la cuenta ya tenía se acepta aunque no esté en la lista (p. ej. «Sin rol»).
+  // Una edición que solo cambia el estado no revisa la ficha (una cuenta incompleta también se puede dar de baja).
   function revisarEdicion(f, id) {
    const users=cuentas(), antes=cuenta(id), otras=users.filter(u=>String(u.id)!==String(id));
    const n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
@@ -242,15 +281,31 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
    if(!mail)return 'El correo institucional es obligatorio';
    if(otras.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
    if(!ROLES_DEL_ALTA.includes(f.role)&&f.role!==antes?.role)return 'Selecciona un rol institucional válido';
+   const academico=v41AcademicRole(f.role), igual=(a,b)=>(a||'')===(b||'');
+   const movimiento=f.role!==antes?.role||!igual(f.campusId,antes?.campusId)||academico&&(!igual(f.careerId,antes?.careerId)||!igual(f.categoryId,antes?.categoryId));
+   const cambiaEstado=f.status!==antes?.status;
+   const soloEstado=!movimiento&&['num','mail','nombres','primerApellido','segundoApellido'].every(c=>igual(String(f[c]||'').trim(),String(antes?.[c]||'').trim()));
+   if(!soloEstado){const ficha=revisarFicha(f,antes);if(ficha)return ficha;}
    const esAdmin=(u)=>u?.role==='Administrador general'&&u?.status==='Activo';
    const otraAdmin=otras.some(esAdmin), adminAntes=esAdmin(antes), adminDespues=esAdmin(f);
    if(adminDespues&&!adminAntes&&otraAdmin)return 'La administración general solo puede asignarse a una cuenta activa';
    if(adminAntes&&!adminDespues&&!otraAdmin)return 'Debe mantenerse una cuenta de administración general activa';
+   const motivo=String(f.movementReason||'').trim();
+   if(movimiento){
+    if(!f.movementDate||!motivo)return 'Indica la fecha efectiva y el motivo del movimiento';
+    if(f.movementDate>hoyLocal())return 'Los movimientos futuros deben registrarse mediante una solicitud programada';
+   }
+   if(cambiaEstado&&!motivo)return 'Indica el motivo de la baja o la reactivación';
    return null;
+  }
+  // Pregunta antes de dar de baja una cuenta activa; null si no es una baja.
+  function preguntaDeBaja(f, id) {
+   const antes=cuenta(id);
+   return antes?.status==='Activo'&&f.status==='Inactivo'?`¿Dar de baja a ${antes.name}? Ya no podrá entrar al SIGD.`:null;
   }
 
   return { filtrar, activosPorGrupo, cuenta, adscripcionesDisponibles, categoriasDisponibles, carrerasDisponibles,
     esAcademico: v41AcademicRole, revisarDocente, revisarMovimiento, anotar, revisar, guardarCuenta, historialAdscripcion,
     historialCarrera, permisosDe, cambiarPermiso, importarCSV, guardar, enSigd, rolesDelAlta, cargarDelServidor,
-    darDeAltaEnServidor, revisarAlta, editarEnServidor, revisarEdicion };
+    darDeAltaEnServidor, revisarAlta, editarEnServidor, revisarEdicion, cargarOpciones, cargarDetalle, preguntaDeBaja };
 }

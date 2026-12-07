@@ -8,7 +8,9 @@
    - Diálogo y guardado: abre el diálogo (setModal antes de abrirlo) y guarda con el mismo orden de antes
      (usuarios/guardar.js): avisos, guardado, cierre del diálogo, repintado e historiales (pasos 10 y 11).
    - Modo SIGD (modelo.enSigd): la lista se pide a la API al arrancar y después de cada alta o edición; «Nuevo
-     usuario» envía el alta y el lápiz, la edición (también dar de baja, con el estado «Inactivo»); importar solo
+     usuario» envía el alta y el lápiz, la edición (también dar de baja, con el estado «Inactivo», motivo y
+     confirmación). El diálogo se abre con las opciones de campus, carreras y categorías y, al editar, con el historial
+     de la cuenta; importar solo
      avisa, porque aún no tiene API. Todo pasa por el modelo: el controlador no conoce el adaptador HTTP. En modo
      local todo es como antes.
    Sin reglas de negocio ni acceso a datos. */
@@ -40,7 +42,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     else vista.alImportar(importar);
     vista.alFiltrar(render);
     vista.agregarRoles(labelRoles);
-    if (enSigd) recargar();
+    if (enSigd) { vista.agregarEstadoSinActivar(); recargar(); }
   }
 
   // Modo SIGD · pide la lista a la API, la pone en el repositorio y repinta todo (también los conteos de Inicio).
@@ -75,11 +77,21 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   }
 
   // ───── Diálogo ─────
-  function abrir(id) {
+  // Modo SIGD: antes de abrir pide las opciones del diálogo y, al editar, el historial de la cuenta; si no llegan, avisa
+  // y no abre.
+  async function abrir(id) {
     const u = modelo.cuenta(id);
     if (enSigd) {
+      const opciones = await modelo.cargarOpciones();
+      if (!opciones.ok) { notify(opciones.mensaje); return }
+      let historial = null;
+      if (u) {
+        const detalle = await modelo.cargarDetalle(u.id);
+        if (!detalle.ok) { notify(detalle.mensaje); return }
+        historial = detalle.historial;
+      }
       setModal('user', u?.id ?? null);
-      dialogos.abrirAlta(modelo.rolesDelAlta(), u);
+      dialogos.abrirAlta(modelo.rolesDelAlta(), opciones, u, historial);
       return;
     }
     setModal('user', u?.id || null);
@@ -94,6 +106,9 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     if (enviando) return;
     const id = getModal().item;
     const aviso = id ? modelo.revisarEdicion(f, id) : modelo.revisarAlta(f); if (aviso) { notify(aviso); return }
+    // Dar de baja pide confirmación: cancelar no envía nada y deja el diálogo abierto.
+    const pregunta = id ? modelo.preguntaDeBaja(f, id) : null;
+    if (pregunta && !dialogos.confirmar(pregunta)) return;
     enviando = true;
     try {
       const r = id ? await modelo.editarEnServidor(id, f) : await modelo.darDeAltaEnServidor(f);

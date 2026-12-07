@@ -7,7 +7,9 @@ import { test, expect } from '@playwright/test';
 const CUENTA_API = {
   id: '0193b2c4-0000-7000-8000-000000000001', numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López',
   segundo_apellido: '', nombre_completo: 'Luis López', correo: 'luis.lopez@unistmo.example', activo: true,
-  pendiente_activacion: false, roles: ['DOCENTE', 'JEFE_CARRERA'],
+  pendiente_activacion: false, roles: ['DOCENTE', 'JEFE_CARRERA'], estado: 'activo',
+  campus: { id: 'c-teh', nombre: 'Tehuantepec' }, carrera: { id: 'k-ind', nombre: 'Ingeniería Industrial' },
+  categoria: { id: 'g-tb', nombre: 'Titular B' },
 };
 
 test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
@@ -24,22 +26,30 @@ test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
       sinEtiqueta: conRoles(['SECRETARIA_ACADEMICA']),
       rolesDelAlta: m.ROLES_DEL_ALTA,
       cookie: [m.leerCsrf('sessionid=x; csrftoken=abc123; otra=1'), m.leerCsrf('')],
+      institucional: (({ area, campusId, careerId, careerName, categoryId, categoryName }) => ({ area, campusId, careerId, careerName, categoryId, categoryName }))(
+        m.cuentaDesdeApi({ ...cuentaApi, campus: null, carrera: null, categoria: null })),
     };
   }, CUENTA_API);
 
   expect(r.cuenta).toEqual({
     // El id es el UUID de Django: no cambia aunque la lista cambie de orden.
     id: CUENTA_API.id, num: '118', name: 'Luis López', mail: 'luis.lopez@unistmo.example',
-    role: 'Jefe de carrera', area: '—', status: 'Activo', pendingActivation: false, history: [],
+    role: 'Jefe de carrera', area: 'Tehuantepec', status: 'Activo', pendingActivation: false, history: [],
     // Para llenar el diálogo «Editar usuario» con el nombre en tres campos.
     nombres: 'Luis', primerApellido: 'López', segundoApellido: '',
+    // Ficha institucional de hoy (ids de Django y nombres para la tabla).
+    campusId: 'c-teh', careerId: 'k-ind', careerName: 'Ingeniería Industrial', categoryId: 'g-tb', categoryName: 'Titular B',
   });
+  // Sin campus: Institucional; sin carrera ni categoría: vacíos.
+  expect(r.institucional).toEqual({ area: 'Institucional', campusId: '', careerId: '', careerName: '', categoryId: '', categoryName: '' });
   expect(r.baja).toEqual({ status: 'Inactivo', pendingActivation: true });
   expect(r.rolMayor).toBe('Administrador general');
   expect(r.rolUnico).toBe('Rectoría');
   expect(r.sinRol).toBe('Sin rol');
   expect(r.sinEtiqueta).toBe('SECRETARIA_ACADEMICA');
-  expect(r.rolesDelAlta).toEqual(['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría', 'Administrador general']);
+  // Los 8 roles del módulo tienen código en Django.
+  expect(r.rolesDelAlta).toEqual(['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría', 'Secretaría de Rectoría',
+    'Secretaría de Vicerrectoría', 'Representante de distinciones', 'Administrador general']);
   expect(r.cookie).toEqual(['abc123', '']);
 });
 
@@ -70,7 +80,7 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
     const post = llamadas.shift();
     const altaSinInvitacion = await cuentas(responde(201, { ...cuentaApi, numero_empleado: '302', invitacion_enviada: false })).darDeAlta(alta);
     llamadas.shift();
-    const rolSinCodigo = await cuentas(responde(201, cuentaApi)).darDeAlta({ ...alta, role: 'Secretaría de Rectoría' });
+    const rolSinCodigo = await cuentas(responde(201, cuentaApi)).darDeAlta({ ...alta, role: 'Rol inventado' });
     const llamadasTrasRolSinCodigo = llamadas.length;
     return {
       rolSinCodigo, llamadasTrasRolSinCodigo,
@@ -96,7 +106,8 @@ test('cuentas-http: listar con GET y dar de alta con POST', async ({ page }) => 
   expect(r.post).toEqual({
     url: '/api/identidad/usuarios/', metodo: 'POST', credenciales: 'same-origin',
     cabeceras: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': 'tok-1' },
-    cuerpo: { numero_empleado: '302', nombres: 'Elena', primer_apellido: 'Martínez', segundo_apellido: '', correo: 'elena@unistmo.example', rol: 'DOCENTE' },
+    cuerpo: { numero_empleado: '302', nombres: 'Elena', primer_apellido: 'Martínez', segundo_apellido: '', correo: 'elena@unistmo.example', rol: 'DOCENTE',
+      campus: null, carrera: null, categoria: null },
   });
 
   const SESION = 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.';
@@ -146,14 +157,78 @@ test('cuentas-http: editar y dar de baja con PATCH', async ({ page }) => {
   expect(r.patch).toEqual({
     url: `/api/identidad/usuarios/${CUENTA_API.id}/`, metodo: 'PATCH',
     cabeceras: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': 'tok-1' },
-    cuerpo: { numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López', segundo_apellido: 'Cruz', correo: 'luis.lopez@unistmo.example', rol: 'DOCENTE', activo: false },
+    cuerpo: { numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López', segundo_apellido: 'Cruz', correo: 'luis.lopez@unistmo.example', rol: 'DOCENTE', activo: false,
+      campus: null, carrera: null, categoria: null, fecha_efectiva: null, motivo: '' },
   });
   // Si se corrigió el correo de una cuenta sin activar, Django vuelve a mandar el aviso y dice si salió.
   expect(r.conAviso).toEqual({ ok: true, invitacionEnviada: true });
   expect(r.avisoFallido).toEqual({ ok: true, invitacionEnviada: false });
-  expect(r.sinRol).toEqual({ numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López', segundo_apellido: 'Cruz', correo: 'luis.lopez@unistmo.example', activo: true });
+  expect(r.sinRol).toEqual({ numero_empleado: '118', nombres: 'Luis', primer_apellido: 'López', segundo_apellido: 'Cruz', correo: 'luis.lopez@unistmo.example', activo: true,
+    campus: null, carrera: null, categoria: null, fecha_efectiva: null, motivo: '' });
   expect(r.e422).toEqual({ ok: false, mensaje: 'Debe mantenerse una cuenta de administración general activa.', campo: 'activo' });
   expect(r.e404).toEqual({ ok: false, mensaje: 'La cuenta ya no existe. Actualiza la lista.', campo: null });
   expect(r.e403).toEqual({ ok: false, mensaje: 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.', campo: null });
   expect(r.sinRed).toEqual({ ok: false, mensaje: 'No se pudo conectar con el servidor. Intenta de nuevo.', campo: null });
+});
+
+test('cuentas-http: ficha en el alta y la edición, opciones y detalle', async ({ page }) => {
+  await page.goto('/');
+  const r = await page.evaluate(async (cuentaApi) => {
+    const { crearCuentasHttp } = await import('/src/modules/admin/repositorio/cuentas-http.js');
+    const llamadas = [];
+    const responde = (estado, cuerpo) => async (url, opciones = {}) => {
+      llamadas.push({ url, metodo: opciones.method || 'GET', cuerpo: opciones.body ? JSON.parse(opciones.body) : null });
+      return new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } });
+    };
+    const sinRed = async () => { throw new TypeError('Failed to fetch'); };
+    const cuentas = (fetch) => crearCuentasHttp({ fetch, leerCookie: () => 'csrftoken=tok-1' });
+    const ficha = { campusId: 'c-teh', careerId: 'k-ind', categoryId: 'g-tb' };
+    const f = { num: '118', nombres: 'Luis', primerApellido: 'López', segundoApellido: '', mail: 'luis@unistmo.example', role: 'Jefe de carrera', status: 'Activo', ...ficha };
+
+    await cuentas(responde(201, cuentaApi)).darDeAlta(f);
+    const post = llamadas.shift().cuerpo;
+    await cuentas(responde(200, cuentaApi)).editar('u1', { ...f, movementDate: '2026-11-15', movementReason: '  Traslado  ' });
+    const patch = llamadas.shift().cuerpo;
+    // «Institucional» = campus vacío → null.
+    await cuentas(responde(200, cuentaApi)).editar('u1', { ...f, role: 'Rectoría', campusId: '', careerId: '', categoryId: '' });
+    const institucional = llamadas.shift().cuerpo;
+
+    const OPCIONES = {
+      roles: [{ codigo: 'DOCENTE', nombre: 'Docente' }], campus: [{ id: 'c-teh', nombre: 'Tehuantepec' }],
+      carreras: [{ id: 'k-ind', clave: 'REF-TEH-05', nombre: 'Ingeniería Industrial', campus: ['c-teh'] }],
+      categorias: [{ id: 'g-tb', nombre: 'Titular B' }],
+    };
+    const opciones = await cuentas(responde(200, OPCIONES)).opciones();
+    const urlOpciones = llamadas.shift().url;
+    const HISTORIAL = { roles: [{ nombre: 'Docente · Tehuantepec', inicio: '2026-01-01', fin: null, motivo: 'Alta inicial' }], carreras: [], categorias: [], estados: [] };
+    const detalle = await cuentas(responde(200, { ...cuentaApi, historial: HISTORIAL })).detalle('u1');
+    const urlDetalle = llamadas.shift().url;
+    return {
+      post, patch, institucional, opciones, urlOpciones, urlDetalle,
+      detalle: { ok: detalle.ok, area: detalle.cuenta?.area, historial: detalle.historial },
+      opciones403: await cuentas(responde(403, { detail: 'x' })).opciones(),
+      opcionesSinRed: await cuentas(sinRed).opciones(),
+      detalle404: await cuentas(responde(404, { codigo: 'no_encontrado' })).detalle('x'),
+      detalleSinRed: await cuentas(sinRed).detalle('x'),
+      HISTORIAL,
+    };
+  }, CUENTA_API);
+
+  expect(r.post).toMatchObject({ rol: 'JEFE_CARRERA', campus: 'c-teh', carrera: 'k-ind', categoria: 'g-tb' });
+  expect(r.patch).toMatchObject({ rol: 'JEFE_CARRERA', campus: 'c-teh', carrera: 'k-ind', categoria: 'g-tb', fecha_efectiva: '2026-11-15', motivo: 'Traslado', activo: true });
+  expect(r.institucional).toMatchObject({ rol: 'RECTORIA', campus: null, carrera: null, categoria: null });
+  expect(r.urlOpciones).toBe('/api/identidad/usuarios/opciones/');
+  expect(r.opciones).toEqual({
+    ok: true, campus: [{ id: 'c-teh', nombre: 'Tehuantepec' }],
+    carreras: [{ id: 'k-ind', clave: 'REF-TEH-05', nombre: 'Ingeniería Industrial', campus: ['c-teh'] }],
+    categorias: [{ id: 'g-tb', nombre: 'Titular B' }],
+  });
+  expect(r.urlDetalle).toBe('/api/identidad/usuarios/u1/');
+  expect(r.detalle).toEqual({ ok: true, area: 'Tehuantepec', historial: r.HISTORIAL });
+  const SESION = 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.';
+  const CONEXION = 'No se pudo conectar con el servidor. Intenta de nuevo.';
+  expect(r.opciones403).toEqual({ ok: false, mensaje: SESION });
+  expect(r.opcionesSinRed).toEqual({ ok: false, mensaje: CONEXION });
+  expect(r.detalle404).toEqual({ ok: false, mensaje: 'La cuenta ya no existe. Actualiza la lista.' });
+  expect(r.detalleSinRed).toEqual({ ok: false, mensaje: CONEXION });
 });
