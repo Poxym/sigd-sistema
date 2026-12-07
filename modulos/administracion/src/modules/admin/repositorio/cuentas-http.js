@@ -51,6 +51,9 @@ function etiquetaDeRoles(codigos) {
   return codigos[0] || 'Sin rol';
 }
 
+// Docente y Jefe de carrera necesitan campus: sin él no son «Institucional», les falta su adscripción.
+const ROLES_ACADEMICOS = ['DOCENTE', 'JEFE_CARRERA'];
+
 // Una cuenta de la API con la forma del módulo. El id es el UUID de Django: no cambia aunque la lista cambie de orden.
 export function cuentaDesdeApi(u) {
   return {
@@ -59,7 +62,7 @@ export function cuentaDesdeApi(u) {
     name: u.nombre_completo,
     mail: u.correo,
     role: etiquetaDeRoles(u.roles || []),
-    area: u.campus?.nombre || 'Institucional',
+    area: u.campus?.nombre || ((u.roles || []).some((c) => ROLES_ACADEMICOS.includes(c)) ? 'Sin adscripción' : 'Institucional'),
     status: u.activo ? 'Activo' : 'Inactivo',
     pendingActivation: Boolean(u.pendiente_activacion),
     history: [],

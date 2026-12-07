@@ -2,6 +2,8 @@
    Solo pinta lo que recibe y avisa de los clics; nunca toca la base ni el repositorio.
    El HTML que genera es el mismo de antes (movido sin cambios desde inicio/index.js).
    Importante: aquí no se usa `document` global; todo pasa por $ y el document del Shadow DOM del módulo. */
+import { estadoDeVentana } from '../../../core/utilidades.js';
+
 export function crearVistaInicio({ $, esc, stateTag, fechaDMA, document }) {
 
   /* Pinta el panel. «alAbrirSolicitud(id)» se llama al hacer clic en un pendiente; «alIrCifra(seccion, estado)», al
@@ -27,7 +29,7 @@ export function crearVistaInicio({ $, esc, stateTag, fechaDMA, document }) {
    $('homeTasks').innerHTML=tasks.length?tasks.map(r=>`<button class="home-task" type="button" data-home-request="${r.id}"><span class="home-task-icon ${r.status==='autorizada'?'approved':''}"><i class="ti ${r.status==='autorizada'?'ti-check':'ti-clock-exclamation'}"></i></span><span class="home-task-main"><strong>${esc(r.title)}</strong><span>${esc(r.authority)} · ${r.status==='autorizada'?'Autorizada, pendiente de aplicación':'Pendiente de autorización'}</span></span><i class="ti ti-chevron-right home-task-arrow"></i></button>`).join(''):`<div class="home-empty"><i class="ti ti-circle-check"></i><strong>Sin pendientes administrativos</strong><span>Las solicitudes nuevas aparecerán aquí.</span></div>`;
    document.querySelectorAll('[data-home-request]').forEach(b=>b.onclick=()=>alAbrirSolicitud(Number(b.dataset.homeRequest)));
    const periods=[['Plan de Trabajo',periodo.planStart,periodo.planEnd,periodo.planState],['Informe de Actividades',periodo.reportStart,periodo.reportEnd,periodo.reportState]];
-   $('homePeriodList').innerHTML=periods.map(x=>`<div class="home-period"><span class="home-period-icon"><i class="ti ti-calendar-event"></i></span><div class="home-period-content"><strong>${x[0]}</strong><span>${fechaDMA(x[1])} – ${fechaDMA(x[2])}</span></div>${stateTag(x[3])}</div>`).join('');
+   $('homePeriodList').innerHTML=periods.map(x=>`<div class="home-period"><span class="home-period-icon"><i class="ti ti-calendar-event"></i></span><div class="home-period-content"><strong>${x[0]}</strong><span>${fechaDMA(x[1])} – ${fechaDMA(x[2])}</span></div>${stateTag(estadoDeVentana(x[3],x[1],x[2]))}</div>`).join('');
   }
 
   /* Botones «Ver todas»/«Ver periodos»: avisan con la sección a la que llevan. */

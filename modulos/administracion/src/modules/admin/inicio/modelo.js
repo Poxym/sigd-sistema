@@ -16,7 +16,8 @@ export function crearModeloInicio(repo, { hoyLocal }) {
    const requests=repo.solicitudes.todas();
    const pending=requests.filter(r=>r.status==='pendiente');
    const authorized=requests.filter(r=>r.status==='autorizada');
-   const active=repo.usuarios.todos().filter(u=>u.status==='Activo').length;
+   // Una cuenta sin activar (modo SIGD) aún no puede entrar: no cuenta como activa.
+   const active=repo.usuarios.todos().filter(u=>u.status==='Activo'&&!u.pendingActivation).length;
    const catalogs=Object.values(repo.catalogos.todos()).reduce((n,arr)=>n+arr.filter(r=>r.status==='Vigente').length,0);
    return {
     conteos: { activos: active, vigentes: catalogs, porAutorizar: pending.length, porAplicar: authorized.length, accesosHoy: accesosHoy() },

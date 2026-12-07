@@ -82,6 +82,15 @@ López cambia la categoría: aparecen fecha y motivo. Cambia el estado a «Inact
 
 **Pendiente:** importar por CSV (otro PR) y el PR de `sigd-postgres` para que deje de crear estas tablas.
 
+**Correcciones tras probarlo a mano:** el diálogo de usuario (y cualquier diálogo del módulo) ya se desplaza cuando no
+cabe en la pantalla; antes «Estado» quedaba cortado. La lista dice «Sin activar» en vez de «Activo · sin activar», los
+historiales dicen «1 movimiento» y «Rol institucional» lleva el asterisco de obligatorio.
+
+**Auditoría del módulo Administración (datos que se contradecían):** las tarjetas de Usuarios y «Usuarios activos» de
+Inicio ya no cuentan las cuentas sin activar; un docente sin campus dice «Sin adscripción» en vez de «Institucional»;
+y una ventana de captura cuyo cierre ya pasó se muestra «Cerrado» (o «Programado» si aún no empieza) aunque esté
+guardada como «Abierto».
+
 ---
 
 ## 2026-12-06 · Editar y dar de baja usuarios desde Administración
