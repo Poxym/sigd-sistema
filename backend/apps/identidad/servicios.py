@@ -72,7 +72,8 @@ from .repositorios import (
 # PENDIENTE: confirmar códigos de rol con el cliente (enum AccionPermiso «por definir»).
 MODULOS_POR_ROL = {
     "DOCENTE": ["plan", "informe"],
-    "JEFE_CARRERA": ["plan", "informe", "reportes"],
+    # Vicerrectoría/Reportes (Panel de Control General) es de Vicerrectoría y áreas centrales, no del Jefe de carrera.
+    "JEFE_CARRERA": ["plan", "informe"],
     "VICERRECTORIA": ["reportes"],
     "RECTORIA": ["reportes"],
     "SECRETARIA_ACADEMICA": ["reportes"],
