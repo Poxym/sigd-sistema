@@ -2,6 +2,8 @@
    Solo pinta y avisa de eventos: recibe los datos ya leídos (periodo, historial) y nunca toca la base ni el
    repositorio. El HTML que genera es el mismo de antes (movido sin cambios desde periodos/index.js).
    Importante: aquí no se usa `document` global; todo pasa por $ (Shadow DOM del módulo). */
+import { estadoDeVentana } from '../../../core/utilidades.js';
+
 export function crearVistaPeriodos({ $, esc, stateTag }) {
 
   /* Pinta el historial de configuración. */
@@ -22,10 +24,10 @@ export function crearVistaPeriodos({ $, esc, stateTag }) {
     {title:'Informe de Actividades',icon:'ti-file-check',state:p.reportState,start:p.reportStart,end:p.reportEnd,note:'Ventana activa para el reporte institucional del periodo.'}
    ];
    const formatDate=v=>{if(!v) return 'Sin fecha';const [y,m,d]=String(v).split('-');return y&&m&&d?`${d}/${m}/${y}`:String(v)};
-   list.innerHTML=items.map(it=>`<div class="period-overview-item"><div class="period-overview-item-head"><strong>${it.title}</strong>${stateTag(it.state)}</div><div class="period-overview-dates"><i class="ti ti-calendar-event"></i><span>${formatDate(it.start)} – ${formatDate(it.end)}</span></div><div class="period-overview-note">${it.note}</div></div>`).join('');
+   list.innerHTML=items.map(it=>`<div class="period-overview-item"><div class="period-overview-item-head"><strong>${it.title}</strong>${stateTag(estadoDeVentana(it.state,it.start,it.end))}</div><div class="period-overview-dates"><i class="ti ti-calendar-event"></i><span>${formatDate(it.start)} – ${formatDate(it.end)}</span></div><div class="period-overview-note">${it.note}</div></div>`).join('');
    const planPreview=$('planStatePreview'), reportPreview=$('reportStatePreview');
-   if(planPreview) planPreview.innerHTML=stateTag(p.planState);
-   if(reportPreview) reportPreview.innerHTML=stateTag(p.reportState);
+   if(planPreview) planPreview.innerHTML=stateTag(estadoDeVentana(p.planState,p.planStart,p.planEnd));
+   if(reportPreview) reportPreview.innerHTML=stateTag(estadoDeVentana(p.reportState,p.reportStart,p.reportEnd));
   }
 
   /* Llena el formulario con el periodo que recibe. */

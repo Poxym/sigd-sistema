@@ -82,10 +82,10 @@ const REENVIOS_MAXIMOS = 3;
 /** Cuentas sintéticas del prototipo v17 (contraseña Unistmo#2026). Solo para `start:demo`. Se entra por correo. */
 const DEMO: Perfil[] = [
   { id: 'u209', nombre: 'Ana Ramírez', correo: 'ana.ramirez@unistmo.example', numero_empleado: '209', roles: ['DOCENTE'], modulos: ['plan', 'informe'] },
-  { id: 'u118', nombre: 'Luis López', correo: 'luis.lopez@unistmo.example', numero_empleado: '118', roles: ['DOCENTE', 'JEFE_CARRERA'], modulos: ['plan', 'informe', 'reportes'] },
+  { id: 'u118', nombre: 'Luis López', correo: 'luis.lopez@unistmo.example', numero_empleado: '118', roles: ['DOCENTE', 'JEFE_CARRERA'], modulos: ['plan', 'informe'] },
   { id: 'u100', nombre: 'Vicerrectoría', correo: 'vicerrectoria@unistmo.example', numero_empleado: '100', roles: ['VICERRECTORIA'], modulos: ['reportes'] },
   { id: 'u001', nombre: 'Carlos Mendoza', correo: 'administracion@unistmo.example', numero_empleado: '001', roles: ['ADMINISTRADOR'], modulos: ['admin'] },
-  { id: 'u000', nombre: 'Coordinación SIGD', correo: 'coordinacion.sigd@unistmo.example', numero_empleado: '000', roles: ['ADMINISTRADOR', 'JEFE_CARRERA'], modulos: ['admin', 'plan', 'informe', 'reportes'] },
+  { id: 'u000', nombre: 'Coordinación SIGD', correo: 'coordinacion.sigd@unistmo.example', numero_empleado: '000', roles: ['ADMINISTRADOR', 'JEFE_CARRERA'], modulos: ['admin', 'plan', 'informe'] },
   // Dada de alta pero sin contraseña: sirve para probar «Activar cuenta».
   { id: 'u301', nombre: 'Diana Cruz', correo: 'diana.cruz@unistmo.example', numero_empleado: '301', roles: ['DOCENTE'], modulos: ['plan', 'informe'] },
 ];

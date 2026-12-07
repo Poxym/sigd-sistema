@@ -31,7 +31,8 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
 
   // Cuentas activas por grupo de roles (las tarjetas de arriba).
   function activosPorGrupo() {
-    const active = cuentas().filter(u => u.status === 'Activo');
+    // Una cuenta sin activar (modo SIGD) aún no puede entrar: no cuenta como activa, igual que en el filtro.
+    const active = cuentas().filter(u => u.status === 'Activo' && !u.pendingActivation);
     return {
       docentes: active.filter(u => u.role === 'Docente').length,
       jefaturas: active.filter(u => u.role === 'Jefe de carrera').length,

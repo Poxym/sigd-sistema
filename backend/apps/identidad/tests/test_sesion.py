@@ -26,7 +26,7 @@ class SesionTest(TestCase):
         r = self.c.get(reverse("sesion"))
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["nombre"], "Luis López")
-        self.assertEqual(r.json()["modulos"], ["plan", "informe", "reportes"])
+        self.assertEqual(r.json()["modulos"], ["plan", "informe"])  # el Jefe de carrera no entra a Reportes
 
     def test_post_sesion_ya_no_existe(self):
         r = self.c.post(reverse("sesion"), {"identificador": "118", "password": "Unistmo#2026"}, format="json")
