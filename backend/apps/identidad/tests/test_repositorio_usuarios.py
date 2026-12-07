@@ -166,3 +166,47 @@ class ListarConRolesTest(TestCase):
             AsignacionRol.objects.create(usuario=u, rol=self.docente, inicio=date(2026, 1, 1))
         with self.assertNumQueries(2):
             self.repo.listar_con_roles(HOY)
+
+
+class ActualizarTest(TestCase):
+    """Editar y dar de baja: guardar la cuenta y, si cambia, el rol, en una sola transacción."""
+
+    def setUp(self):
+        self.repo = RepositorioUsuariosDjango()
+        self.docente = Rol.objects.get(codigo="DOCENTE")  # lo crea la migración 0007
+        self.jefe = Rol.objects.get(codigo="JEFE_CARRERA")
+        self.ana = Usuario.objects.create_user("ana@unistmo.example", None, numero_empleado="209", nombres="Ana")
+        AsignacionRol.objects.create(usuario=self.ana, rol=self.docente, inicio=date(2026, 1, 1))
+        Usuario.objects.create_user("luis@unistmo.example", None, numero_empleado="118", nombres="Luis")
+
+    def test_guarda_los_datos_sin_tocar_el_rol(self):
+        self.ana.nombres = "Ana María"
+        self.repo.actualizar(self.ana, None, HOY)
+        self.assertEqual(Usuario.objects.get(pk=self.ana.pk).nombres, "Ana María")
+        self.assertEqual(AsignacionRol.objects.filter(usuario=self.ana).count(), 1)
+
+    def test_cambio_de_rol_cierra_el_anterior_ayer_y_abre_el_nuevo_hoy(self):
+        self.repo.actualizar(self.ana, self.jefe, HOY)
+        anterior = AsignacionRol.objects.get(usuario=self.ana, rol=self.docente)
+        self.assertEqual(anterior.fin, date(2026, 11, 30))
+        nueva = AsignacionRol.objects.get(usuario=self.ana, rol=self.jefe)
+        self.assertEqual((nueva.inicio, nueva.fin), (HOY, None))
+        self.assertEqual(self.repo.codigos_de_rol_vigentes(self.ana.pk, HOY), ["JEFE_CARRERA"])
+
+    def test_un_rol_que_empieza_hoy_se_borra_en_lugar_de_cerrarse(self):
+        self.repo.actualizar(self.ana, self.jefe, HOY)
+        self.repo.actualizar(self.ana, self.docente, HOY)
+        self.assertFalse(AsignacionRol.objects.filter(usuario=self.ana, rol=self.jefe).exists())
+        self.assertEqual(self.repo.codigos_de_rol_vigentes(self.ana.pk, HOY), ["DOCENTE"])
+
+    def test_correo_de_otra_cuenta_lanza_regla_y_no_cambia_nada(self):
+        self.ana.correo = "LUIS@unistmo.example"
+        with self.assertRaises(ReglaNegocio) as ctx:
+            self.repo.actualizar(self.ana, self.jefe, HOY)
+        self.assertEqual(ctx.exception.detalle, {"campo": "correo"})
+        self.assertEqual(Usuario.objects.get(pk=self.ana.pk).correo, "ana@unistmo.example")
+        self.assertEqual(self.repo.codigos_de_rol_vigentes(self.ana.pk, HOY), ["DOCENTE"], "el rol tampoco cambia")
+
+    def test_hay_cuenta_activa_con_rol_puede_excluir_una_cuenta(self):
+        self.assertTrue(self.repo.hay_cuenta_activa_con_rol("DOCENTE", HOY))
+        self.assertFalse(self.repo.hay_cuenta_activa_con_rol("DOCENTE", HOY, excluir=self.ana.pk))

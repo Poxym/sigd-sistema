@@ -229,9 +229,28 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
    if(f.role==='Administrador general'&&users.some(u=>u.role==='Administrador general'&&u.status==='Activo'))return 'La administración general solo puede asignarse a una cuenta activa';
    return null;
   }
+  // Editar y dar de baja (status 'Inactivo') en la API → {ok:true, invitacionEnviada} o {ok:false, mensaje, campo}.
+  const editarEnServidor = (id, f) => servidor.editar(id, f);
+  // Revisión de la edición antes de enviarla, con las mismas reglas que Django (docs/USUARIOS_CONTRATO.md) y los textos
+  // de siempre: número → correo → rol → administración general (una sola activa, y siempre al menos una).
+  // El rol que la cuenta ya tenía se acepta aunque no esté en la lista del alta (p. ej. «Sin rol»).
+  function revisarEdicion(f, id) {
+   const users=cuentas(), antes=cuenta(id), otras=users.filter(u=>String(u.id)!==String(id));
+   const n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
+   if(!/^\d+$/.test(n))return 'El número de empleado debe contener solo dígitos';
+   if(otras.some(u=>String(u.num).trim()===n))return 'El número de empleado ya está asignado';
+   if(!mail)return 'El correo institucional es obligatorio';
+   if(otras.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
+   if(!ROLES_DEL_ALTA.includes(f.role)&&f.role!==antes?.role)return 'Selecciona un rol institucional válido';
+   const esAdmin=(u)=>u?.role==='Administrador general'&&u?.status==='Activo';
+   const otraAdmin=otras.some(esAdmin), adminAntes=esAdmin(antes), adminDespues=esAdmin(f);
+   if(adminDespues&&!adminAntes&&otraAdmin)return 'La administración general solo puede asignarse a una cuenta activa';
+   if(adminAntes&&!adminDespues&&!otraAdmin)return 'Debe mantenerse una cuenta de administración general activa';
+   return null;
+  }
 
   return { filtrar, activosPorGrupo, cuenta, adscripcionesDisponibles, categoriasDisponibles, carrerasDisponibles,
     esAcademico: v41AcademicRole, revisarDocente, revisarMovimiento, anotar, revisar, guardarCuenta, historialAdscripcion,
     historialCarrera, permisosDe, cambiarPermiso, importarCSV, guardar, enSigd, rolesDelAlta, cargarDelServidor,
-    darDeAltaEnServidor, revisarAlta };
+    darDeAltaEnServidor, revisarAlta, editarEnServidor, revisarEdicion };
 }

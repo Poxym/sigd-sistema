@@ -78,7 +78,7 @@ Base de datos del prototipo: `localStorage`, clave `nexora-admin-v51-computacion
 
 ## Pruebas
 
-- `tests/` usa Playwright con `playwright.config.mjs` (`snapshotPathTemplate` → `tests/capturas-base/<archivo>/...`, fecha fija 2026-11-02). 44 pruebas en 25 archivos (lista en `README.md`).
+- `tests/` usa Playwright con `playwright.config.mjs` (`snapshotPathTemplate` → `tests/capturas-base/<archivo>/...`, fecha fija 2026-11-02). 46 pruebas en 25 archivos (lista en `README.md`).
 - Lo común a todas las pruebas está en `tests/ayudantes.mjs`: `CLAVE_BD`, `FECHA_FIJA`, `CUENTA_DEMO`, `enviarAcceso(page, usuario?, clave?)` (llena el acceso y pulsa «Entrar», sin esperar nada) y `normalizar()`. Una prueba nueva los **importa**, no los copia. Los caracteres especiales en una expresión regular se escriben escapados (`\u00a0`, `\u202f`): al copiar el carácter literal se puede volver un espacio normal.
 - `capturas` (imágenes) depende del sistema operativo: las referencias PNG las genera el usuario en su máquina. Las demás comparan texto/JSON y son portables.
 - `capturas` **no detecta cambios pequeños de color** (`threshold: 0.2` por píxel); un cambio de tamaño o separación sí lo detecta.

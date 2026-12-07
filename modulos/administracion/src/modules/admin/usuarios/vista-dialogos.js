@@ -69,8 +69,15 @@ export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, 
 
   // Modo SIGD · diálogo «Nuevo usuario» para la API: nombres y apellidos por separado, solo los roles que tienen código
   // en Django y sin adscripción, categoría, carrera ni estado (Django aún no los guarda; el alta siempre es activa).
-  function abrirAlta(rolesDelAlta){
-   openDialog('Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado')}${input('nombres','Nombres')}${input('primerApellido','Primer apellido','',false)}${input('segundoApellido','Segundo apellido','',false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value=""></div>${select('role','Rol institucional',rolesDelAlta,'Docente')}</div>`);
+  // Con u (la cuenta a editar) es «Editar usuario»: los mismos campos ya llenos, más el estado (así se da de baja). Un
+  // rol que no está en la lista (p. ej. «Sin rol») se ofrece marcado «(anterior)» y queda elegido, como en modo local.
+  function abrirAlta(rolesDelAlta,u){
+   const estado=u?select('status','Estado',['Activo','Inactivo'],u.status):'';
+   openDialog(u?'Editar usuario':'Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado',u?.num)}${input('nombres','Nombres',u?.nombres)}${input('primerApellido','Primer apellido',u?.primerApellido,false)}${input('segundoApellido','Segundo apellido',u?.segundoApellido,false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value="${esc(u?.mail??'')}"></div>${select('role','Rol institucional',rolesDelAlta,u?.role||'Docente')}${estado}</div>`);
+   if(u?.role&&!rolesDelAlta.includes(u.role)){
+    const o=document.createElement('option');o.value=u.role;o.textContent=u.role+' (anterior)';
+    const sel=document.querySelector('#editor [name="role"]');sel.append(o);sel.value=u.role;
+   }
   }
 
   function cerrarDialogo(){ $('editor').close(); }

@@ -74,7 +74,7 @@ class AltaUsuarioTest(SimpleTestCase):
             (u.numero_empleado, u.nombres, u.primer_apellido, u.segundo_apellido, u.correo),
             ("302", "Elena", "Martínez", "", "elena.martinez@unistmo.example"),
         )
-        self.assertIn((u.id, "DOCENTE", HOY), self.usuarios.asignaciones)
+        self.assertIn((u.id, "DOCENTE", HOY, None), self.usuarios.asignaciones)
         self.assertEqual(self.usuarios.codigos_de_rol_vigentes(u.id, HOY), ["DOCENTE"])
 
     def test_la_cuenta_queda_activa_y_sin_contrasena(self):

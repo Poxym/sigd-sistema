@@ -1,4 +1,4 @@
-# Contrato de usuarios: alta y lista (`/api/identidad/usuarios/`)
+# Contrato de usuarios: alta, lista, edición y baja (`/api/identidad/usuarios/`)
 
 Documento compartido por quienes trabajan el alta de cuentas (backend, API y el módulo de Administración).
 Si algo de aquí no se puede cumplir, se anota en el reporte de cambios en lugar de cambiar el contrato por cuenta propia.
@@ -10,11 +10,11 @@ Rama: `administracion/usuarios-api`. Sigue el mismo patrón de capas que `apps/e
 
 | Entra | Queda para después |
 |---|---|
-| Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Editar y dar de baja (`PATCH`, `DELETE`) |
+| Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Borrar cuentas de verdad (`DELETE`): la baja es `activo: false`, ver «Editar y dar de baja» |
 | **Listar** todas las cuentas con sus roles vigentes (`GET`), para la tabla de la pantalla de usuarios | Paginación y filtros en el servidor (hoy la pantalla filtra en el navegador) |
 | La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Adscripción (campus), carrera y categoría docente: dependen de `estructura` y `docentes`, que aún no tienen esas tablas |
-| Solo quien tiene acceso al módulo `admin` | Bitácora del alta: la app `bitacora` está pendiente |
-| | Importación por CSV |
+| Solo quien tiene acceso al módulo `admin` | Bitácora del alta y de la edición: la app `bitacora` está pendiente |
+| **Editar** una cuenta y **darla de baja** o reactivarla (`PATCH`, agregado el 2026-12-06) | Importación por CSV |
 
 ## Reglas de negocio
 
@@ -102,6 +102,7 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
 |---|---|---|---|
 | `GET /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | — | **200** lista de `Usuario` |
 | `POST /api/identidad/usuarios/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | `AltaUsuario` | **201** `Usuario` + `invitacion_enviada` |
+| `PATCH /api/identidad/usuarios/<id>/` | Sesión iniciada **y** `acceso_a_modulo("admin")` | `EdicionUsuario` | **200** `Usuario` (+ `invitacion_enviada` si se reenvió el aviso) |
 
 - CSRF: obligatorio (cookie `csrftoken` → cabecera `X-CSRFToken`). Como ya hay sesión, `SessionAuthentication` lo exige sola.
 - Sin sesión o sin acceso al módulo `admin`: **403** (formato estándar de DRF: `{"detail": "..."}`).
@@ -115,7 +116,7 @@ Los mensajes son los mismos textos que hoy muestra el módulo de Administración
 - Reglas de negocio: **422** con la tabla de arriba.
 - `GET` devuelve **todas** las cuentas, activas o no, en el orden de `listar_con_roles`, como un arreglo JSON de
   `Usuario` (sin envoltura ni paginación). Una cuenta sin roles vigentes sale con `"roles": []`.
-- Por ahora solo `GET` y `POST`: `PUT`, `PATCH` y `DELETE` responden **405**.
+- En la lista solo hay `GET` y `POST`; en `usuarios/<id>/` solo `PATCH`. Lo demás (`PUT`, `DELETE`…) responde **405**.
 - Un número de empleado vacío o solo con espacios es «falta un campo» (**400**), no la regla de solo dígitos (422):
   el serializer recorta los espacios antes de llegar al servicio.
 
@@ -155,6 +156,68 @@ Nunca incluye la contraseña ni su hash.
 
 La respuesta del **alta** (`POST`, 201) trae además `"invitacion_enviada": true | false`: si salió el correo de aviso.
 La lista (`GET`) no lo trae.
+
+## Editar y dar de baja (`PATCH /api/identidad/usuarios/<id>/`)
+
+Agregado el 2026-12-06 (rama `administracion/usuarios-editar-baja`). **Dar de baja no borra la cuenta**: es un
+`PATCH` con `"activo": false`. La cuenta, su historial y sus roles se quedan; la persona ya no puede entrar
+(`buscar_por_correo_activo` no la encuentra). Reactivar es `"activo": true`.
+
+### JSON `EdicionUsuario` (entrada)
+
+Todos los campos son **opcionales**: solo cambia lo que se envía. Mismos límites que el alta.
+
+```json
+{
+  "numero_empleado": "118",
+  "nombres": "Luis",
+  "primer_apellido": "López",
+  "segundo_apellido": "",
+  "correo": "luis.lopez@unistmo.example",
+  "rol": "JEFE_CARRERA",
+  "activo": false
+}
+```
+
+### Reglas
+
+Mismo orden que el alta: número → correo → rol → administración. La primera que falla se responde (422 con
+`detalle.campo`) y **no se cambia nada**.
+
+| Regla | Valor |
+|---|---|
+| Número y correo | Mismas reglas del alta. Repetido quiere decir «lo tiene **otra** cuenta»: la cuenta puede conservar los suyos (el correo, aunque cambie de mayúsculas) |
+| Rol | Si la cuenta **ya tiene vigente** ese rol, sus roles no se tocan (así una cuenta con varios roles no pierde los otros al guardar). Si es otro rol: las asignaciones vigentes se cierran con fin **ayer** y la nueva empieza **hoy** sin fin. Una asignación que empezaba hoy o después se borra en lugar de cerrarse (nunca tuvo efecto, y cerrarla dejaría un fin antes que su inicio) |
+| Administración única | No se puede dejar una **segunda** cuenta activa con `ADMINISTRADOR`: ni dándole el rol ni reactivando a una que lo tiene. Mensaje «La administración general solo puede asignarse a una cuenta activa.» con campo `rol` (si se envió rol nuevo) o `activo` |
+| Administración requerida | Si la cuenta es **la única** administración activa, no se le puede quitar el rol ni dar de baja. Mensaje «Debe mantenerse una cuenta de administración general activa.» con campo `activo` (baja) o `rol` |
+| Aviso al corregir el correo | Si la cuenta sigue **sin activar**, está activa y su correo cambia, se le manda otra vez la invitación al correo nuevo. La respuesta trae `invitacion_enviada: true | false`; si no hubo aviso, la respuesta no trae ese campo. Si el correo no sale, el cambio se queda |
+| Atomicidad | Los datos de la cuenta y el cambio de rol se guardan en la misma transacción |
+
+| Caso | HTTP |
+|---|---|
+| Correcto | **200** `Usuario` con los datos ya guardados |
+| La cuenta no existe | **404** `{"codigo": "no_encontrado", "mensaje": "La cuenta no existe.", ...}` |
+| Cuerpo con forma incorrecta | **400**, igual que el alta |
+| Regla de negocio | **422** |
+| Sin sesión o sin acceso a `admin` | **403** |
+
+En el servicio: `ServicioUsuarios.editar(id, **cambios) -> Edicion` (`Edicion.usuario`, `Edicion.invitacion_enviada`).
+En el repositorio: `actualizar(usuario, rol_nuevo, fecha)`, y `hay_cuenta_activa_con_rol(codigo, fecha, excluir=id)`
+para no contarse a sí misma.
+
+### En la pantalla (modo `http`)
+
+El lápiz abre «Editar usuario» con los mismos campos del alta, ya llenos, más **Estado** (Activo / Inactivo).
+Si la cuenta tiene un rol que el alta no ofrece, aparece como «<rol> (anterior)» y, si no se cambia, no se envía
+`rol`. Antes de enviar se revisan en el navegador las mismas reglas (para avisar sin esperar al servidor).
+
+| Respuesta | Qué hace la pantalla |
+|---|---|
+| 200 | «Usuario guardado correctamente», cierra el diálogo y vuelve a pedir la lista |
+| 200 con `invitacion_enviada: true` | «Usuario guardado. Le enviamos otra vez el correo para activar su cuenta.» |
+| 200 con `invitacion_enviada: false` | «Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».» |
+| 404 | «La cuenta ya no existe. Actualiza la lista.» |
+| 400, 403, 422, sin conexión | Igual que el alta; el diálogo se queda abierto |
 
 ## Pantalla de usuarios conectada a la API (rama `administracion/usuarios-pantalla`)
 
@@ -252,7 +315,6 @@ local: la bitácora del servidor está pendiente.
 
 | Acción | Qué hace la pantalla |
 |---|---|
-| Editar una cuenta (botón del lápiz) | Aviso «La edición de cuentas todavía no está conectada al servidor.»; no abre el diálogo |
 | Importar desde CSV | Aviso «La importación todavía no está conectada al servidor.» |
 | Permisos por rol | Sin cambio (sigue en `localStorage`); no afecta lo que Django deja ver |
 
@@ -282,9 +344,10 @@ El módulo guarda hoy otra forma de cuenta:
 
 | Archivo | Tipo | Qué cubre |
 |---|---|---|
-| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico, lista con roles vigentes en dos consultas |
+| `apps/identidad/tests/test_repositorio_usuarios.py` | `TestCase` (con base de datos) | `actualizar` (datos sin tocar el rol, cierre del rol anterior, borrado del que empezaba hoy, duplicado sin cambios) y `excluir`. Búsquedas sin distinguir mayúsculas e incluyendo bajas, vigencia de roles, duplicados convertidos en `ReglaNegocio` (también un correo que solo cambia en mayúsculas), guardado atómico, lista con roles vigentes en dos consultas |
 | `apps/identidad/tests/test_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Cada regla de la tabla, normalización de correo y número, cuenta sin contraseña, rol asignado desde hoy; la invitación lleva el enlace y ningún código, y si el correo falla la cuenta se queda |
-| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; el alta manda la invitación y responde `invitacion_enviada` (también `false` si el correo falla, con la cuenta creada); `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
+| `apps/identidad/tests/test_editar_usuarios.py` | `SimpleTestCase` con `RepositorioUsuariosMemoria` | Edición: solo cambia lo enviado, cada regla en orden, una regla rota no cambia nada, cambio de rol con historial, administración única y requerida, baja y reactivación, aviso al corregir el correo de una cuenta sin activar |
+| `apps/identidad/tests/test_api_usuarios.py` | `TestCase` (con base de datos) | `PATCH`: 200, cambio de rol, la baja impide entrar y la reactivación lo permite, reenvío del aviso, 422, 400, 404, 403 y 405. 201 con administrador; 403 sin sesión y con docente; 400 por forma; 422 por correo repetido; la cuenta nueva puede pedir su activación; el alta manda la invitación y responde `invitacion_enviada` (también `false` si el correo falla, con la cuenta creada); `GET`: 200 con la lista y sus roles, sin contraseña, y 403 sin permiso |
 
 Las pruebas con base de datos se corren en PostgreSQL (`config.settings.test`, también en el CI), la misma base
 del sistema; ver `docs/PROBAR.md`. Antes se corrían en SQLite: la restricción del correo sin mayúsculas solo se notaba
@@ -294,10 +357,10 @@ en PostgreSQL.
 
 | Archivo | Cambio |
 |---|---|
-| `apps/identidad/dominio_usuarios.py` | **Nuevo.** Constantes y mensajes del alta |
+| `apps/identidad/dominio_usuarios.py` | **Nuevo.** Constantes y mensajes del alta (y `MSJ_ADMINISTRACION_REQUERIDA` de la edición) |
 | `apps/identidad/repositorios.py` | Métodos nuevos en el `Protocol` y sus dos implementaciones |
 | `apps/identidad/servicios.py` | `ServicioUsuarios` y `crear_servicio_usuarios()` |
-| `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/` |
+| `apps/identidad/api/serializers.py`, `views.py`, `urls.py` | `AltaUsuarioSerializer`, `UsuarioSerializer`, `UsuariosView`, ruta `usuarios/`; para editar, `EdicionUsuarioSerializer`, `UsuarioDetalleView` y ruta `usuarios/<id>/` |
 | `apps/identidad/tests/` | Los tres archivos de pruebas |
 | `apps/identidad/models.py` + migración `0006_correo_sin_mayusculas` | Restricción única del correo sin distinguir mayúsculas |
 | `config/settings/test.py` y `.github/workflows/ci.yml` | Las pruebas corren solo en PostgreSQL (el CI levanta el suyo) |

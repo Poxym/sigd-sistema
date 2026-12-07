@@ -46,6 +46,19 @@ class AltaUsuarioSerializer(serializers.Serializer):
     rol = serializers.CharField(max_length=40)
 
 
+class EdicionUsuarioSerializer(serializers.Serializer):
+    """Editar y dar de baja (PATCH): solo la forma. Todo es opcional; lo que no llega no se toca.
+    ``activo: false`` da de baja la cuenta y ``true`` la reactiva. Las reglas las revisa ServicioUsuarios."""
+
+    numero_empleado = serializers.CharField(max_length=20, required=False)
+    nombres = serializers.CharField(max_length=120, required=False)
+    primer_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    segundo_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    correo = serializers.EmailField(max_length=254, required=False)
+    rol = serializers.CharField(max_length=40, required=False)
+    activo = serializers.BooleanField(required=False)
+
+
 class UsuarioSerializer(serializers.Serializer):
     """Salida. Nunca incluye la contraseña. ``roles`` llega en el contexto (los calcula el servicio)."""
 

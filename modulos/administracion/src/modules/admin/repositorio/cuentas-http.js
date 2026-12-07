@@ -5,6 +5,8 @@
    - listar(): GET /api/identidad/usuarios/ → cuentas con la forma del módulo ({id, num, name, mail, role, ...}).
      Si falla, lanza un Error con el mensaje para el aviso.
    - darDeAlta(f): POST con la cuenta nueva → {ok:true, invitacionEnviada} o {ok:false, mensaje, campo}. Nunca lanza.
+   - editar(id, f): PATCH a la cuenta (editar, dar de baja o reactivar) → {ok:true, invitacionEnviada: true|false|null}
+     o {ok:false, mensaje, campo}. Nunca lanza. invitacionEnviada es null si no hacía falta reenviar el aviso.
    Es la ÚNICA pieza que sabe de la API y la que lee la cookie csrftoken (del document GLOBAL: la cookie es de la
    página, no del Shadow DOM del módulo). fetch y la lectura de la cookie llegan por parámetro para poder probarlo
    sin backend. */
@@ -30,6 +32,7 @@ const MSJ_SESION = 'Tu sesión terminó o no tienes permiso. Vuelve a iniciar se
 const MSJ_CONEXION = 'No se pudo conectar con el servidor. Intenta de nuevo.';
 const MSJ_DATOS = 'Revisa los datos enviados.';
 const MSJ_ROL = 'Selecciona un rol institucional válido.';
+const MSJ_NO_EXISTE = 'La cuenta ya no existe. Actualiza la lista.';
 
 // Etiqueta que muestra la tabla: la de mayor prioridad; un código sin etiqueta, tal cual; sin roles, «Sin rol».
 function etiquetaDeRoles(codigos) {
@@ -50,6 +53,10 @@ export function cuentaDesdeApi(u) {
     status: u.activo ? 'Activo' : 'Inactivo',
     pendingActivation: Boolean(u.pendiente_activacion),
     history: [],
+    // Para llenar el diálogo «Editar usuario» con el nombre en tres campos.
+    nombres: u.nombres,
+    primerApellido: u.primer_apellido,
+    segundoApellido: u.segundo_apellido,
   };
 }
 
@@ -71,35 +78,33 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
     return lista.map((u) => cuentaDesdeApi(u));
   }
 
-  // f: {num, nombres, primerApellido, segundoApellido, mail, role (etiqueta)}.
-  async function darDeAlta(f) {
-    const rol = CODIGO_DE.get(f.role);
-    if (!rol) return { ok: false, mensaje: MSJ_ROL, campo: 'rol' };
-    const cuerpo = {
-      numero_empleado: String(f.num || '').trim(),
-      nombres: String(f.nombres || '').trim(),
-      primer_apellido: String(f.primerApellido || '').trim(),
-      segundo_apellido: String(f.segundoApellido || '').trim(),
-      correo: String(f.mail || '').trim(),
-      rol,
-    };
-    let r;
+  // Datos de la cuenta del formulario, con los nombres de la API (sin rol ni estado).
+  const datosDe = (f) => ({
+    numero_empleado: String(f.num || '').trim(),
+    nombres: String(f.nombres || '').trim(),
+    primer_apellido: String(f.primerApellido || '').trim(),
+    segundo_apellido: String(f.segundoApellido || '').trim(),
+    correo: String(f.mail || '').trim(),
+  });
+
+  // Envía el cuerpo con la cookie de sesión y el token CSRF → la respuesta, o null si no hubo conexión.
+  async function enviar(metodo, url, cuerpo) {
     try {
-      r = await fetch(URL_USUARIOS, {
-        method: 'POST',
+      return await fetch(url, {
+        method: metodo,
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': leerCsrf(leerCookie()) },
         body: JSON.stringify(cuerpo),
       });
-    } catch { return { ok: false, mensaje: MSJ_CONEXION, campo: null }; }
-    if (r.status === 201) {
-      // invitacion_enviada: si salió el correo que avisa a la persona (docs/USUARIOS_CONTRATO.md). Solo un false
-      // explícito cuenta como fallo: la cuenta ya quedó creada y no hay que alarmar sin motivo.
-      const cuenta = await r.json().catch(() => ({}));
-      return { ok: true, invitacionEnviada: cuenta?.invitacion_enviada !== false };
-    }
+    } catch { return null; }
+  }
+
+  // Respuesta que no salió bien → {ok:false, mensaje, campo} con el aviso para la pantalla.
+  async function fallo(r) {
+    if (!r) return { ok: false, mensaje: MSJ_CONEXION, campo: null };
     if (r.status === 401 || r.status === 403) return { ok: false, mensaje: MSJ_SESION, campo: null };
     if (r.status === 400) return { ok: false, mensaje: MSJ_DATOS, campo: null };
+    if (r.status === 404) return { ok: false, mensaje: MSJ_NO_EXISTE, campo: null };
     if (r.status === 422) {
       const error = await r.json().catch(() => ({}));
       return { ok: false, mensaje: error.mensaje || MSJ_DATOS, campo: error.detalle?.campo ?? null };
@@ -107,5 +112,32 @@ export function crearCuentasHttp({ fetch = (...a) => globalThis.fetch(...a), lee
     return { ok: false, mensaje: MSJ_CONEXION, campo: null };
   }
 
-  return { listar, darDeAlta };
+  // f: {num, nombres, primerApellido, segundoApellido, mail, role (etiqueta)}.
+  async function darDeAlta(f) {
+    const rol = CODIGO_DE.get(f.role);
+    if (!rol) return { ok: false, mensaje: MSJ_ROL, campo: 'rol' };
+    const r = await enviar('POST', URL_USUARIOS, { ...datosDe(f), rol });
+    if (r?.status === 201) {
+      // invitacion_enviada: si salió el correo que avisa a la persona (docs/USUARIOS_CONTRATO.md). Solo un false
+      // explícito cuenta como fallo: la cuenta ya quedó creada y no hay que alarmar sin motivo.
+      const cuenta = await r.json().catch(() => ({}));
+      return { ok: true, invitacionEnviada: cuenta?.invitacion_enviada !== false };
+    }
+    return fallo(r);
+  }
+
+  // f: lo mismo que el alta más status ('Activo' / 'Inactivo'). Un rol sin código en Django (p. ej. «Sin rol», o
+  // un código que la tabla muestra tal cual) es el que la cuenta ya tenía: no se envía y sus roles no cambian.
+  async function editar(id, f) {
+    const rol = CODIGO_DE.get(f.role);
+    const cuerpo = { ...datosDe(f), ...(rol ? { rol } : {}), activo: f.status === 'Activo' };
+    const r = await enviar('PATCH', `${URL_USUARIOS}${encodeURIComponent(id)}/`, cuerpo);
+    if (r?.status === 200) {
+      const cuenta = await r.json().catch(() => ({}));
+      return { ok: true, invitacionEnviada: typeof cuenta?.invitacion_enviada === 'boolean' ? cuenta.invitacion_enviada : null };
+    }
+    return fallo(r);
+  }
+
+  return { listar, darDeAlta, editar };
 }

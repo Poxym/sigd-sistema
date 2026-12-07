@@ -7,13 +7,16 @@
    - Importación: lee el archivo elegido y le pide al modelo que agregue las cuentas; luego guarda, repinta y avisa.
    - Diálogo y guardado: abre el diálogo (setModal antes de abrirlo) y guarda con el mismo orden de antes
      (usuarios/guardar.js): avisos, guardado, cierre del diálogo, repintado e historiales (pasos 10 y 11).
-   - Modo SIGD (modelo.enSigd): la lista se pide a la API al arrancar y después de cada alta; «Nuevo usuario» envía
-     el alta a la API; editar e importar solo avisan, porque aún no tienen API. Todo pasa por el modelo: el
-     controlador no conoce el adaptador HTTP. En modo local todo es como antes.
+   - Modo SIGD (modelo.enSigd): la lista se pide a la API al arrancar y después de cada alta o edición; «Nuevo
+     usuario» envía el alta y el lápiz, la edición (también dar de baja, con el estado «Inactivo»); importar solo
+     avisa, porque aún no tiene API. Todo pasa por el modelo: el controlador no conoce el adaptador HTTP. En modo
+     local todo es como antes.
    Sin reglas de negocio ni acceso a datos. */
 const MSJ_CARGANDO = 'Cargando cuentas…';
 const MSJ_NO_CARGO = 'No se pudieron cargar las cuentas.';
-const MSJ_SIN_EDICION = 'La edición de cuentas todavía no está conectada al servidor.';
+const MSJ_GUARDADO = 'Usuario guardado correctamente';
+const MSJ_AVISO_REENVIADO = 'Usuario guardado. Le enviamos otra vez el correo para activar su cuenta.';
+const MSJ_AVISO_NO_SALIO = 'Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».';
 const MSJ_SIN_IMPORTACION = 'La importación todavía no está conectada al servidor.';
 
 export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo }) {
@@ -75,9 +78,8 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   function abrir(id) {
     const u = modelo.cuenta(id);
     if (enSigd) {
-      if (u) { notify(MSJ_SIN_EDICION); return; }
-      setModal('user', null);
-      dialogos.abrirAlta(modelo.rolesDelAlta());
+      setModal('user', u?.id ?? null);
+      dialogos.abrirAlta(modelo.rolesDelAlta(), u);
       return;
     }
     setModal('user', u?.id || null);
@@ -87,16 +89,18 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   // ───── Guardado (lo llama formulario/index.js con la acción 'user') ─────
   // Modo SIGD · revisión local, alta en la API y, si salió bien, aviso, cierre y lista nueva. Si el servidor la
   // rechaza, muestra su mensaje y deja el diálogo abierto. «enviando» evita mandar dos veces con doble clic.
+  // Con una cuenta en el diálogo (getModal().item) es una edición: PATCH en lugar de POST.
   async function guardarEnSigd(f) {
     if (enviando) return;
-    const aviso = modelo.revisarAlta(f); if (aviso) { notify(aviso); return }
+    const id = getModal().item;
+    const aviso = id ? modelo.revisarEdicion(f, id) : modelo.revisarAlta(f); if (aviso) { notify(aviso); return }
     enviando = true;
     try {
-      const r = await modelo.darDeAltaEnServidor(f);
+      const r = id ? await modelo.editarEnServidor(id, f) : await modelo.darDeAltaEnServidor(f);
       if (!r.ok) { notify(r.mensaje); return }
-      notify(r.invitacionEnviada
-        ? 'Usuario guardado. Le enviamos un correo para activar su cuenta.'
-        : 'Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».');
+      if (!id) notify(r.invitacionEnviada ? 'Usuario guardado. Le enviamos un correo para activar su cuenta.' : MSJ_AVISO_NO_SALIO);
+      // Edición: solo hay aviso de correo si se corrigió el de una cuenta sin activar (invitacionEnviada no es null).
+      else notify(r.invitacionEnviada === true ? MSJ_AVISO_REENVIADO : r.invitacionEnviada === false ? MSJ_AVISO_NO_SALIO : MSJ_GUARDADO);
       dialogos.cerrarDialogo();
       await recargar();
     } finally { enviando = false; }
@@ -115,7 +119,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     aviso = modelo.revisar(f, modalItem); if (aviso) { notify(aviso); return }
     // Paso 9 · Guardar la cuenta (ya no tiene avisos: los da el paso 6).
     modelo.guardarCuenta(f, modalItem);
-    notify('Usuario guardado correctamente'); dialogos.cerrarDialogo(); renderTodo();
+    notify(MSJ_GUARDADO); dialogos.cerrarDialogo(); renderTodo();
     // Pasos 10 y 11 · Historiales de adscripción y de carrera, y la base se guarda una vez.
     // Antes corrían «si la bitácora creció» y guardaban la base hasta tres veces; el paso 9 siempre la hace crecer.
     modelo.historialAdscripcion(f, antes);
