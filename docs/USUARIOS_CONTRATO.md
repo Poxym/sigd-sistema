@@ -12,9 +12,83 @@ Rama: `administracion/usuarios-api`. Sigue el mismo patrón de capas que `apps/e
 |---|---|
 | Dar de alta **una** cuenta con número de empleado, nombres, apellidos, correo y **un** rol | Borrar cuentas de verdad (`DELETE`): la baja es `activo: false`, ver «Editar y dar de baja» |
 | **Listar** todas las cuentas con sus roles vigentes (`GET`), para la tabla de la pantalla de usuarios | Paginación y filtros en el servidor (hoy la pantalla filtra en el navegador) |
-| La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Adscripción (campus), carrera y categoría docente: dependen de `estructura` y `docentes`, que aún no tienen esas tablas |
-| Solo quien tiene acceso al módulo `admin` | Bitácora del alta y de la edición: la app `bitacora` está pendiente |
-| **Editar** una cuenta y **darla de baja** o reactivarla (`PATCH`, agregado el 2026-12-06) | Importación por CSV |
+| La cuenta queda **sin contraseña**: la persona la activa en «Activar mi cuenta» (ver `LOGIN_CONTRATO.md`) | Importación por CSV (va en otro PR) |
+| Solo quien tiene acceso al módulo `admin` | Movimientos con fecha futura (solicitud programada) |
+| **Editar** una cuenta y **darla de baja** o reactivarla (`PATCH`, agregado el 2026-12-06) | Editar campus, carreras y categorías: eso es Catálogos |
+| **Campus, carrera y categoría docente**, estados, movimientos con motivo, bitácora e historial (ver «Versión completa», agregado el 2026-12-06) | |
+
+## Versión completa (rama `administracion/usuarios-completo`, 2026-12-06)
+
+Lo que se agregó para que el alta y la edición registren **todos** los datos de una persona.
+
+### Dónde se guarda
+
+Django crea las tablas del modelo Chen V2 con **los mismos nombres y columnas** (`sigd-postgres` deja de crearlas,
+en su propio PR):
+
+| App | Tablas | Qué guarda |
+|---|---|---|
+| `estructura` | `universities`, `campuses`, `careers`, `career_campuses` | Campus y carreras, y en qué campus se ofrece cada carrera. La migración `0003` carga los campus y carreras de la universidad |
+| `docentes` | `teacher_categories`, `teachers`, `affiliations` | Categoría (Titular A/B/C, Asociado A/B/C), la ficha docente y la adscripción a una carrera, con fecha de inicio y de fin (una sola abierta a la vez) |
+| `bitacora` | `audit_events` | Cada alta, edición, movimiento, baja y reactivación: quién, cuándo, qué campo, valor anterior y nuevo, y el motivo. Solo se agrega, nunca se borra |
+| `identidad` | `role_assignments` (ya existía) | Ahora guarda también el `campus` y, para Jefe de carrera, la `carrera` de cada rol |
+
+Roles nuevos (migración `0009`): `SECRETARIA_RECTORIA` y `SECRETARIA_VICERRECTORIA`, que ven Reportes.
+«Representante de distinciones» es `REPRESENTANTE_INSTITUCIONAL`.
+
+### Ficha institucional
+
+| Rol | Campus | Carrera | Categoría |
+|---|---|---|---|
+| Docente, Jefe de carrera (académicos) | Obligatorio | Obligatoria, **del campus elegido** | Obligatoria |
+| Los demás | Opcional (vacío = «Institucional») | Se ignora | Se ignora |
+
+Solo se aceptan registros **vigentes**; uno ya cerrado solo se acepta si es el que la cuenta ya tenía. Orden de las
+revisiones: número → correo → rol → **campus → carrera → categoría** → administración única. Mensajes:
+«Selecciona una adscripción institucional vigente.», «Selecciona una carrera vigente del campus indicado.»,
+«Selecciona una categoría docente vigente.».
+
+### Estados
+
+| Estado | Cuándo | Puede entrar |
+|---|---|---|
+| `sin_activar` | Recién dada de alta: activa pero sin contraseña | No, hasta activarla |
+| `activo` | Activa y con contraseña | Sí |
+| `inactivo` | Dada de baja | No |
+
+- El alta **no** tiene campo de estado: siempre empieza `sin_activar`.
+- Baja y reactivación piden **motivo** («Indica el motivo de la baja o la reactivación.»); en la pantalla, la baja
+  pide además confirmación.
+- Nadie puede darse de baja a sí mismo («No puedes dar de baja tu propia cuenta.»).
+- La baja **no** cierra roles ni la ficha: al reactivar, la persona vuelve como estaba.
+- Una edición que solo cambia el estado no revisa la ficha (una cuenta incompleta también se puede dar de baja).
+
+### Movimientos
+
+Cambiar rol, campus, carrera o categoría es un **movimiento**: pide `fecha_efectiva` y `motivo` («Indica la fecha
+efectiva y el motivo del movimiento.»). La fecha no puede ser futura («Los movimientos futuros deben registrarse
+mediante una solicitud programada.») ni anterior al inicio de lo que reemplaza («La fecha efectiva no puede ser
+anterior al inicio de la asignación actual.»). Lo anterior se cierra el día previo a la fecha efectiva, así queda el
+historial. Cambiar nombre o correo no es movimiento: queda en la bitácora sin pedir motivo.
+
+### API nueva o ampliada
+
+| Método y ruta | Qué hace |
+|---|---|
+| `POST usuarios/` | Además: `campus`, `carrera`, `categoria` (ids o `null`) |
+| `PATCH usuarios/<id>/` | Además: `campus`, `carrera`, `categoria`, `fecha_efectiva` (`AAAA-MM-DD`), `motivo` (máx. 180). Un campo que no se manda no cambia |
+| `GET usuarios/` | Cada cuenta trae `estado`, `campus`, `carrera` y `categoria` como `{id, nombre}` o `null` |
+| `GET usuarios/<id>/` | **Nuevo.** La cuenta más `historial: {roles, carreras, categorias, estados}`; cada tramo `{nombre, inicio, fin, motivo}` (fin `null` = vigente), el más reciente primero |
+| `GET usuarios/opciones/` | **Nuevo.** `roles`, `campus`, `carreras` (con `clave` y los ids de sus `campus`) y `categorias`, solo lo vigente |
+
+`POST` y `PATCH` responden la cuenta con la misma forma que `GET usuarios/`. Todas piden el módulo `admin`.
+
+### En la pantalla (modo SIGD)
+
+«Nuevo usuario» muestra Campus (con «Institucional (servicios centrales)»); con Docente o Jefe de carrera aparecen
+Categoría y Carrera, y la carrera solo ofrece las del campus elegido. «Editar» precarga todo, muestra **fecha efectiva**
+(hoy) y **motivo** solo cuando cambia algo que los pide, y debajo los cuatro historiales. El filtro de estado tiene
+«Sin activar». La pantalla revisa lo mismo antes de enviar, pero quien decide es Django.
 
 ## Reglas de negocio
 
@@ -334,8 +408,8 @@ El módulo guarda hoy otra forma de cuenta:
 
 ## Pendientes de decidir (no bloquean esta versión)
 
-- **Etiquetas sin código de rol.** «Secretaría de Rectoría», «Secretaría de Vicerrectoría» y «Representante de
-  distinciones» existen en el módulo, pero no en `MODULOS_POR_ROL`. Falta acordar su código y qué módulos ven.
+- ~~Etiquetas sin código de rol~~: resuelto en la «Versión completa» (`SECRETARIA_RECTORIA`,
+  `SECRETARIA_VICERRECTORIA` y `REPRESENTANTE_INSTITUCIONAL`).
 - **Dos administradores en los datos demo.** `sembrar_demo` crea `administracion@` y `coordinacion.sigd@`, ambas con
   `ADMINISTRADOR`. La regla de administración única solo se revisa al dar de alta; no corrige datos que ya existen.
 - **Dominio del correo.** Hoy no se exige que sea del dominio institucional. Si se quiere, va en el servicio.

@@ -174,11 +174,11 @@ crea en el momento en que la persona lo pide (`docs/LOGIN_CONTRATO.md`).
 ## Pruebas automáticas
 
 ```bash
-# Backend (169 pruebas) · contra PostgreSQL, la misma base del sistema (con el contenedor db encendido).
+# Backend (234 pruebas) · contra PostgreSQL, la misma base del sistema (con el contenedor db encendido).
 # Django crea una base aparte (test_sigd) y la borra al terminar: no toca tus datos.
 docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test
 
-# Frontend (49 pruebas) · desde PowerShell en frontend
+# Frontend (50 pruebas) · desde PowerShell en frontend
 npx.cmd ng test --watch=false
 ```
 

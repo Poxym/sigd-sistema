@@ -2,6 +2,51 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-06 · Usuarios completo: campus, carrera, categoría, estados e historial
+
+Rama `administracion/usuarios-completo` (va después del PR #13). La sección Usuarios de Administración queda
+terminada: al dar de alta o editar a una persona se registran **todos** sus datos, y cada cambio queda guardado con
+fecha, motivo y quién lo hizo.
+
+- **Dónde se guarda.** Django crea las tablas del modelo Chen V2 con los mismos nombres: campus y carreras
+  (`estructura`), categoría, ficha docente y adscripción (`docentes`) y la bitácora (`bitacora`). Las listas de campus,
+  carreras y categorías vienen cargadas; editarlas será la pantalla de Catálogos.
+- **Alta.** Además de nombre, correo y rol: **campus** («Institucional» para áreas centrales) y, para Docente y Jefe
+  de carrera, **categoría** y **carrera** (solo las que se ofrecen en ese campus). Hay 8 roles; los nuevos son
+  Secretaría de Rectoría y Secretaría de Vicerrectoría, que ven Reportes.
+- **Estados.** Sin activar (recién dada de alta), Activo e Inactivo. El alta no pide estado. Dar de baja o reactivar
+  pide un **motivo**, y la baja pide confirmación. Nadie puede darse de baja a sí mismo. La baja no borra nada.
+- **Movimientos.** Cambiar rol, campus, carrera o categoría pide **fecha efectiva** (hoy o antes) y **motivo**. Lo
+  anterior se cierra el día previo, así queda el historial.
+- **Historiales.** Al editar se ven cuatro: roles, carreras, categorías y estados, cada uno con sus fechas y motivo.
+- **Lista.** Muestra el campus de cada persona y el filtro de estado tiene «Sin activar».
+- **Datos demo.** Ana, Luis, Coordinación y Diana ya tienen campus, carrera y categoría.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/estructura/`, `docentes/`, `bitacora/` | Modelos con los nombres de Chen V2, migraciones con los datos iniciales, repositorios (Django y memoria) y pruebas |
+| `backend/apps/identidad/ficha.py` | **Nuevo.** Revisa campus → carrera → categoría |
+| `backend/apps/identidad/servicios.py`, `repositorios.py`, `dominio_usuarios.py` | Alta con ficha y bitácora; edición con movimientos y estados; lista, detalle con historial y opciones |
+| `backend/apps/identidad/api/` | `GET usuarios/<id>/`, `GET usuarios/opciones/`; `POST` y `PATCH` con la ficha, `fecha_efectiva` y `motivo` |
+| `backend/apps/identidad/migrations/0008`, `0009` | Campus y carrera en las asignaciones de rol; roles de las secretarías |
+| `backend/apps/identidad/management/commands/sembrar_demo.py` | Ficha de las cuentas demo |
+| `backend/apps/identidad/tests/` | **Nuevos** `test_alta_completa.py`, `test_movimientos.py`, `test_historial.py`, `ficha_de_prueba.py`; ajustes en los demás |
+| `modulos/administracion/src/modules/admin/repositorio/cuentas-http.js` | Ficha, opciones, detalle, 8 roles |
+| `modulos/administracion/src/modules/admin/usuarios/` | Diálogo completo, reglas locales, confirmación de baja, filtro «Sin activar» |
+| `modulos/administracion/tests/cuentas-http.spec.mjs`, `usuarios-sigd.spec.mjs` | Pruebas de todo lo anterior |
+| `frontend/public/modulos/administracion/administracion.js` | Recompilado con `npm run build:sigd` |
+| `docs/USUARIOS_CONTRATO.md` | Sección «Versión completa» |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(234 pruebas); módulo `cd modulos/administracion && npm test`. A mano: `python manage.py migrate` y
+`python manage.py sembrar_demo`, entra como `administracion@unistmo.example` (`Unistmo#2026`) y ve a Usuarios.
+Pulsa «Nuevo usuario», elige Docente y el campus Ixtepec: la carrera solo ofrece las de Ixtepec. En el lápiz de Luis
+López cambia la categoría: aparecen fecha y motivo. Cambia el estado a «Inactivo»: pide motivo y confirmación.
+
+**Pendiente:** importar por CSV (otro PR) y el PR de `sigd-postgres` para que deje de crear estas tablas.
+
+---
+
 ## 2026-12-06 · Editar y dar de baja usuarios desde Administración
 
 Rama `administracion/usuarios-editar-baja`. En la pantalla de Usuarios del SIGD, el **lápiz** ya no dice «todavía no
