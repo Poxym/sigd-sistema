@@ -15,7 +15,7 @@ El SIGD concentra el ciclo de trabajo docente de un periodo académico en la Uni
 | Rol (código provisional) | Módulos | Notas |
 |---|---|---|
 | `DOCENTE` | Plan, Informe | Elabora sus documentos |
-| `JEFE_CARRERA` | Plan, Informe, Reportes | Revisa documentos de su carrera |
+| `JEFE_CARRERA` | Plan, Informe | Revisa documentos de su carrera (Reportes es solo de Vicerrectoría y áreas centrales) |
 | `VICERRECTORIA` | Reportes | Acceso total al panel; configura semáforo |
 | `RECTORIA` | Reportes | Consulta, sin columna de acción |
 | `SECRETARIA_ACADEMICA` | Reportes | Sin Investigación ni Histórico |
