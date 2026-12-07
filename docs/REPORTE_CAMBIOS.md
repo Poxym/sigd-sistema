@@ -2,6 +2,29 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · El Informe de Actividades llega a `main`
+
+Rama `informe/integracion`. Une la rama `informe/frontend` (el trabajo del Informe, descrito más abajo en
+«Informe de Actividades, etapa 1») con `main`, para que cualquiera que baje `main` vea las pantallas del Informe
+en lugar de «pendiente».
+
+- **Unión.** Solo chocaban los archivos del grafo (`graphify-out/`); se tomó la versión de `main` y se regeneró.
+- **Corrección.** Las pantallas pedían sus datos a `/api/informe/...`, que todavía no existe en Django, y se
+  quedaban vacías. Mientras no exista esa API, el módulo usa siempre sus **datos de ejemplo** (en memoria), aunque
+  el resto del SIGD use Django. Cuando la API exista se regresa a `proveerRepositorio(...)`.
+- **Qué se ve.** Ana (docente): Panel de control, Mi informe y la vista previa. Luis (jefe de carrera): además,
+  Revisión de informes. Los datos son de ejemplo y no se guardan en la base de datos.
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/app/features/informe-actividades/` | Llega de la rama `informe/frontend` |
+| `frontend/src/app/features/informe-actividades/informe-actividades.routes.ts` | Usa siempre el repositorio en memoria |
+| `graphify-out/` | Grafo regenerado |
+
+**Cómo se prueba:** `cd frontend && npm test` y `npm run build`. En el navegador, entrar como
+`ana.ramirez@unistmo.example` o `luis.lopez@unistmo.example` (`Unistmo#2026`) y cambiar a Informe en la barra
+superior.
+
 ## 2026-12-06 · Usuarios completo: campus, carrera, categoría, estados e historial
 
 Rama `administracion/usuarios-completo` (va después del PR #13). La sección Usuarios de Administración queda
