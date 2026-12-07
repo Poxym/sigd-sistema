@@ -135,8 +135,8 @@ test('usuarios en modo SIGD: lista desde la API, «sin activar» e importación 
     'Cuenta Baja baja@unistmo.example 500 Sin rol Institucional Inactivo',
   ]);
   expect(api.gets).toBe(1);
-  // Las tarjetas cuentan las cuentas de la API (activas): 2 docentes/jefaturas, 1 administración.
-  expect(await textos(page, '#userRoleStats .user-stat-value')).toEqual(['1', '1', '0', '1']);
+  // Las tarjetas cuentan las cuentas activas de la API; Diana (docente sin activar) no cuenta como activa.
+  expect(await textos(page, '#userRoleStats .user-stat-value')).toEqual(['0', '1', '0', '1']);
   // Las cuentas de ejemplo de localStorage no se guardan en modo SIGD.
   expect(JSON.parse(await page.evaluate((k) => localStorage.getItem(k), CLAVE_BD)).users).toEqual([]);
 
@@ -149,6 +149,11 @@ test('usuarios en modo SIGD: lista desde la API, «sin activar» e importación 
   await page.locator('#importUsers').click();
   expect(await avisos(page)).toEqual(['La importación todavía no está conectada al servidor.']);
   expect(abrioSelector).toBe(false);
+
+  // Inicio: «Usuarios activos» tampoco cuenta las cuentas sin activar ni las bajas (Carlos y Luis).
+  await page.locator('#ni .ni', { hasText: 'Inicio' }).click();
+  await expect(page.locator('#view-inicio')).toContainText('Usuarios activos');
+  expect(await page.locator('#view-inicio .home-indicator', { hasText: 'Usuarios activos' }).locator('.home-indicator-number').innerText()).toBe('2');
 
   expect(errores, 'errores de consola').toEqual([]);
 });

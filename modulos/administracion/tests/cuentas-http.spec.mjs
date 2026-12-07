@@ -27,7 +27,8 @@ test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
       rolesDelAlta: m.ROLES_DEL_ALTA,
       cookie: [m.leerCsrf('sessionid=x; csrftoken=abc123; otra=1'), m.leerCsrf('')],
       institucional: (({ area, campusId, careerId, careerName, categoryId, categoryName }) => ({ area, campusId, careerId, careerName, categoryId, categoryName }))(
-        m.cuentaDesdeApi({ ...cuentaApi, campus: null, carrera: null, categoria: null })),
+        m.cuentaDesdeApi({ ...cuentaApi, roles: ['RECTORIA'], campus: null, carrera: null, categoria: null })),
+      academicoSinCampus: m.cuentaDesdeApi({ ...cuentaApi, campus: null, carrera: null, categoria: null }).area,
     };
   }, CUENTA_API);
 
@@ -42,6 +43,8 @@ test('cuentas-http: traducción de cuentas y roles', async ({ page }) => {
   });
   // Sin campus: Institucional; sin carrera ni categoría: vacíos.
   expect(r.institucional).toEqual({ area: 'Institucional', campusId: '', careerId: '', careerName: '', categoryId: '', categoryName: '' });
+  // Un docente o jefe de carrera sin campus no es «Institucional»: le falta su adscripción.
+  expect(r.academicoSinCampus).toBe('Sin adscripción');
   expect(r.baja).toEqual({ status: 'Inactivo', pendingActivation: true });
   expect(r.rolMayor).toBe('Administrador general');
   expect(r.rolUnico).toBe('Rectoría');
