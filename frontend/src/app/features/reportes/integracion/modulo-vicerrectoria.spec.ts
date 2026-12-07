@@ -4,9 +4,8 @@ import { rolDelTablero } from './modulo-vicerrectoria';
 import { crearMotorVicerrectoria } from './motor/motor-vicerrectoria';
 
 describe('rol del tablero según la sesión', () => {
-  it('Vicerrectoría y Jefe de carrera ven todo', () => {
+  it('Vicerrectoría ve todo', () => {
     expect(rolDelTablero(['VICERRECTORIA'])).toBe('vicerrectoria');
-    expect(rolDelTablero(['DOCENTE', 'JEFE_CARRERA'])).toBe('vicerrectoria');
   });
   it('Rectoría, secretarías y representante tienen su propio rol', () => {
     expect(rolDelTablero(['RECTORIA'])).toBe('rectoria');

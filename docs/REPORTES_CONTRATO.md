@@ -4,8 +4,8 @@ Qué datos usa el tablero de Vicerrectoría, de dónde salen y qué falta para q
 
 ## Endpoint
 
-`GET /api/reportes/padron/` · requiere sesión y acceso al módulo `reportes` (Vicerrectoría, Rectoría, secretarías,
-representante institucional y Jefe de carrera). Sin sesión → 403; un docente sin ese módulo → 403.
+`GET /api/reportes/padron/` · requiere sesión y acceso al módulo `reportes` (Vicerrectoría, Rectoría, secretarías y
+representante institucional; **no** el Jefe de carrera). Sin sesión → 403; un docente o un Jefe de carrera → 403.
 
 ```json
 {

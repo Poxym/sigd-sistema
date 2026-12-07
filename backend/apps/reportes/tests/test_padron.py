@@ -59,6 +59,9 @@ class PadronApiTest(TestCase):
     def test_docente_sin_acceso_a_reportes(self):
         self.assertEqual(self._como("ana.ramirez@unistmo.example").status_code, 403)
 
+    def test_jefe_de_carrera_sin_acceso_a_reportes(self):
+        self.assertEqual(self._como("luis.lopez@unistmo.example").status_code, 403)
+
     def test_vicerrectoria_ve_el_padron_academico(self):
         r = self._como("vicerrectoria@unistmo.example")
         self.assertEqual(r.status_code, 200, r.content)

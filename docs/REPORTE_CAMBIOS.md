@@ -17,7 +17,8 @@ expediente de cada docente ya funcionan dentro del SIGD, con el diseño del prot
   incidencias, lista de carreras del filtro) ahora se calcula con los datos.
 - **Menú y URL sincronizados.** Los enlaces internos («Ver estadísticas completas», «Ver padrón») cambian la URL y el
   menú lateral marca la pantalla correcta. Filtros, vistas guardadas y columnas se conservan al moverse por el menú.
-- **Roles.** Secretaría no ve Investigación ni Histórico; Rectoría y Representante no ven el botón de auditar.
+- **Roles.** El módulo es de Vicerrectoría y áreas centrales: el **Jefe de carrera ya no entra** (antes `MODULOS_POR_ROL`
+  le daba Reportes). Secretaría no ve Investigación ni Histórico; Rectoría y Representante no ven el botón de auditar.
 
 | Archivo | Cambio |
 |---|---|

@@ -21,7 +21,7 @@ const RESTRINGIDAS_SECRETARIA = ['investigacion', 'historico'];
 
 /** Rol del tablero según los roles de la sesión (el más amplio gana). */
 export function rolDelTablero(roles: string[]): RolVicerrectoria {
-  if (roles.includes('VICERRECTORIA') || roles.includes('JEFE_CARRERA')) return 'vicerrectoria';
+  if (roles.includes('VICERRECTORIA')) return 'vicerrectoria';
   if (roles.includes('RECTORIA')) return 'rectoria';
   if (roles.some((r) => r.startsWith('SECRETARIA_'))) return 'secretaria';
   if (roles.includes('REPRESENTANTE_INSTITUCIONAL')) return 'representante';
