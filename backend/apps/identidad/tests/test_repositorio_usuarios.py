@@ -181,12 +181,12 @@ class ActualizarTest(TestCase):
 
     def test_guarda_los_datos_sin_tocar_el_rol(self):
         self.ana.nombres = "Ana María"
-        self.repo.actualizar(self.ana, None, HOY)
+        self.repo.actualizar(self.ana, HOY)
         self.assertEqual(Usuario.objects.get(pk=self.ana.pk).nombres, "Ana María")
         self.assertEqual(AsignacionRol.objects.filter(usuario=self.ana).count(), 1)
 
     def test_cambio_de_rol_cierra_el_anterior_ayer_y_abre_el_nuevo_hoy(self):
-        self.repo.actualizar(self.ana, self.jefe, HOY)
+        self.repo.actualizar(self.ana, HOY, [(self.jefe, None, None)])
         anterior = AsignacionRol.objects.get(usuario=self.ana, rol=self.docente)
         self.assertEqual(anterior.fin, date(2026, 11, 30))
         nueva = AsignacionRol.objects.get(usuario=self.ana, rol=self.jefe)
@@ -194,18 +194,30 @@ class ActualizarTest(TestCase):
         self.assertEqual(self.repo.codigos_de_rol_vigentes(self.ana.pk, HOY), ["JEFE_CARRERA"])
 
     def test_un_rol_que_empieza_hoy_se_borra_en_lugar_de_cerrarse(self):
-        self.repo.actualizar(self.ana, self.jefe, HOY)
-        self.repo.actualizar(self.ana, self.docente, HOY)
+        self.repo.actualizar(self.ana, HOY, [(self.jefe, None, None)])
+        self.repo.actualizar(self.ana, HOY, [(self.docente, None, None)])
         self.assertFalse(AsignacionRol.objects.filter(usuario=self.ana, rol=self.jefe).exists())
         self.assertEqual(self.repo.codigos_de_rol_vigentes(self.ana.pk, HOY), ["DOCENTE"])
 
     def test_correo_de_otra_cuenta_lanza_regla_y_no_cambia_nada(self):
         self.ana.correo = "LUIS@unistmo.example"
         with self.assertRaises(ReglaNegocio) as ctx:
-            self.repo.actualizar(self.ana, self.jefe, HOY)
+            self.repo.actualizar(self.ana, HOY, [(self.jefe, None, None)])
         self.assertEqual(ctx.exception.detalle, {"campo": "correo"})
         self.assertEqual(Usuario.objects.get(pk=self.ana.pk).correo, "ana@unistmo.example")
         self.assertEqual(self.repo.codigos_de_rol_vigentes(self.ana.pk, HOY), ["DOCENTE"], "el rol tampoco cambia")
+
+    def test_reemplazo_con_campus_y_carrera_y_vigentes_los_devuelve(self):
+        from apps.estructura.models import Campus, Carrera
+
+        teh = Campus.objects.get(nombre="Tehuantepec")
+        industrial = Carrera.objects.get(clave="REF-TEH-05")
+        self.repo.actualizar(self.ana, date(2026, 11, 15), [(self.docente, teh, None), (self.jefe, teh, industrial)])
+        self.assertEqual(
+            [(v.codigo, v.inicio, v.campus_id, v.carrera_id) for v in self.repo.vigentes(self.ana.pk, HOY)],
+            [("DOCENTE", date(2026, 11, 15), teh.pk, None), ("JEFE_CARRERA", date(2026, 11, 15), teh.pk, industrial.pk)],
+        )
+        self.assertEqual(AsignacionRol.objects.get(usuario=self.ana, inicio=date(2026, 1, 1)).fin, date(2026, 11, 14))
 
     def test_hay_cuenta_activa_con_rol_puede_excluir_una_cuenta(self):
         self.assertTrue(self.repo.hay_cuenta_activa_con_rol("DOCENTE", HOY))

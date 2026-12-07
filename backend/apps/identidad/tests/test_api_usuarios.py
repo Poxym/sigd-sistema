@@ -10,7 +10,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.docentes.models import CategoriaDocente
+from apps.docentes.models import Adscripcion, CategoriaDocente, Docente
 from apps.estructura.models import Campus, Carrera
 
 from ..models import AsignacionRol, Rol, Usuario
@@ -273,6 +273,11 @@ class EditarUsuarioApiTest(TestCase):
         administrador = Rol.objects.get(codigo="ADMINISTRADOR")
         self.admin = AltaUsuarioApiTest._cuenta("001", "administracion@unistmo.example", administrador)
         self.profe = AltaUsuarioApiTest._cuenta("209", "ana.ramirez@unistmo.example", self.docente)
+        # Ficha completa de la docente: campus en su asignación, categoría y carrera.
+        datos = _alta()
+        AsignacionRol.objects.filter(usuario=self.profe).update(campus_id=datos["campus"])
+        ficha = Docente.objects.create(usuario=self.profe, categoria_id=datos["categoria"], fecha_ingreso=date(2026, 1, 1))
+        Adscripcion.objects.create(docente=ficha, carrera_id=datos["carrera"], fecha_inicio=date(2026, 1, 1))
         self.c = APIClient()
 
     def url(self, usuario):
@@ -300,19 +305,19 @@ class EditarUsuarioApiTest(TestCase):
 
     def test_cambio_de_rol_cierra_la_asignacion_anterior(self):
         self.como_admin()
-        r = self.editar(self.profe, rol="JEFE_CARRERA")
-        self.assertEqual(r.json()["roles"], ["JEFE_CARRERA"])
+        r = self.editar(self.profe, rol="JEFE_CARRERA", fecha_efectiva=date.today().isoformat(), motivo="Nombramiento")
+        self.assertEqual(r.json()["roles"], ["JEFE_CARRERA"], r.content)
         anterior = AsignacionRol.objects.get(usuario=self.profe, rol=self.docente)
         self.assertIsNotNone(anterior.fin)
         self.assertTrue(AsignacionRol.objects.filter(usuario=self.profe, rol=self.jefe, fin__isnull=True).exists())
 
     def test_dar_de_baja_impide_entrar_y_reactivar_lo_permite(self):
         self.como_admin()
-        self.assertEqual(self.editar(self.profe, activo=False).json()["activo"], False)
+        self.assertEqual(self.editar(self.profe, activo=False, motivo="Renuncia").json()["activo"], False)
         entrar = {"correo": "ana.ramirez@unistmo.example", "password": "Unistmo#2026"}
         cache.clear()
         self.assertEqual(APIClient().post(reverse("acceso"), entrar, format="json").status_code, 400)
-        self.editar(self.profe, activo=True)
+        self.editar(self.profe, activo=True, motivo="Reingreso")
         self.assertEqual(APIClient().post(reverse("acceso"), entrar, format="json").status_code, 200)
 
     def test_corregir_correo_de_cuenta_sin_activar_reenvia_el_aviso(self):

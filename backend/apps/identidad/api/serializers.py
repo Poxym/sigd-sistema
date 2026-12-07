@@ -61,6 +61,13 @@ class EdicionUsuarioSerializer(serializers.Serializer):
     correo = serializers.EmailField(max_length=254, required=False)
     rol = serializers.CharField(max_length=40, required=False)
     activo = serializers.BooleanField(required=False)
+    # Ficha institucional: si no se envía, se conserva; ``campus: null`` = Institucional.
+    campus = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True)
+    carrera = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True)
+    categoria = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True)
+    # Movimientos (rol, campus, carrera, categoría) y cambios de estado.
+    fecha_efectiva = serializers.DateField(required=False, allow_null=True)
+    motivo = serializers.CharField(max_length=180, required=False, allow_blank=True)
 
 
 class UsuarioSerializer(serializers.Serializer):

@@ -214,7 +214,7 @@ class UsuarioDetalleView(APIView):
     def patch(self, request, id):
         d = _validar(EdicionUsuarioSerializer, request.data)
         servicio = servicios.crear_servicio_usuarios()
-        edicion = servicio.editar(str(id), **d)
+        edicion = servicio.editar(str(id), **d, actor=request.user)
         salida = UsuarioSerializer(edicion.usuario, context={"roles": servicio.roles_vigentes(edicion.usuario)}).data
         if edicion.invitacion_enviada is not None:
             salida = {**salida, "invitacion_enviada": edicion.invitacion_enviada}
