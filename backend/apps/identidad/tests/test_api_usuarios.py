@@ -10,6 +10,9 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.docentes.models import CategoriaDocente
+from apps.estructura.models import Campus, Carrera
+
 from ..models import AsignacionRol, Rol, Usuario
 from .test_api_acceso import codigo_del_ultimo_correo
 
@@ -22,6 +25,16 @@ ALTA = {
     "correo": "Elena.Martinez@unistmo.example",
     "rol": "DOCENTE",
 }
+
+
+def _alta():
+    """ALTA con campus, carrera y categoría de los datos iniciales (migraciones de estructura y docentes)."""
+    return {
+        **ALTA,
+        "campus": Campus.objects.get(nombre="Tehuantepec").pk,
+        "carrera": Carrera.objects.get(clave="REF-TEH-04").pk,
+        "categoria": CategoriaDocente.objects.get(nombre="Asociado", nivel="A").pk,
+    }
 
 
 class AltaUsuarioApiTest(TestCase):
@@ -41,12 +54,36 @@ class AltaUsuarioApiTest(TestCase):
         return u
 
     def alta(self, cliente=None, **cambios):
-        return (cliente or self.c).post(reverse("usuarios"), {**ALTA, **cambios}, format="json")
+        return (cliente or self.c).post(reverse("usuarios"), {**_alta(), **cambios}, format="json")
 
     def como_admin(self):
         self.c.force_login(self.admin, backend=BACKEND)
 
     # ------------------------------------------------------------ alta correcta
+
+    def test_el_alta_guarda_ficha_carrera_y_bitacora_en_la_base(self):
+        from apps.bitacora.models import EventoAuditoria
+        from apps.docentes.models import Adscripcion, Docente
+
+        self.como_admin()
+        datos = _alta()
+        r = self.alta()
+        self.assertEqual(r.status_code, 201)
+        nueva = Usuario.objects.get(pk=r.json()["id"])
+        asignacion = AsignacionRol.objects.get(usuario=nueva)
+        self.assertEqual((asignacion.campus_id, asignacion.carrera_id), (datos["campus"], None))
+        docente = Docente.objects.get(usuario=nueva)
+        self.assertEqual(docente.categoria_id, datos["categoria"])
+        adscripcion = Adscripcion.objects.get(docente=docente)
+        self.assertEqual((adscripcion.carrera_id, adscripcion.fecha_fin), (datos["carrera"], None))
+        evento = EventoAuditoria.objects.get(id_registro_afectado=str(nueva.pk))
+        self.assertEqual((evento.accion, evento.descripcion, evento.usuario_id), ("ALTA", "Alta inicial", self.admin.pk))
+
+    def test_carrera_de_otro_campus_responde_422_y_no_guarda_nada(self):
+        self.como_admin()
+        r = self.alta(carrera=Carrera.objects.get(clave="REF-IXT-09").pk)
+        self.assertEqual((r.status_code, r.json()["detalle"]), (422, {"campo": "carrera"}))
+        self.assertFalse(Usuario.objects.filter(numero_empleado="302").exists())
 
     def test_administracion_da_de_alta_y_responde_201(self):
         self.como_admin()
@@ -97,7 +134,7 @@ class AltaUsuarioApiTest(TestCase):
 
     def test_apellidos_se_pueden_omitir(self):
         self.como_admin()
-        datos = {k: v for k, v in ALTA.items() if k not in ("primer_apellido", "segundo_apellido")}
+        datos = {k: v for k, v in _alta().items() if k not in ("primer_apellido", "segundo_apellido")}
         r = self.c.post(reverse("usuarios"), datos, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["nombre_completo"], "Elena")
@@ -139,7 +176,7 @@ class AltaUsuarioApiTest(TestCase):
         c = APIClient(enforce_csrf_checks=True)
         c.force_login(self.admin, backend=BACKEND)
         token = c.get(reverse("sesion")).cookies["csrftoken"].value
-        r = c.post(reverse("usuarios"), ALTA, format="json", HTTP_X_CSRFTOKEN=token)
+        r = c.post(reverse("usuarios"), _alta(), format="json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(r.status_code, 201, r.content)
 
     def test_solo_acepta_get_y_post(self):
@@ -160,7 +197,7 @@ class AltaUsuarioApiTest(TestCase):
 
     def test_falta_un_campo_obligatorio(self):
         self.como_admin()
-        datos = {k: v for k, v in ALTA.items() if k != "rol"}
+        datos = {k: v for k, v in _alta().items() if k != "rol"}
         r = self.c.post(reverse("usuarios"), datos, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("rol", r.json()["detalle"]["campos"])
@@ -280,7 +317,7 @@ class EditarUsuarioApiTest(TestCase):
 
     def test_corregir_correo_de_cuenta_sin_activar_reenvia_el_aviso(self):
         self.como_admin()
-        nueva = self.c.post(reverse("usuarios"), ALTA, format="json").json()
+        nueva = self.c.post(reverse("usuarios"), _alta(), format="json").json()
         mail.outbox = []
         r = self.c.patch(reverse("usuario", args=[nueva["id"]]), {"correo": "elena.m@unistmo.example"}, format="json")
         self.assertEqual(r.json()["invitacion_enviada"], True)

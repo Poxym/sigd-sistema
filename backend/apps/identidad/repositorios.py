@@ -35,8 +35,10 @@ class RepositorioUsuarios(Protocol):
         """¿Alguna cuenta activa (salvo ``excluir``) tiene ese rol vigente en la fecha?"""
         ...
 
-    def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario:
+    def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date, campus=None, carrera=None) -> Usuario:
         """Guarda la cuenta nueva y su asignación de rol (sin fin) en una sola transacción.
+
+        ``campus`` vacío = asignación institucional; ``carrera`` solo la lleva el Jefe de carrera.
 
         Si el número o el correo ya existen (p. ej. dos altas al mismo tiempo), lanza ``ReglaNegocio``
         con ``campo`` y no guarda nada.
@@ -107,13 +109,13 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
             qs = qs.exclude(usuario_id=excluir)
         return qs.filter(Q(fin__isnull=True) | Q(fin__gte=fecha)).exists()
 
-    def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date) -> Usuario:
+    def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date, campus=None, carrera=None) -> Usuario:
         # Sin full_clean(): la forma de los datos ya la revisó la API y las reglas el servicio.
         # La base de datos es la última red: sus restricciones UNIQUE atrapan las altas simultáneas.
         try:
             with transaction.atomic():
                 usuario.save(force_insert=True)
-                AsignacionRol.objects.create(usuario=usuario, rol=rol, inicio=inicio)
+                AsignacionRol.objects.create(usuario=usuario, rol=rol, inicio=inicio, campus=campus, carrera=carrera)
         except IntegrityError:
             error = _error_de_duplicado(self, usuario)
             if error is None:
@@ -154,6 +156,7 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
     ``roles``: {usuario_id: [códigos]} ya asignados (vigentes desde siempre).
     ``catalogo_roles``: los ``Rol`` que existen (para ``rol_activo``).
     ``asignaciones``: lista de (usuario_id, código, inicio, fin); se puede revisar desde las pruebas.
+    ``alcances``: {(usuario_id, código, inicio): (campus_id, carrera_id)} de cada asignación.
     """
 
     def __init__(
@@ -167,6 +170,7 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
             (usuario_id, codigo, date.min, None) for usuario_id, codigos in (roles or {}).items() for codigo in codigos
         ]
         self._catalogo = {r.codigo: r for r in catalogo_roles}
+        self.alcances: dict[tuple[str, str, date], tuple[Optional[str], Optional[str]]] = {}
 
     def buscar_por_correo_activo(self, correo):
         c = correo.strip().lower()
@@ -202,13 +206,16 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
             for uid, c, ini, fin in self.asignaciones
         )
 
-    def crear_con_rol(self, usuario, rol, inicio):
+    def crear_con_rol(self, usuario, rol, inicio, campus=None, carrera=None):
         # Imita las restricciones UNIQUE de la base de datos.
         error = _error_de_duplicado(self, usuario)
         if error is not None:
             raise error
         self._datos[usuario.id] = usuario
         self.asignaciones.append((usuario.id, rol.codigo, inicio, None))
+        self.alcances[(usuario.id, rol.codigo, inicio)] = (
+            None if campus is None else campus.pk, None if carrera is None else carrera.pk
+        )
         return usuario
 
     def listar_con_roles(self, fecha):

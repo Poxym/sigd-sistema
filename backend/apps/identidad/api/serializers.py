@@ -44,6 +44,10 @@ class AltaUsuarioSerializer(serializers.Serializer):
     segundo_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     correo = serializers.EmailField(max_length=254)
     rol = serializers.CharField(max_length=40)
+    # Ficha institucional (ids). Campus vacío = Institucional; carrera y categoría solo para roles académicos.
+    campus = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
+    carrera = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
+    categoria = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
 
 
 class EdicionUsuarioSerializer(serializers.Serializer):

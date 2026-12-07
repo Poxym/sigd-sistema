@@ -4,6 +4,7 @@ import logging
 import math
 import re
 import secrets
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Callable, Optional
@@ -16,8 +17,15 @@ from django.core.mail import send_mail
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from apps.bitacora.models import EventoAuditoria
+from apps.bitacora.repositorios import RepositorioBitacora, RepositorioBitacoraDjango
 from apps.core.excepciones import NoEncontrado, ReglaNegocio
+from apps.core.repositorios import atomico as atomico_django
+from apps.docentes.models import Docente
+from apps.docentes.repositorios import RepositorioDocentes, RepositorioDocentesDjango
+from apps.estructura.repositorios import RepositorioEstructura, RepositorioEstructuraDjango
 
+from . import ficha
 from .correo import redactar_codigo, redactar_invitacion
 from .dominio_acceso import (
     DURACION_CODIGO,
@@ -37,6 +45,7 @@ from .dominio_acceso import (
     ReenvioNoPermitido,
 )
 from .dominio_usuarios import (
+    DESCRIPCION_ALTA,
     MSJ_ADMINISTRACION_REQUERIDA,
     MSJ_ADMINISTRACION_UNICA,
     MSJ_CORREO_REPETIDO,
@@ -44,6 +53,7 @@ from .dominio_usuarios import (
     MSJ_NUMERO_SOLO_DIGITOS,
     MSJ_ROL_INVALIDO,
     ROL_ADMINISTRADOR,
+    ROLES_ACADEMICOS,
 )
 from .models import DesafioVerificacion, Usuario
 from .repositorios import (
@@ -344,12 +354,25 @@ class ServicioUsuarios:
     """Alta de cuentas desde Administración (docs/USUARIOS_CONTRATO.md).
 
     La cuenta nace activa y sin contraseña: la persona la activa en «Activar mi cuenta» (ServicioAcceso).
-    ``hoy`` llega por constructor para poder probar con una fecha fija.
+    ``hoy`` llega por constructor para poder probar con una fecha fija. ``atomico`` es la unidad de trabajo: lo que
+    se escribe en varios repositorios queda junto o no queda (Django: ``transaction.atomic``).
     """
 
-    def __init__(self, usuarios: RepositorioUsuarios, hoy: Callable[[], date] = date.today):
+    def __init__(
+        self,
+        usuarios: RepositorioUsuarios,
+        estructura: RepositorioEstructura,
+        docentes: RepositorioDocentes,
+        bitacora: RepositorioBitacora,
+        hoy: Callable[[], date] = date.today,
+        atomico: Callable = nullcontext,
+    ):
         self.usuarios = usuarios
+        self.estructura = estructura
+        self.docentes = docentes
+        self.bitacora = bitacora
         self.hoy = hoy
+        self.atomico = atomico
 
     def dar_de_alta(
         self,
@@ -360,7 +383,17 @@ class ServicioUsuarios:
         rol: str,
         primer_apellido: str = "",
         segundo_apellido: str = "",
+        campus: Optional[str] = None,
+        carrera: Optional[str] = None,
+        categoria: Optional[str] = None,
+        actor: Optional[Usuario] = None,
     ) -> Usuario:
+        """Crea la cuenta con su rol, campus y, si es académica, su categoría y carrera, todo desde hoy.
+
+        Revisa todo antes de escribir (número → correo → rol → campus → carrera → categoría → administración) y
+        escribe todo junto: cuenta, asignación de rol, ficha docente, carrera y el evento «Alta inicial» de la
+        bitácora con ``actor`` (quien da el alta; sin él, la cuenta misma).
+        """
         numero = (numero_empleado or "").strip()
         correo = _normalizar(correo)
         codigo_rol = (rol or "").strip()
@@ -375,6 +408,7 @@ class ServicioUsuarios:
         rol_elegido = self.usuarios.rol_activo(codigo_rol)
         if rol_elegido is None:
             raise ReglaNegocio(MSJ_ROL_INVALIDO, campo="rol")
+        valida = ficha.revisar(codigo_rol, campus, carrera, categoria, self.estructura, self.docentes)
         hoy = self.hoy()
         if codigo_rol == ROL_ADMINISTRADOR and self.usuarios.hay_cuenta_activa_con_rol(ROL_ADMINISTRADOR, hoy):
             raise ReglaNegocio(MSJ_ADMINISTRACION_UNICA, campo="rol")
@@ -388,7 +422,30 @@ class ServicioUsuarios:
             is_active=True,
         )
         usuario.set_unusable_password()  # se activa en «Activar mi cuenta»
-        return self.usuarios.crear_con_rol(usuario, rol_elegido, hoy)
+        carrera_del_rol = valida.carrera if codigo_rol == "JEFE_CARRERA" else None
+        with self.atomico():
+            self.usuarios.crear_con_rol(usuario, rol_elegido, hoy, campus=valida.campus, carrera=carrera_del_rol)
+            if codigo_rol in ROLES_ACADEMICOS:
+                docente = self.docentes.guardar_docente(
+                    Docente(usuario=usuario, categoria=valida.categoria, fecha_ingreso=hoy)
+                )
+                self.docentes.abrir_adscripcion(docente, valida.carrera, hoy)
+            self.bitacora.registrar(EventoAuditoria(
+                usuario=actor or usuario,
+                accion="ALTA",
+                descripcion=DESCRIPCION_ALTA,
+                entidad_afectada="usuario",
+                id_registro_afectado=str(usuario.pk),
+                valor_nuevo={
+                    "numero_empleado": usuario.numero_empleado,
+                    "correo": usuario.correo,
+                    "rol": codigo_rol,
+                    "campus": ficha.id_de(valida.campus),
+                    "carrera": ficha.id_de(valida.carrera),
+                    "categoria": ficha.id_de(valida.categoria),
+                },
+            ))
+        return usuario
 
     def invitar(self, usuario: Usuario) -> bool:
         """Avisa a la persona que su cuenta existe y cómo activarla. Devuelve si el correo salió.
@@ -500,5 +557,11 @@ class Edicion:
 
 
 def crear_servicio_usuarios() -> ServicioUsuarios:
-    """Fábrica con el repositorio Django."""
-    return ServicioUsuarios(RepositorioUsuariosDjango())
+    """Fábrica con los repositorios Django y la transacción de Django como unidad de trabajo."""
+    return ServicioUsuarios(
+        RepositorioUsuariosDjango(),
+        RepositorioEstructuraDjango(),
+        RepositorioDocentesDjango(),
+        RepositorioBitacoraDjango(),
+        atomico=atomico_django,
+    )

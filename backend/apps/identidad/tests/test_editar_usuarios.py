@@ -20,6 +20,7 @@ from ..dominio_usuarios import (
 from ..models import Rol, Usuario
 from ..repositorios import RepositorioUsuariosMemoria
 from ..servicios import ServicioUsuarios
+from .ficha_de_prueba import ficha_de_prueba
 
 HOY = date(2026, 12, 1)
 AYER = HOY - timedelta(days=1)
@@ -49,7 +50,8 @@ class EditarUsuarioTest(SimpleTestCase):
             roles={"u1": ["DOCENTE"], "u2": ["ADMINISTRADOR"], "u3": ["ADMINISTRADOR", "JEFE_CARRERA"], "u4": ["DOCENTE"]},
             catalogo_roles=catalogo,
         )
-        self.s = ServicioUsuarios(self.usuarios, hoy=lambda: HOY)
+        f = ficha_de_prueba()
+        self.s = ServicioUsuarios(self.usuarios, f.estructura, f.docentes, f.bitacora, hoy=lambda: HOY)
 
     def roles(self, id):
         return self.usuarios.codigos_de_rol_vigentes(id, HOY)

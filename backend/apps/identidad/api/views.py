@@ -192,7 +192,7 @@ class UsuariosView(APIView):
     def post(self, request):
         d = _validar(AltaUsuarioSerializer, request.data)
         servicio = servicios.crear_servicio_usuarios()
-        usuario = servicio.dar_de_alta(**d)
+        usuario = servicio.dar_de_alta(**d, actor=request.user)
         # Aviso por correo para que la persona active su cuenta. Si no sale, la cuenta ya quedó guardada:
         # la respuesta lo dice para que la pantalla avise a Administración.
         invitacion_enviada = servicio.invitar(usuario)
