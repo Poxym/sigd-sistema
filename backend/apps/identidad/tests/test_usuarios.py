@@ -20,6 +20,7 @@ from ..dominio_usuarios import (
 from ..models import Rol, Usuario
 from ..repositorios import RepositorioDesafiosMemoria, RepositorioUsuariosMemoria
 from ..servicios import ServicioAcceso, ServicioUsuarios
+from .ficha_de_prueba import ficha_de_prueba
 from .test_acceso import Codigos, Reloj
 
 HOY = date(2026, 12, 1)
@@ -44,7 +45,8 @@ class AltaUsuarioTest(SimpleTestCase):
         self.usuarios = RepositorioUsuariosMemoria(
             [self.ana, self.baja], roles={"u1": ["DOCENTE"]}, catalogo_roles=self.catalogo
         )
-        self.s = ServicioUsuarios(self.usuarios, hoy=lambda: HOY)
+        f = ficha_de_prueba()
+        self.s = ServicioUsuarios(self.usuarios, f.estructura, f.docentes, f.bitacora, hoy=lambda: HOY)
 
     def alta(self, **cambios):
         datos = dict(
@@ -53,6 +55,9 @@ class AltaUsuarioTest(SimpleTestCase):
             primer_apellido="Martínez",
             correo="elena.martinez@unistmo.example",
             rol="DOCENTE",
+            campus="TEH",
+            carrera="REF-TEH-04",
+            categoria="ASO-A",
         )
         datos.update(cambios)
         return self.s.dar_de_alta(**datos)
@@ -204,5 +209,6 @@ class ListaUsuariosTest(SimpleTestCase):
         luis = _cuenta("u2", "118", "luis@unistmo.example")
         luis.primer_apellido = "López"
         usuarios = RepositorioUsuariosMemoria([ana, luis], roles={"u1": ["DOCENTE"]})
-        s = ServicioUsuarios(usuarios, hoy=lambda: HOY)
-        self.assertEqual([(u.id, roles) for u, roles in s.listar()], [("u2", []), ("u1", ["DOCENTE"])])
+        f = ficha_de_prueba()
+        s = ServicioUsuarios(usuarios, f.estructura, f.docentes, f.bitacora, hoy=lambda: HOY)
+        self.assertEqual([(f.usuario.id, f.roles) for f in s.listar()], [("u2", []), ("u1", ["DOCENTE"])])

@@ -13,21 +13,65 @@ const cuentaApi = (numero, nombre, correo, roles, extra = {}) => ({
   id: `uuid-${numero}`, numero_empleado: numero, nombres: nombre, primer_apellido: '', segundo_apellido: '',
   nombre_completo: nombre, correo, activo: true, pendiente_activacion: false, roles, ...extra,
 });
+const TEH = { id: 'c-teh', nombre: 'Tehuantepec' };
+const IXT = { id: 'c-ixt', nombre: 'Ixtepec' };
 const LISTA = [
-  cuentaApi('001', 'Carlos Mendoza', 'administracion@unistmo.example', ['ADMINISTRADOR']),
-  cuentaApi('118', 'Luis López', 'luis.lopez@unistmo.example', ['DOCENTE', 'JEFE_CARRERA']),
-  cuentaApi('301', 'Diana Cruz', 'diana.cruz@unistmo.example', ['DOCENTE'], { pendiente_activacion: true }),
-  cuentaApi('500', 'Cuenta Baja', 'baja@unistmo.example', [], { activo: false }),
+  cuentaApi('001', 'Carlos Mendoza', 'administracion@unistmo.example', ['ADMINISTRADOR'], { estado: 'activo' }),
+  cuentaApi('118', 'Luis López', 'luis.lopez@unistmo.example', ['DOCENTE', 'JEFE_CARRERA'], {
+    estado: 'activo', campus: TEH, carrera: { id: 'k-ind', nombre: 'Ingeniería Industrial' }, categoria: { id: 'g-tb', nombre: 'Titular B' },
+  }),
+  cuentaApi('301', 'Diana Cruz', 'diana.cruz@unistmo.example', ['DOCENTE'], {
+    pendiente_activacion: true, estado: 'sin_activar', campus: IXT, carrera: { id: 'k-der', nombre: 'Licenciatura en Derecho' },
+    categoria: { id: 'g-ab', nombre: 'Asociado B' },
+  }),
+  cuentaApi('500', 'Cuenta Baja', 'baja@unistmo.example', [], { activo: false, estado: 'inactivo' }),
 ];
-const ELENA = cuentaApi('302', 'Elena Martínez', 'elena.martinez@unistmo.example', ['DOCENTE'], { pendiente_activacion: true });
+const ELENA = cuentaApi('302', 'Elena Martínez', 'elena.martinez@unistmo.example', ['DOCENTE'], {
+  pendiente_activacion: true, estado: 'sin_activar', campus: TEH, carrera: { id: 'k-comp', nombre: 'Ingeniería en Computación' },
+  categoria: { id: 'g-aa', nombre: 'Asociado A' },
+});
+// GET usuarios/opciones/ (lo activo, como lo ordena Django).
+const OPCIONES = {
+  roles: [],
+  campus: [IXT, { id: 'c-juc', nombre: 'Juchitán' }, TEH],
+  carreras: [
+    { id: 'k-emp', clave: 'REF-IXT-08', nombre: 'Licenciatura en Ciencias Empresariales', campus: ['c-ixt'] },
+    { id: 'k-com', clave: 'REF-IXT-11', nombre: 'Licenciatura en Comercio Exterior y Gestión de Aduanas', campus: ['c-ixt'] },
+    { id: 'k-der', clave: 'REF-IXT-09', nombre: 'Licenciatura en Derecho', campus: ['c-ixt'] },
+    { id: 'k-sof', clave: 'REF-IXT-10', nombre: 'Ingeniería en Desarrollo de Software y Sistemas Inteligentes', campus: ['c-ixt'] },
+    { id: 'k-comp', clave: 'REF-TEH-04', nombre: 'Ingeniería en Computación', campus: ['c-teh'] },
+    { id: 'k-ind', clave: 'REF-TEH-05', nombre: 'Ingeniería Industrial', campus: ['c-teh'] },
+    { id: 'k-nut', clave: 'REF-JUC-12', nombre: 'Licenciatura en Nutrición', campus: ['c-juc'] },
+  ],
+  categorias: [{ id: 'g-aa', nombre: 'Asociado A' }, { id: 'g-ab', nombre: 'Asociado B' }, { id: 'g-ta', nombre: 'Titular A' }, { id: 'g-tb', nombre: 'Titular B' }],
+};
+const VACIO = { roles: [], carreras: [], categorias: [], estados: [] };
+const HISTORIAL_LUIS = {
+  roles: [
+    { nombre: 'Docente · Tehuantepec', inicio: '2026-01-01', fin: null, motivo: 'Alta inicial' },
+    { nombre: 'Jefe de carrera · Tehuantepec', inicio: '2026-01-01', fin: null, motivo: 'Alta inicial' },
+  ],
+  carreras: [{ nombre: 'Ingeniería Industrial', inicio: '2026-01-01', fin: null, motivo: 'Alta inicial' }],
+  categorias: [
+    { nombre: 'Titular B', inicio: '2026-03-01', fin: null, motivo: 'Promoción' },
+    { nombre: 'Titular A', inicio: '2026-01-01', fin: '2026-02-28', motivo: 'Alta inicial' },
+  ],
+  estados: [{ nombre: 'Activo', inicio: '2026-01-01', fin: null, motivo: 'Alta inicial' }],
+};
 
 // API falsa: GET responde «lista» (o «falloGet»); POST responde «respuestaPost» y, si es 201, agrega la cuenta.
 // PATCH (editar y dar de baja) responde «respuestaPatch»; si es 200, aplica el cambio a la cuenta de la lista.
 function apiFalsa(page) {
-  const api = { lista: [...LISTA], gets: 0, posts: [], patches: [], respuestaPost: { status: 201 }, respuestaPatch: { status: 200 }, falloGet: null, retenerGet: null };
+  const api = { lista: [...LISTA], gets: 0, posts: [], patches: [], detalles: [], respuestaPost: { status: 201 }, respuestaPatch: { status: 200 }, falloGet: null, retenerGet: null };
   page.route('**/api/identidad/usuarios/*/', async (route) => {
     const req = route.request();
     const id = decodeURIComponent(req.url().split('/').at(-2));
+    if (id === 'opciones') return route.fulfill({ status: 200, json: OPCIONES });
+    if (req.method() === 'GET') {
+      api.detalles.push(id);
+      const cuenta = api.lista.find((u) => u.id === id);
+      return route.fulfill({ status: 200, json: { ...cuenta, historial: id === 'uuid-118' ? HISTORIAL_LUIS : VACIO } });
+    }
     const cuerpo = req.postDataJSON();
     api.patches.push({ id, metodo: req.method(), cuerpo, csrf: req.headers()['x-csrftoken'] ?? null });
     const r = api.respuestaPatch;
@@ -85,10 +129,10 @@ test('usuarios en modo SIGD: lista desde la API, «sin activar» e importación 
   soltar();
   await expect(page.locator('#userRows tr')).toHaveCount(4);
   expect(await textos(page, '#userRows tr')).toEqual([
-    'Carlos Mendoza administracion@unistmo.example 001 Administrador general — Activo',
-    'Luis López luis.lopez@unistmo.example 118 Jefe de carrera — Activo',
-    'Diana Cruz diana.cruz@unistmo.example 301 Docente — Activo sin activar',
-    'Cuenta Baja baja@unistmo.example 500 Sin rol — Inactivo',
+    'Carlos Mendoza administracion@unistmo.example 001 Administrador general Institucional Activo',
+    'Luis López luis.lopez@unistmo.example 118 Jefe de carrera Tehuantepec Activo',
+    'Diana Cruz diana.cruz@unistmo.example 301 Docente Ixtepec Activo sin activar',
+    'Cuenta Baja baja@unistmo.example 500 Sin rol Institucional Inactivo',
   ]);
   expect(api.gets).toBe(1);
   // Las tarjetas cuentan las cuentas de la API (activas): 2 docentes/jefaturas, 1 administración.
@@ -115,7 +159,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   await entrarAUsuarios(page);
   await expect(page.locator('#userRows tr')).toHaveCount(4);
 
-  // Diálogo de alta: nombres y apellidos por separado, solo roles con código, sin adscripción ni estado.
+  // Diálogo de alta: nombres y apellidos por separado, los 8 roles, campus y, para Docente, categoría y carrera; sin estado.
   await page.locator('#newUser').click();
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
   // El texto de ayuda dice lo que de verdad pasa en el SIGD (el alta aún no deja historial en la cuenta).
@@ -124,9 +168,12 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   ]);
   expect(await textos(page, '#modalContent label')).toEqual([
     'Número de empleado', 'Nombres', 'Primer apellido', 'Segundo apellido', 'Correo institucional', 'Rol institucional',
+    'Campus / adscripción', 'Categoría docente', 'Carrera de adscripción',
   ]);
-  expect(await textos(page, '#modalContent [name="role"] option')).toEqual(['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría', 'Administrador general']);
-  expect(await page.locator('#modalContent [name="area"], #modalContent [name="status"], #modalContent [name="name"]').count()).toBe(0);
+  expect(await textos(page, '#modalContent [name="role"] option')).toEqual(['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría',
+    'Secretaría de Rectoría', 'Secretaría de Vicerrectoría', 'Representante de distinciones', 'Administrador general']);
+  expect(await textos(page, '#modalContent [name="campusId"] option')).toEqual(['Institucional (servicios centrales)', 'Ixtepec', 'Juchitán', 'Tehuantepec']);
+  expect(await page.locator('#modalContent [name="area"], #modalContent [name="status"], #modalContent [name="name"], #modalContent [name="movementReason"]').count()).toBe(0);
 
   const llenar = async (datos) => { for (const [campo, valor] of Object.entries(datos)) await page.locator(`#modalContent [name="${campo}"]`).fill(valor); };
   const enviar = async () => { await page.locator('#submitModal').click(); await page.waitForTimeout(150); };
@@ -138,8 +185,18 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   expect(api.posts).toEqual([]);
   await sinAvisos(page);
 
-  // El servidor rechaza (422): se muestra su mensaje y el diálogo sigue abierto.
+  // Docente sin campus: aviso local, sin llegar al servidor.
   await llenar({ num: '302' });
+  await enviar();
+  expect(await avisos(page)).toEqual(['Selecciona una adscripción institucional vigente']);
+  expect(api.posts).toEqual([]);
+  await sinAvisos(page);
+  const elegir = (campo, v) => page.locator(`#modalContent [name="${campo}"]`).selectOption(v);
+  await elegir('campusId', 'c-teh');
+  await elegir('categoryId', 'g-aa');
+  await elegir('careerId', 'k-comp');
+
+  // El servidor rechaza (422): se muestra su mensaje y el diálogo sigue abierto.
   api.respuestaPost = { status: 422, json: { codigo: 'regla_negocio', mensaje: 'El correo institucional ya está registrado.', detalle: { campo: 'correo' } } };
   await enviar();
   expect(await avisos(page)).toEqual(['El correo institucional ya está registrado.']);
@@ -153,16 +210,18 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   expect(await avisos(page)).toEqual(['Usuario guardado. Le enviamos un correo para activar su cuenta.']);
   await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
   expect(api.posts.at(-1)).toEqual({
-    cuerpo: { numero_empleado: '302', nombres: 'Elena', primer_apellido: 'Martínez', segundo_apellido: '', correo: 'elena.martinez@unistmo.example', rol: 'DOCENTE' },
+    cuerpo: { numero_empleado: '302', nombres: 'Elena', primer_apellido: 'Martínez', segundo_apellido: '', correo: 'elena.martinez@unistmo.example', rol: 'DOCENTE',
+      campus: 'c-teh', carrera: 'k-comp', categoria: 'g-aa' },
     csrf: 'tok-prueba',
   });
   expect(api.gets).toBe(2);
-  expect(await textos(page, '#userRows tr:last-child')).toEqual(['Elena Martínez elena.martinez@unistmo.example 302 Docente — Activo sin activar']);
+  expect(await textos(page, '#userRows tr:last-child')).toEqual(['Elena Martínez elena.martinez@unistmo.example 302 Docente Tehuantepec Activo sin activar']);
   await sinAvisos(page);
 
   // Si el correo de aviso no salió, la cuenta igual se creó: se le dice a Administración qué hacer.
   await page.locator('#newUser').click();
   await llenar({ num: '303', nombres: 'Raúl', primerApellido: 'Vera', mail: 'raul.vera@unistmo.example' });
+  await elegir('role', 'Rectoría');
   api.respuestaPost = { status: 201, json: { ...ELENA, invitacion_enviada: false } };
   await enviar();
   expect(await avisos(page)).toEqual(['Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».']);
@@ -187,7 +246,11 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
   const api = apiFalsa(page);
   await entrarAUsuarios(page);
   await expect(page.locator('#userRows tr')).toHaveCount(4);
-  const lapiz = (id) => page.locator(`#userRows [data-user="${id}"]`).click();
+  // El diálogo se abre después de pedir opciones e historial: espera a que esté abierto.
+  const lapiz = async (id) => {
+    await page.locator(`#userRows [data-user="${id}"]`).click();
+    await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  };
   const valor = (campo) => page.locator(`#modalContent [name="${campo}"]`).inputValue();
   const llenar = async (datos) => { for (const [campo, v] of Object.entries(datos)) await page.locator(`#modalContent [name="${campo}"]`).fill(v); };
   const elegir = (campo, v) => page.locator(`#modalContent [name="${campo}"]`).selectOption(v);
@@ -200,11 +263,16 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
   expect(await textos(page, '#modalContent .modal-intro')).toEqual([
     'Los cambios se guardan en el SIGD. Si cambias el estado a «Inactivo», la persona ya no podrá entrar.',
   ]);
-  expect(await textos(page, '#modalContent label')).toEqual([
-    'Número de empleado', 'Nombres', 'Primer apellido', 'Segundo apellido', 'Correo institucional', 'Rol institucional', 'Estado',
+  // Fecha efectiva y motivo existen pero quedan ocultos hasta que cambie algo que los pida.
+  expect(await textos(page, '#modalContent label:visible')).toEqual([
+    'Número de empleado', 'Nombres', 'Primer apellido', 'Segundo apellido', 'Correo institucional', 'Rol institucional',
+    'Campus / adscripción', 'Categoría docente', 'Carrera de adscripción', 'Estado',
   ]);
-  expect([await valor('num'), await valor('nombres'), await valor('mail'), await valor('role'), await valor('status')])
-    .toEqual(['301', 'Diana Cruz', 'diana.cruz@unistmo.example', 'Docente', 'Activo']);
+  await expect(page.locator('#m_movementDate')).toBeHidden();
+  await expect(page.locator('#m_movementReason')).toBeHidden();
+  expect([await valor('num'), await valor('nombres'), await valor('mail'), await valor('role'), await valor('status'),
+    await valor('campusId'), await valor('categoryId'), await valor('careerId')])
+    .toEqual(['301', 'Diana Cruz', 'diana.cruz@unistmo.example', 'Docente', 'Activo', 'c-ixt', 'g-ab', 'k-der']);
 
   // Revisión local antes de enviar: no llega al servidor.
   await llenar({ num: '001' });
@@ -221,7 +289,8 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
   await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
   expect(api.patches.at(-1)).toEqual({
     id: 'uuid-301', metodo: 'PATCH', csrf: 'tok-prueba',
-    cuerpo: { numero_empleado: '301', nombres: 'Diana Cruz', primer_apellido: '', segundo_apellido: '', correo: 'diana.c@unistmo.example', rol: 'DOCENTE', activo: true },
+    cuerpo: { numero_empleado: '301', nombres: 'Diana Cruz', primer_apellido: '', segundo_apellido: '', correo: 'diana.c@unistmo.example', rol: 'DOCENTE', activo: true,
+      campus: 'c-ixt', carrera: 'k-der', categoria: 'g-ab', fecha_efectiva: '2026-11-02', motivo: '' },
   });
   await expect(page.locator('#userRows')).toContainText('diana.c@unistmo.example');
   expect(api.gets).toBe(2);
@@ -237,15 +306,27 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
   await page.locator('#cancelModal').click();
   await sinAvisos(page);
 
-  // Dar de baja: el servidor lo guarda y la tabla lo muestra «Inactivo».
+  // Dar de baja: pide motivo y confirmación; cancelar no envía; al aceptar, la tabla lo muestra «Inactivo».
   api.respuestaPatch = { status: 200 };
   await lapiz('uuid-118');
   expect(await valor('role')).toBe('Jefe de carrera');
   await elegir('status', 'Inactivo');
   await enviar();
+  expect(await avisos(page)).toEqual(['Indica el motivo de la baja o la reactivación']);
+  await sinAvisos(page);
+  await llenar({ movementReason: 'Renuncia' });
+  const preguntas = [];
+  page.once('dialog', (d) => { preguntas.push(d.message()); d.dismiss(); });
+  const enviadas = api.patches.length;
+  await enviar();
+  expect(preguntas).toEqual(['¿Dar de baja a Luis López? Ya no podrá entrar al SIGD.']);
+  expect(api.patches.length).toBe(enviadas);
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  page.once('dialog', (d) => d.accept());
+  await enviar();
   expect(await avisos(page)).toEqual(['Usuario guardado correctamente']);
-  expect(api.patches.at(-1).cuerpo).toMatchObject({ rol: 'JEFE_CARRERA', activo: false });
-  expect(await textos(page, '#userRows tr:nth-child(2)')).toEqual(['Luis López luis.lopez@unistmo.example 118 Jefe de carrera — Inactivo']);
+  expect(api.patches.at(-1).cuerpo).toMatchObject({ rol: 'JEFE_CARRERA', activo: false, motivo: 'Renuncia' });
+  expect(await textos(page, '#userRows tr:nth-child(2)')).toEqual(['Luis López luis.lopez@unistmo.example 118 Jefe de carrera Tehuantepec Inactivo']);
   await sinAvisos(page);
 
   // Si el servidor la rechaza (422), se muestra su mensaje y el diálogo sigue abierto.
@@ -263,9 +344,76 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
   expect(await valor('role')).toBe('Sin rol');
   await elegir('status', 'Activo');
   await enviar();
+  await llenar({ movementReason: 'Reingreso' });
+  page.once('dialog', (d) => d.accept());
+  await enviar();
   expect(api.patches.at(-1).cuerpo).toEqual({
     numero_empleado: '500', nombres: 'Cuenta Baja', primer_apellido: '', segundo_apellido: '', correo: 'baja@unistmo.example', activo: true,
+    campus: null, carrera: null, categoria: null, fecha_efectiva: '2026-11-02', motivo: 'Reingreso',
   });
+
+  expect(errores, 'errores de consola').toEqual([]);
+});
+
+test('usuarios en modo SIGD: campos que aparecen, carreras por campus, movimientos, historiales y filtro', async ({ page }) => {
+  const errores = await preparar(page);
+  const api = apiFalsa(page);
+  await entrarAUsuarios(page);
+  await expect(page.locator('#userRows tr')).toHaveCount(4);
+  const elegir = (campo, v) => page.locator(`#modalContent [name="${campo}"]`).selectOption(v);
+  const visible = (campo) => page.locator(`#modalContent [name="${campo}"]`).isVisible();
+  const enviar = async () => { await page.locator('#submitModal').click(); await page.waitForTimeout(150); };
+
+  // «Sin activar» en el filtro de estado: solo Diana.
+  await page.locator('#userStatusChips button', { hasText: 'Sin activar' }).click();
+  expect(await textos(page, '#userRows tr')).toEqual(['Diana Cruz diana.cruz@unistmo.example 301 Docente Ixtepec Activo sin activar']);
+  await page.locator('#userStatusChips button', { hasText: /^\s*Activos\s*$/ }).click();
+  expect((await textos(page, '#userRows tr')).map((t) => t.split(' ')[0])).toEqual(['Carlos', 'Luis']);
+  await page.locator('#userStatusChips button', { hasText: 'Todos los estados' }).click();
+
+  // Alta: con Rectoría desaparecen categoría y carrera; con Docente vuelven. Ixtepec ofrece solo sus 4 carreras.
+  await page.locator('#newUser').click();
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  expect([await visible('categoryId'), await visible('careerId')]).toEqual([true, true]);
+  await elegir('role', 'Rectoría');
+  expect([await visible('categoryId'), await visible('careerId')]).toEqual([false, false]);
+  await elegir('role', 'Docente');
+  await elegir('campusId', 'c-ixt');
+  expect(await textos(page, '#modalContent [name="careerId"] option')).toEqual(['Seleccionar carrera',
+    'Licenciatura en Ciencias Empresariales', 'Licenciatura en Comercio Exterior y Gestión de Aduanas', 'Licenciatura en Derecho',
+    'Ingeniería en Desarrollo de Software y Sistemas Inteligentes']);
+
+  // Carrera de otro campus forzada en el selector: aviso local, sin POST.
+  for (const [campo, v] of Object.entries({ num: '310', nombres: 'Mara', mail: 'mara@unistmo.example' })) await page.locator(`#modalContent [name="${campo}"]`).fill(v);
+  await elegir('categoryId', 'g-aa');
+  await page.locator('#modalContent [name="careerId"]').evaluate((sel) => { sel.add(new Option('Ingeniería Industrial', 'k-ind')); sel.value = 'k-ind'; });
+  await enviar();
+  expect(await avisos(page)).toEqual(['Selecciona una carrera vigente del campus indicado']);
+  expect(api.posts).toEqual([]);
+  await page.locator('#cancelModal').click();
+  await sinAvisos(page);
+
+  // Editar a Luis: los cuatro historiales salen de GET usuarios/<id>/; fecha y motivo solo aparecen al cambiar algo institucional.
+  await page.locator('#userRows [data-user="uuid-118"]').click();
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  expect(api.detalles).toEqual(['uuid-118']);
+  expect(await textos(page, '#modalContent details summary')).toEqual([
+    'Historial de roles 2 movimientos', 'Historial de carreras 1 movimientos', 'Historial de categorías 2 movimientos', 'Historial de estados 1 movimientos',
+  ]);
+  expect(await page.locator('#modalContent details').nth(2).locator('.v36-event').allTextContents().then((t) => t.map(limpio))).toEqual([
+    'Titular B 01/03/2026 – vigente · Promoción', 'Titular A 01/01/2026 – 28/02/2026 · Alta inicial',
+  ]);
+  expect([await visible('movementDate'), await visible('movementReason')]).toEqual([false, false]);
+  await elegir('categoryId', 'g-ta');
+  expect([await visible('movementDate'), await visible('movementReason')]).toEqual([true, true]);
+  expect(await page.locator('#modalContent [name="movementDate"]').inputValue()).toBe('2026-11-02');
+  await enviar();
+  expect(await avisos(page)).toEqual(['Indica la fecha efectiva y el motivo del movimiento']);
+  expect(api.patches).toEqual([]);
+  await sinAvisos(page);
+  await page.locator('#modalContent [name="movementReason"]').fill('Promoción');
+  await enviar();
+  expect(api.patches.at(-1).cuerpo).toMatchObject({ categoria: 'g-ta', fecha_efectiva: '2026-11-02', motivo: 'Promoción' });
 
   expect(errores, 'errores de consola').toEqual([]);
 });

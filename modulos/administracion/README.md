@@ -24,8 +24,8 @@ Prototipo del módulo de Administración del SIGD (Nexora Technologies): usuario
 | `fechas-hora-local` | Fechas de calendario de noche (hora local frente a UTC) |
 | `datos-guardados`, `migraciones-arranque` | Compatibilidad con lo ya guardado en el navegador y con bases de versiones anteriores |
 | `repositorio` | La capa repositorio (ADR-006) con un almacenamiento falso en memoria |
-| `cuentas-http` | El adaptador HTTP de cuentas (modo SIGD) con un `fetch` falso: traducción de cuentas y roles, GET, POST, PATCH y errores |
-| `usuarios-sigd` | La pantalla de usuarios en modo SIGD (servidor `--mode sigd` en el puerto 4202, API simulada): lista, «sin activar», alta, edición y baja con el lápiz, y el aviso de la importación (aún sin API) |
+| `cuentas-http` | El adaptador HTTP de cuentas (modo SIGD) con un `fetch` falso: traducción de cuentas, roles y ficha, GET (lista, opciones y detalle), POST, PATCH y errores |
+| `usuarios-sigd` | La pantalla de usuarios en modo SIGD (servidor `--mode sigd` en el puerto 4202, API simulada): lista con campus y filtro «Sin activar», alta con campus, carrera y categoría, edición con movimientos, baja con motivo y confirmación, historiales, y el aviso de la importación (aún sin API) |
 | `accesibilidad` | Nombre accesible de cada campo, contraste de los textos y contorno de foco (WCAG 2.1 AA) |
 | `encabezado` | Separación del encabezado de las seis pantallas en 4 anchos |
 | `tipografia` | Diálogos de Solicitudes: mismos roles de texto que el panel de detalle, nada menor a 12 px y cada dato pegado a su etiqueta |

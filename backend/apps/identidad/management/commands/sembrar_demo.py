@@ -4,7 +4,8 @@ from datetime import date
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.estructura.models import Periodo
+from apps.docentes.models import Adscripcion, CategoriaDocente, Docente
+from apps.estructura.models import Campus, Carrera, Periodo
 from apps.identidad.demo import CUENTA_PENDIENTE
 from apps.identidad.models import AsignacionRol, Rol, Usuario
 
@@ -19,6 +20,35 @@ CUENTAS = [
 # Cuenta dada de alta pero sin contraseña: sirve para probar «Activar mi cuenta». En desarrollo vuelve
 # a quedar sin activar sola cada SIGD_DEMO_REINICIO_MINUTOS (apps/identidad/demo.py).
 PENDIENTE = CUENTA_PENDIENTE
+# Ficha de las cuentas académicas: (campus, clave de carrera, categoría, nivel). El Jefe de carrera lleva esa carrera
+# en su asignación. Las demás cuentas quedan institucionales (sin campus).
+FICHAS = {
+    "209": ("Tehuantepec", "REF-TEH-04", "Asociado", "A"),
+    "118": ("Tehuantepec", "REF-TEH-05", "Titular", "B"),
+    "000": ("Tehuantepec", "REF-TEH-04", "Titular", "A"),
+    "301": ("Ixtepec", "REF-IXT-09", "Asociado", "B"),
+}
+INICIO = date(2026, 1, 1)
+
+
+def _dar_ficha(usuario):
+    """Campus en sus asignaciones, ficha docente y carrera abierta; solo agrega lo que falta."""
+    if usuario.numero_empleado not in FICHAS:
+        return
+    campus, clave, categoria, nivel = FICHAS[usuario.numero_empleado]
+    campus = Campus.objects.get(nombre=campus)
+    carrera = Carrera.objects.get(clave=clave)
+    for asignacion in AsignacionRol.objects.filter(usuario=usuario, fin__isnull=True, campus__isnull=True).select_related("rol"):
+        asignacion.campus = campus
+        if asignacion.rol.codigo == "JEFE_CARRERA":
+            asignacion.carrera = carrera
+        asignacion.save(update_fields=["campus", "carrera"])
+    docente, _ = Docente.objects.get_or_create(
+        usuario=usuario,
+        defaults={"categoria": CategoriaDocente.objects.get(nombre=categoria, nivel=nivel), "fecha_ingreso": INICIO},
+    )
+    if not Adscripcion.objects.filter(docente=docente, fecha_fin__isnull=True).exists():
+        Adscripcion.objects.create(docente=docente, carrera=carrera, fecha_inicio=INICIO)
 
 
 class Command(BaseCommand):
@@ -47,7 +77,8 @@ class Command(BaseCommand):
                 u.save(update_fields=["correo", "is_active"])
             for codigo in roles:
                 rol, _ = Rol.objects.get_or_create(codigo=codigo, defaults={"nombre": codigo.replace("_", " ").title()})
-                AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": date(2026, 1, 1)})
+                AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": INICIO})
+            _dar_ficha(u)
         num, correo, nombres, apellido, roles = PENDIENTE
         u, creado = Usuario.objects.get_or_create(
             numero_empleado=num, defaults={"correo": correo, "nombres": nombres, "primer_apellido": apellido}
@@ -58,7 +89,8 @@ class Command(BaseCommand):
             u.save()
         for codigo in roles:
             rol, _ = Rol.objects.get_or_create(codigo=codigo, defaults={"nombre": codigo.replace("_", " ").title()})
-            AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": date(2026, 1, 1)})
+            AsignacionRol.objects.get_or_create(usuario=u, rol=rol, defaults={"inicio": INICIO})
+        _dar_ficha(u)
         Periodo.objects.get_or_create(clave="2026-2027 A", defaults={"inicio": date(2026, 8, 10), "fin": date(2026, 12, 4)})
         self.stdout.write(self.style.SUCCESS(f"Listo. Entra con el correo de la cuenta y la contraseña {CLAVE}"))
         self.stdout.write("El código de verificación llega por correo: terminal de runserver o Mailpit (http://localhost:8025).")

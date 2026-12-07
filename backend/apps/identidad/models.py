@@ -76,8 +76,14 @@ class Rol(ModeloBase):
 class AsignacionRol(ModeloBase, ConVigencia):
     usuario = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="asignaciones")
     rol = models.ForeignKey(Rol, on_delete=models.PROTECT, related_name="asignaciones")
-    campus_id = models.CharField(max_length=36, null=True, blank=True)  # FK a estructura.Campus (pendiente)
-    carrera_id = models.CharField(max_length=36, null=True, blank=True)  # FK a estructura.Carrera (pendiente)
+    # Alcance de la asignación (Chen V2 lo deriva en «alcance»): sin campus = institucional; el Jefe de carrera
+    # lleva además su carrera.
+    campus = models.ForeignKey(
+        "estructura.Campus", null=True, blank=True, on_delete=models.PROTECT, db_column="campus_id", related_name="+"
+    )
+    carrera = models.ForeignKey(
+        "estructura.Carrera", null=True, blank=True, on_delete=models.PROTECT, db_column="carrera_id", related_name="+"
+    )
 
     class Meta:
         db_table = "role_assignments"

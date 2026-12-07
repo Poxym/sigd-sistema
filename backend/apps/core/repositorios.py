@@ -79,3 +79,13 @@ class RepositorioMemoria(Generic[T]):
 
     def eliminar(self, id: str) -> None:
         self._datos.pop(id, None)
+
+
+def atomico():
+    """Unidad de trabajo de Django: lo que un servicio guarda en varios repositorios queda todo o nada.
+
+    Los servicios lo reciben por el constructor; en pruebas con repositorios en memoria se usa
+    ``contextlib.nullcontext`` (el servicio revisa todo antes de escribir)."""
+    from django.db import transaction
+
+    return transaction.atomic()

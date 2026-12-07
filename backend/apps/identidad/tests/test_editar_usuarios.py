@@ -8,6 +8,7 @@ from django.core import mail
 from django.test import SimpleTestCase
 
 from apps.core.excepciones import NoEncontrado, ReglaNegocio
+from apps.docentes.models import Docente
 
 from ..dominio_usuarios import (
     MSJ_ADMINISTRACION_REQUERIDA,
@@ -20,6 +21,7 @@ from ..dominio_usuarios import (
 from ..models import Rol, Usuario
 from ..repositorios import RepositorioUsuariosMemoria
 from ..servicios import ServicioUsuarios
+from .ficha_de_prueba import ficha_de_prueba
 
 HOY = date(2026, 12, 1)
 AYER = HOY - timedelta(days=1)
@@ -48,8 +50,16 @@ class EditarUsuarioTest(SimpleTestCase):
             [self.ana, self.admin, self.coord, self.nueva],
             roles={"u1": ["DOCENTE"], "u2": ["ADMINISTRADOR"], "u3": ["ADMINISTRADOR", "JEFE_CARRERA"], "u4": ["DOCENTE"]},
             catalogo_roles=catalogo,
+            alcances={("u1", "DOCENTE"): ("TEH", None), ("u4", "DOCENTE"): ("TEH", None),
+                      ("u3", "JEFE_CARRERA"): ("TEH", "REF-TEH-05")},
         )
-        self.s = ServicioUsuarios(self.usuarios, hoy=lambda: HOY)
+        f = ficha_de_prueba()
+        # Ficha completa de las cuentas académicas (docentes y jefatura): categoría y carrera abierta.
+        for cuenta, carrera in ((self.ana, "REF-TEH-04"), (self.coord, "REF-TEH-05"), (self.nueva, "REF-TEH-04")):
+            d = f.docentes.guardar_docente(Docente(usuario=cuenta, categoria=f.docentes.categoria("ASO-A"),
+                                                   fecha_ingreso=date(2026, 1, 1)))
+            f.docentes.abrir_adscripcion(d, f.estructura.carrera(carrera), date(2026, 1, 1))
+        self.s = ServicioUsuarios(self.usuarios, f.estructura, f.docentes, f.bitacora, hoy=lambda: HOY)
 
     def roles(self, id):
         return self.usuarios.codigos_de_rol_vigentes(id, HOY)
@@ -112,14 +122,14 @@ class EditarUsuarioTest(SimpleTestCase):
     # ------------------------------------------------------------ cambio de rol
 
     def test_cambiar_rol_cierra_el_anterior_ayer_y_el_nuevo_empieza_hoy(self):
-        self.s.editar("u1", rol="JEFE_CARRERA")
+        self.s.editar("u1", rol="JEFE_CARRERA", fecha_efectiva=HOY, motivo="Nombramiento")
         self.assertEqual(self.roles("u1"), ["JEFE_CARRERA"])
         self.assertEqual(self.usuarios.codigos_de_rol_vigentes("u1", AYER), ["DOCENTE"], "el historial se conserva")
         self.assertIn(("u1", "JEFE_CARRERA", HOY, None), self.usuarios.asignaciones)
 
     def test_un_rol_que_empezo_hoy_se_reemplaza_sin_dejar_historial_invertido(self):
-        self.s.editar("u1", rol="JEFE_CARRERA")
-        self.s.editar("u1", rol="DOCENTE")
+        self.s.editar("u1", rol="JEFE_CARRERA", fecha_efectiva=HOY, motivo="Nombramiento")
+        self.s.editar("u1", rol="DOCENTE", fecha_efectiva=HOY, motivo="Corrección")
         self.assertEqual(self.roles("u1"), ["DOCENTE"])
         self.assertNotIn(("u1", "JEFE_CARRERA", HOY, None), self.usuarios.asignaciones)
         self.assertTrue(all(fin is None or fin >= inicio for _, _, inicio, fin in self.usuarios.asignaciones))
@@ -141,17 +151,18 @@ class EditarUsuarioTest(SimpleTestCase):
         self.assertTrue(self.usuarios.buscar("u2").is_active)
 
     def test_la_unica_administracion_activa_no_cambia_de_rol(self):
-        self.assertRechaza(MSJ_ADMINISTRACION_REQUERIDA, "rol", id="u2", rol="DOCENTE")
+        self.assertRechaza(MSJ_ADMINISTRACION_REQUERIDA, "rol", id="u2", rol="DOCENTE", campus="TEH",
+                           carrera="REF-TEH-04", categoria="ASO-A", fecha_efectiva=HOY, motivo="x")
         self.assertEqual(self.roles("u2"), ["ADMINISTRADOR"])
 
     # ------------------------------------------------------------ baja y reactivación
 
     def test_dar_de_baja_y_reactivar_conserva_sus_roles(self):
-        self.s.editar("u1", activo=False)
+        self.s.editar("u1", activo=False, motivo="Renuncia")
         self.assertFalse(self.usuarios.buscar("u1").is_active)
         self.assertIsNone(self.usuarios.buscar_por_correo_activo("ana.ramirez@unistmo.example"), "ya no puede entrar")
         self.assertEqual(self.roles("u1"), ["DOCENTE"])
-        self.s.editar("u1", activo=True)
+        self.s.editar("u1", activo=True, motivo="Reingreso")
         self.assertTrue(self.usuarios.buscar("u1").is_active)
 
     # ------------------------------------------------------------ aviso al corregir el correo de una cuenta nueva

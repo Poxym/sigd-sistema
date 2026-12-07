@@ -35,7 +35,9 @@ from .serializers import (
     EdicionUsuarioSerializer,
     RecuperacionSerializer,
     RestablecerSerializer,
-    UsuarioSerializer,
+    cuenta,
+    detalle,
+    opciones,
 )
 
 BACKEND_AUTENTICACION = "django.contrib.auth.backends.ModelBackend"
@@ -186,22 +188,33 @@ class UsuariosView(APIView):
     http_method_names = ["get", "post", "options"]
 
     def get(self, request):
-        cuentas = servicios.crear_servicio_usuarios().listar()
-        return Response([UsuarioSerializer(u, context={"roles": roles}).data for u, roles in cuentas])
+        return Response([cuenta(f) for f in servicios.crear_servicio_usuarios().listar()])
 
     def post(self, request):
         d = _validar(AltaUsuarioSerializer, request.data)
         servicio = servicios.crear_servicio_usuarios()
-        usuario = servicio.dar_de_alta(**d)
+        usuario = servicio.dar_de_alta(**d, actor=request.user)
         # Aviso por correo para que la persona active su cuenta. Si no sale, la cuenta ya quedó guardada:
         # la respuesta lo dice para que la pantalla avise a Administración.
         invitacion_enviada = servicio.invitar(usuario)
-        salida = UsuarioSerializer(usuario, context={"roles": servicio.roles_vigentes(usuario)})
-        return Response({**salida.data, "invitacion_enviada": invitacion_enviada}, status=status.HTTP_201_CREATED)
+        salida = cuenta(servicio.detalle(str(usuario.pk)).ficha)
+        return Response({**salida, "invitacion_enviada": invitacion_enviada}, status=status.HTTP_201_CREATED)
+
+
+class OpcionesUsuariosView(APIView):
+    """GET: roles, campus, carreras (con sus campus) y categorías activos para el diálogo de usuario."""
+
+    permission_classes = [IsAuthenticated, acceso_a_modulo("admin")]
+    http_method_names = ["get", "options"]
+
+    def get(self, request):
+        return Response(opciones(servicios.crear_servicio_usuarios().opciones()))
 
 
 class UsuarioDetalleView(APIView):
-    """PATCH: editar una cuenta o darla de baja (``activo: false``) / reactivarla (``activo: true``).
+    """GET: la cuenta con su historial. PATCH: editar una cuenta o darla de baja (``activo: false``) / reactivarla
+    (``activo: true``), las dos con ``motivo``; cambiar rol, campus, carrera o categoría pide ``fecha_efectiva`` y
+    ``motivo``.
 
     Mismos permisos y formato de errores que ``UsuariosView``; cuenta que no existe → 404 ``no_encontrado``.
     Responde 200 con la cuenta. Si se corrigió el correo de una cuenta sin activar, se le manda otra vez el aviso y
@@ -209,13 +222,16 @@ class UsuarioDetalleView(APIView):
     """
 
     permission_classes = [IsAuthenticated, acceso_a_modulo("admin")]
-    http_method_names = ["patch", "options"]
+    http_method_names = ["get", "patch", "options"]
+
+    def get(self, request, id):
+        return Response(detalle(servicios.crear_servicio_usuarios().detalle(str(id))))
 
     def patch(self, request, id):
         d = _validar(EdicionUsuarioSerializer, request.data)
         servicio = servicios.crear_servicio_usuarios()
-        edicion = servicio.editar(str(id), **d)
-        salida = UsuarioSerializer(edicion.usuario, context={"roles": servicio.roles_vigentes(edicion.usuario)}).data
+        edicion = servicio.editar(str(id), **d, actor=request.user)
+        salida = cuenta(servicio.detalle(str(edicion.usuario.pk)).ficha)
         if edicion.invitacion_enviada is not None:
             salida = {**salida, "invitacion_enviada": edicion.invitacion_enviada}
         return Response(salida)

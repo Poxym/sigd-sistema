@@ -44,6 +44,10 @@ class AltaUsuarioSerializer(serializers.Serializer):
     segundo_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     correo = serializers.EmailField(max_length=254)
     rol = serializers.CharField(max_length=40)
+    # Ficha institucional (ids). Campus vacío = Institucional; carrera y categoría solo para roles académicos.
+    campus = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
+    carrera = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
+    categoria = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
 
 
 class EdicionUsuarioSerializer(serializers.Serializer):
@@ -57,6 +61,13 @@ class EdicionUsuarioSerializer(serializers.Serializer):
     correo = serializers.EmailField(max_length=254, required=False)
     rol = serializers.CharField(max_length=40, required=False)
     activo = serializers.BooleanField(required=False)
+    # Ficha institucional: si no se envía, se conserva; ``campus: null`` = Institucional.
+    campus = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True)
+    carrera = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True)
+    categoria = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True)
+    # Movimientos (rol, campus, carrera, categoría) y cambios de estado.
+    fecha_efectiva = serializers.DateField(required=False, allow_null=True)
+    motivo = serializers.CharField(max_length=180, required=False, allow_blank=True)
 
 
 class UsuarioSerializer(serializers.Serializer):
@@ -78,3 +89,51 @@ class UsuarioSerializer(serializers.Serializer):
 
     def get_roles(self, usuario) -> list[str]:
         return self.context["roles"]
+
+
+# ---------------------------------------------------------------- ficha, historial y opciones (salida)
+
+
+def _ref(objeto, nombre=None):
+    """``{id, nombre}`` de un campus, carrera o categoría; ``None`` si no hay."""
+    if objeto is None:
+        return None
+    return {"id": str(objeto.pk), "nombre": nombre if nombre is not None else objeto.nombre}
+
+
+def cuenta(ficha) -> dict:
+    """Una cuenta con sus roles, su estado (``sin_activar``, ``activo``, ``inactivo``) y su ficha de hoy."""
+    datos = UsuarioSerializer(ficha.usuario, context={"roles": ficha.roles}).data
+    categoria = ficha.categoria
+    return {
+        **datos,
+        "estado": ficha.estado,
+        "campus": _ref(ficha.campus),
+        "carrera": _ref(ficha.carrera),
+        "categoria": _ref(categoria, categoria.etiqueta() if categoria is not None else None),
+    }
+
+
+def detalle(d) -> dict:
+    """La cuenta más su historial: cada tramo ``{nombre, inicio, fin, motivo}`` (fechas ISO o ``null``)."""
+    def fecha(f):
+        return f.isoformat() if f is not None else None
+
+    return {
+        **cuenta(d.ficha),
+        "historial": {
+            clave: [{"nombre": m.nombre, "inicio": fecha(m.inicio), "fin": fecha(m.fin), "motivo": m.motivo} for m in tramos]
+            for clave, tramos in d.historial.items()
+        },
+    }
+
+
+def opciones(o) -> dict:
+    """Lo que ofrece el diálogo de usuario: roles, campus, carreras (con los ids de sus campus) y categorías."""
+    return {
+        "roles": [{"codigo": r.codigo, "nombre": r.nombre} for r in o.roles],
+        "campus": [_ref(c) for c in o.campus],
+        "carreras": [{"id": str(c.pk), "clave": c.clave, "nombre": c.nombre, "campus": [str(i) for i in sedes]}
+                     for c, sedes in o.carreras],
+        "categorias": [_ref(c, c.etiqueta()) for c in o.categorias],
+    }

@@ -58,3 +58,48 @@ class ReinicioCuentaDemoTest(TestCase):
             r = APIClient().post(reverse("acceso"), {"correo": CORREO, "password": "MiClaveSegura#2027"}, format="json")
         self.assertEqual(r.status_code, 400)  # ya no entra: hay que activarla otra vez
         self.assertEqual(r.json()["codigo"], "credenciales")
+
+
+@override_settings(DEBUG=True)
+class SembrarDemoFichaTest(TestCase):
+    """``sembrar_demo`` da a las cuentas académicas una ficha completa y coherente; las demás quedan institucionales."""
+
+    def correr(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        call_command("sembrar_demo", stdout=StringIO())
+
+    def ficha(self, numero):
+        from apps.docentes.models import Adscripcion, Docente
+
+        from ..models import AsignacionRol
+
+        u = Usuario.objects.get(numero_empleado=numero)
+        asignaciones = {a.rol.codigo: (a.campus.nombre if a.campus else None, a.carrera.clave if a.carrera else None)
+                        for a in AsignacionRol.objects.filter(usuario=u, fin__isnull=True).select_related("rol", "campus", "carrera")}
+        docente = Docente.objects.filter(usuario=u).select_related("categoria").first()
+        abierta = Adscripcion.objects.filter(docente=docente, fecha_fin__isnull=True).select_related("carrera").first() if docente else None
+        return asignaciones, docente.categoria.etiqueta() if docente else None, abierta.carrera.clave if abierta else None
+
+    def test_fichas_de_las_cuentas_demo(self):
+        self.correr()
+        self.assertEqual(self.ficha("209"), ({"DOCENTE": ("Tehuantepec", None)}, "Asociado A", "REF-TEH-04"))
+        self.assertEqual(self.ficha("118"), (
+            {"DOCENTE": ("Tehuantepec", None), "JEFE_CARRERA": ("Tehuantepec", "REF-TEH-05")}, "Titular B", "REF-TEH-05",
+        ))
+        self.assertEqual(self.ficha("301"), ({"DOCENTE": ("Ixtepec", None)}, "Asociado B", "REF-IXT-09"))
+        self.assertEqual(self.ficha("001"), ({"ADMINISTRADOR": (None, None)}, None, None))
+        self.assertEqual(self.ficha("100"), ({"VICERRECTORIA": (None, None)}, None, None))
+
+    def test_correr_dos_veces_no_duplica(self):
+        from apps.docentes.models import Adscripcion, Docente
+
+        from ..models import AsignacionRol
+
+        self.correr()
+        antes = (Usuario.objects.count(), AsignacionRol.objects.count(), Docente.objects.count(), Adscripcion.objects.count())
+        self.correr()
+        despues = (Usuario.objects.count(), AsignacionRol.objects.count(), Docente.objects.count(), Adscripcion.objects.count())
+        self.assertEqual(antes, despues)

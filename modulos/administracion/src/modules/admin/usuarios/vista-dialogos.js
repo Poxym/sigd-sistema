@@ -67,20 +67,62 @@ export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, 
    }
   }
 
-  // Modo SIGD · diálogo «Nuevo usuario» para la API: nombres y apellidos por separado, solo los roles que tienen código
-  // en Django y sin adscripción, categoría, carrera ni estado (Django aún no los guarda; el alta siempre es activa).
-  // Con u (la cuenta a editar) es «Editar usuario»: los mismos campos ya llenos, más el estado (así se da de baja). Un
-  // rol que no está en la lista (p. ej. «Sin rol») se ofrece marcado «(anterior)» y queda elegido, como en modo local.
-  function abrirAlta(rolesDelAlta,u){
+  // Modo SIGD · diálogo «Nuevo usuario» para la API: nombres y apellidos por separado, los 8 roles, campus (con
+  // «Institucional») y, para Docente y Jefe de carrera, categoría y carrera (solo las del campus elegido). Sin estado:
+  // el alta siempre es activa. opciones = {campus, carreras, categorias} de la API.
+  // Con u (la cuenta a editar) es «Editar usuario»: los mismos campos ya llenos, más el estado (así se da de baja),
+  // fecha efectiva y motivo (aparecen solo cuando cambia algo que los pide) y los cuatro historiales (historial, de la
+  // API). Un valor que ya no está en la lista (p. ej. «Sin rol» o un campus cerrado) se ofrece «(anterior)» y queda elegido.
+  function abrirAlta(rolesDelAlta,opciones,u,historial){
    const estado=u?select('status','Estado',['Activo','Inactivo'],u.status):'';
-   openDialog(u?'Editar usuario':'Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado',u?.num)}${input('nombres','Nombres',u?.nombres)}${input('primerApellido','Primer apellido',u?.primerApellido,false)}${input('segundoApellido','Segundo apellido',u?.segundoApellido,false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value="${esc(u?.mail??'')}"></div>${select('role','Rol institucional',rolesDelAlta,u?.role||'Docente')}${estado}</div>`);
+   const opcion=(valor,texto,elegido)=>`<option value="${esc(valor)}" ${valor===elegido?'selected':''}>${esc(texto)}</option>`;
+   const campus=[opcion('','Institucional (servicios centrales)',u?.campusId||''),...opciones.campus.map(c=>opcion(c.id,c.nombre,u?.campusId))];
+   if(u?.campusId&&!opciones.campus.some(c=>c.id===u.campusId))campus.push(opcion(u.campusId,u.area+' (anterior)',u.campusId));
+   const categorias=[opcion('','Seleccionar categoría',''),...opciones.categorias.map(c=>opcion(c.id,c.nombre,u?.categoryId))];
+   if(u?.categoryId&&!opciones.categorias.some(c=>c.id===u.categoryId))categorias.push(opcion(u.categoryId,u.categoryName+' (anterior)',u.categoryId));
+   const campo=(id,etiqueta,nombre,opcionesHtml)=>`<div class="form-field" id="${id}"><label class="required" for="m_${nombre}">${etiqueta}</label><select id="m_${nombre}" name="${nombre}">${opcionesHtml}</select></div>`;
+   const movimiento=u?`<div class="form-field hidden" id="v42Fecha"><label for="m_movementDate">Fecha efectiva del movimiento</label><input id="m_movementDate" name="movementDate" type="date" class="field" value="${hoyLocal()}"></div><div class="form-field hidden" id="v42Motivo"><label for="m_movementReason">Motivo del cambio</label><input id="m_movementReason" name="movementReason" class="field" maxlength="180" placeholder="Ej. Reasignación institucional"></div>`:'';
+   openDialog(u?'Editar usuario':'Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado',u?.num)}${input('nombres','Nombres',u?.nombres)}${input('primerApellido','Primer apellido',u?.primerApellido,false)}${input('segundoApellido','Segundo apellido',u?.segundoApellido,false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value="${esc(u?.mail??'')}"></div>${select('role','Rol institucional',rolesDelAlta,u?.role||'Docente')}${campo('v42Campus','Campus / adscripción','campusId',campus.join(''))}${campo('v42Categoria','Categoría docente','categoryId',categorias.join(''))}${campo('v42Carrera','Carrera de adscripción','careerId','')}${estado}${movimiento}</div>${u?historiales(historial||{}):''}`);
    if(u?.role&&!rolesDelAlta.includes(u.role)){
     const o=document.createElement('option');o.value=u.role;o.textContent=u.role+' (anterior)';
     const sel=document.querySelector('#editor [name="role"]');sel.append(o);sel.value=u.role;
    }
+   const $campo=(n)=>document.querySelector(`#editor [name="${n}"]`);
+   // Carreras del campus elegido (y la actual de la cuenta si su campus no cambió).
+   function pintarCarreras(elegida){
+    const campusId=$campo('campusId').value;
+    const lista=opciones.carreras.filter(c=>c.campus.includes(campusId));
+    const actual=u?.careerId&&campusId===u.campusId&&!lista.some(c=>c.id===u.careerId)?[opcion(u.careerId,u.careerName+' (anterior)',elegida)]:[];
+    $campo('careerId').innerHTML=[opcion('','Seleccionar carrera',''),...lista.map(c=>opcion(c.id,c.nombre,elegida)),...actual].join('');
+   }
+   // Muestra u oculta categoría y carrera (rol académico) y fecha y motivo (cambió algo que los pide).
+   function actualizar(){
+    const academico=datos.esAcademico($campo('role').value);
+    for(const id of ['v42Categoria','v42Carrera'])$(id).classList.toggle('hidden',!academico);
+    if(!u)return;
+    const igual=(a,b)=>(a||'')===(b||'');
+    const cambia=$campo('role').value!==u.role||!igual($campo('campusId').value,u.campusId)||$campo('status').value!==u.status
+     ||academico&&(!igual($campo('careerId').value,u.careerId)||!igual($campo('categoryId').value,u.categoryId));
+    for(const id of ['v42Fecha','v42Motivo'])$(id).classList.toggle('hidden',!cambia);
+   }
+   pintarCarreras(u?.careerId||'');
+   actualizar();
+   $campo('role').addEventListener('change',actualizar);
+   $campo('campusId').addEventListener('change',()=>{pintarCarreras('');actualizar()});
+   for(const n of ['careerId','categoryId','status'])$campo(n)?.addEventListener('change',actualizar);
   }
+
+  // Los cuatro historiales de la cuenta (de la API), cada tramo con sus fechas y su motivo; el más reciente primero.
+  function historiales(h){
+   const fecha=(f)=>f?f.split('-').reverse().join('/'):'';
+   const bloque=(titulo,tramos=[])=>`<details class="v36-assignment-history"><summary>${titulo} <span class="status neutral">${tramos.length} movimientos</span></summary><div class="v36-timeline">${tramos.length?tramos.map(t=>`<div class="v36-event"><strong>${esc(t.nombre)}</strong> <small>${esc(fecha(t.inicio)||'Sin fecha')} – ${esc(t.fin?fecha(t.fin):'vigente')} · ${esc(t.motivo||'Sin motivo registrado')}</small></div>`).join(''):'<p class="muted">No hay movimientos registrados.</p>'}</div></details>`;
+   return bloque('Historial de roles',h.roles)+bloque('Historial de carreras',h.carreras)+bloque('Historial de categorías',h.categorias)+bloque('Historial de estados',h.estados);
+  }
+
+  // Pregunta de confirmación (dar de baja). Devuelve si la persona aceptó.
+  const confirmar = (texto) => globalThis.confirm(texto);
 
   function cerrarDialogo(){ $('editor').close(); }
 
-  return { abrirUsuario, abrirAlta, cerrarDialogo };
+  return { abrirUsuario, abrirAlta, cerrarDialogo, confirmar };
 }

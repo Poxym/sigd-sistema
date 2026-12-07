@@ -47,5 +47,8 @@ export function crearVistaUsuarios({ $, esc, stateTag, empty, document }) {
   /* Modo SIGD: el botón «Importar» solo avisa; no abre el selector de archivo. */
   function alPulsarImportar(fn) { $('importUsers').onclick=fn; }
 
-  return { leerFiltros, pintarTarjetas, pintarLista, alFiltrar, agregarRoles, alImportar, pintarAvisoLista, alPulsarImportar };
+  /* Modo SIGD: «Sin activar» en el filtro de estado (las cuentas dadas de alta que aún no crean su contraseña). */
+  function agregarEstadoSinActivar() { $('userStatus').insertAdjacentHTML('beforeend','<option value="Sin activar">Sin activar</option>'); }
+
+  return { leerFiltros, pintarTarjetas, pintarLista, alFiltrar, agregarRoles, alImportar, pintarAvisoLista, alPulsarImportar, agregarEstadoSinActivar };
 }
