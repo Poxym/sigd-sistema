@@ -147,6 +147,12 @@ class MovimientosTest(SimpleTestCase):
     def test_baja_de_la_propia_cuenta(self):
         self.assertRechaza(MSJ_BAJA_PROPIA, "activo", activo=False, motivo="x", actor=self.ana)
 
+    def test_academico_sin_ficha_se_puede_dar_de_baja_y_reactivar(self):
+        self.editar("sinficha", activo=False, motivo="Renuncia")
+        self.assertFalse(self.usuarios.buscar("sinficha").is_active)
+        self.editar("sinficha", activo=True, motivo="Reingreso")
+        self.assertTrue(self.usuarios.buscar("sinficha").is_active)
+
     def test_baja_y_reactivacion_con_motivo(self):
         self.editar("ana", activo=False, motivo="Renuncia")
         self.assertFalse(self.usuarios.buscar("ana").is_active)

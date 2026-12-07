@@ -471,10 +471,6 @@ class ServicioUsuarios:
             return False
         return True
 
-    def roles_vigentes(self, usuario: Usuario) -> list[str]:
-        """Códigos de los roles que la cuenta tiene hoy (para responder a la API)."""
-        return self.usuarios.codigos_de_rol_vigentes(usuario.id, self.hoy())
-
     def listar(self) -> list["FichaListada"]:
         """Todas las cuentas (activas o no) con sus roles, su estado y su ficha de hoy, en número fijo de consultas."""
         fichas = self.docentes.fichas()
@@ -559,7 +555,9 @@ class ServicioUsuarios:
         def pedido(valor, objeto_actual):
             return ficha.id_de(objeto_actual) if valor is SIN_CAMBIO else valor
 
-        valida = ficha.revisar(
+        # Solo dar de baja o reactivar no revisa la ficha: una cuenta incompleta también debe poder darse de baja.
+        solo_estado = all(v is None for v in (numero_empleado, nombres, primer_apellido, segundo_apellido, correo, rol))             and all(v is SIN_CAMBIO for v in (campus, carrera, categoria))
+        valida = actual if solo_estado else ficha.revisar(
             rol_ficha, pedido(campus, actual.campus), pedido(carrera, actual.carrera), pedido(categoria, actual.categoria),
             self.estructura, self.docentes, actual,
         )
@@ -624,7 +622,7 @@ class ServicioUsuarios:
                 ]
             self.usuarios.actualizar(usuario, fecha_efectiva or hoy, reemplazo)
 
-            if academico and docente is None:
+            if academico and docente is None and valida.categoria is not None:
                 docente = self.docentes.guardar_docente(
                     Docente(usuario=usuario, categoria=valida.categoria, fecha_ingreso=fecha_efectiva or hoy)
                 )
