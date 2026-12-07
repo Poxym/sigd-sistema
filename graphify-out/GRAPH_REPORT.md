@@ -1,7 +1,9 @@
 # Graph Report - sigd-sistema  (2026-12-06)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 375 files · ~392,274 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 63 file(s) not represented in the graph (top: (none) 25, .dot 25, .scss 3)
 
 ## Summary
 - 2255 nodes · 4524 edges · 204 communities (60 shown, 144 thin omitted)
@@ -9,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `abd876ea`
+- Built from commit: `e12b2868`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -130,15 +132,15 @@
 10. `Docente` - 32 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `entrarAUsuarios()` --calls--> `enviarAcceso()`  [EXTRACTED]
+  modulos/administracion/tests/usuarios-sigd.spec.mjs → modulos/administracion/tests/ayudantes.mjs
+- `render()` --indirect_call--> `irConFiltro()`  [INFERRED]
+  modulos/administracion/src/modules/admin/inicio/controlador.js → modulos/administracion/src/modules/admin/app.js
+- `init()` --indirect_call--> `navigate()`  [INFERRED]
+  modulos/administracion/src/modules/admin/inicio/controlador.js → modulos/administracion/src/modules/admin/app.js
 - `AccesoView` --uses--> `AccesoSerializer`  [INFERRED]
   backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
 - `ActivacionView` --uses--> `ActivacionSerializer`  [INFERRED]
-  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
-- `ActivarView` --uses--> `ActivarSerializer`  [INFERRED]
-  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
-- `UsuariosView` --uses--> `AltaUsuarioSerializer`  [INFERRED]
-  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
-- `ReenviarCodigoView` --uses--> `DesafioIdSerializer`  [INFERRED]
   backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
 
 ## Import Cycles
@@ -395,15 +397,15 @@ Nodes (3): ANCHOS, entrar(), VISTAS
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Usuario` connect `Identidad · usuarios, repositorio y servicio` to `Login · dominio y correo`, `Docentes · modelos y repositorios (Chen V2)`, `Identidad · opciones y armado del servicio`, `ServicioAccesoTest`, `ServicioAcceso`, `Login · desafíos en memoria (pruebas)`, `RepositorioUsuariosDjango`, `Identidad · lista e historial de usuarios`, `Identidad · pruebas de la API de alta de usuarios`, `ServicioAccesoDjangoTest`, `Identidad · roles, asignaciones y errores`, `CrearConRolTest`, `.editar`, `Login · cuenta demo que se reinicia`, `CuentaActivaConRolTest`, `ListarConRolesTest`, `ListaConsultasFijasTest`, `EventoAuditoria`, `ActualizarTest`, `AltaCompletaTest`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
 - **Are the 30 inferred relationships involving `Usuario` (e.g. with `BitacoraDjangoTest` and `BitacoraMemoriaTest`) actually correct?**
   _`Usuario` has 30 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ADR-0006`, `ADR-0006`, `ADR-0006` to the rest of the system?**
   _32 weakly-connected nodes found - possible missing edges._
 - **Should `Identidad · serializers de la API` be split into smaller, more focused modules?**
   _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
-- **Why does `NX` connect `sigd.js` to `host.js`, `nxApp`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `Rol` connect `Identidad · roles, asignaciones y errores` to `ActualizarTest`, `RepositorioUsuariosDjango`, `Identidad · lista e historial de usuarios`, `AltaUsuarioTest`, `Identidad · pruebas de la API de alta de usuarios`, `MovimientosTest`, `Login · dominio y correo`, `AltaCompletaTest`, `CrearConRolTest`, `Docentes · modelos y repositorios (Chen V2)`, `Identidad · usuarios, repositorio y servicio`, `Identidad · opciones y armado del servicio`, `CuentaActivaConRolTest`, `ListarConRolesTest`, `ListaConsultasFijasTest`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **Are the 20 inferred relationships involving `Rol` (e.g. with `TablasChenTest` and `Command`) actually correct?**
   _`Rol` has 20 INFERRED edges - model-reasoned connections that need verification._
 - **Should `bitacora/index.js` be split into smaller, more focused modules?**
