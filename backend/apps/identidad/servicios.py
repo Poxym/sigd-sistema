@@ -62,6 +62,8 @@ MODULOS_POR_ROL = {
     "RECTORIA": ["reportes"],
     "SECRETARIA_ACADEMICA": ["reportes"],
     "REPRESENTANTE_INSTITUCIONAL": ["reportes"],
+    "SECRETARIA_RECTORIA": ["reportes"],
+    "SECRETARIA_VICERRECTORIA": ["reportes"],
     "ADMINISTRADOR": ["admin"],
 }
 ORDEN_MODULOS = ["admin", "plan", "informe", "reportes"]

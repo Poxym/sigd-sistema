@@ -20,6 +20,8 @@ export const NOMBRE_ROL: Record<string, string> = {
   RECTORIA: 'Rectoría',
   SECRETARIA_ACADEMICA: 'Secretaría Académica',
   REPRESENTANTE_INSTITUCIONAL: 'Representante institucional',
+  SECRETARIA_RECTORIA: 'Secretaría de Rectoría',
+  SECRETARIA_VICERRECTORIA: 'Secretaría de Vicerrectoría',
   ADMINISTRADOR: 'Administrador general',
 };
 
@@ -173,7 +175,7 @@ export class SesionService {
     const p = this._perfil();
     if (!p) return '';
     if (MODULOS.every((m) => p.modulos.includes(m.id))) return 'Todos los módulos';
-    const orden = ['ADMINISTRADOR', 'VICERRECTORIA', 'RECTORIA', 'SECRETARIA_ACADEMICA', 'REPRESENTANTE_INSTITUCIONAL', 'JEFE_CARRERA', 'DOCENTE'];
+    const orden = ['ADMINISTRADOR', 'VICERRECTORIA', 'RECTORIA', 'SECRETARIA_ACADEMICA', 'SECRETARIA_RECTORIA', 'SECRETARIA_VICERRECTORIA', 'REPRESENTANTE_INSTITUCIONAL', 'JEFE_CARRERA', 'DOCENTE'];
     const r = orden.find((x) => p.roles.includes(x));
     return r ? NOMBRE_ROL[r] : p.roles.join(' · ');
   });
