@@ -316,6 +316,93 @@ Una revisión del repositorio en GitHub encontró documentos que ya no describí
 
 ---
 
+## 2026-12-06 · Informe de Actividades, etapa 1: pantallas visibles (frontend)
+
+Rama `informe/frontend`, un commit por pantalla. Las cinco pantallas del módulo Informe ya se ven como en el
+prototipo v3, con los estilos del marco y los datos de ejemplo en memoria. Se cambió el orden de las etapas que
+faltan (tabla en [`docs/INFORME_CONTRATO.md`](INFORME_CONTRATO.md)): 2 acciones del docente, 3 acciones de
+Jefatura, 4 evidencias y PDF, 5 cierre.
+
+**Qué se ve ahora:**
+- **Panel del docente** («Panel de control» de Ana, Luis y Diana): periodo activo, fecha límite, estado,
+  «Mis informes» con sus acciones y alertas. Funcionan Nuevo informe, Editar, Eliminar borrador y Consultar.
+- **Editor** («Mi informe»): progreso, índice A–I, Anterior/Siguiente y pestañas por apartado. A calcula
+  reprobados y porcentaje y pide justificación desde 30 %. B tiene proyectos, artículos y sus apartados. C–I se
+  dibujan desde el catálogo. Las observaciones de Jefatura van en una columna al lado. Funcionan Guardar
+  borrador, Guardar sección (con el mensaje de la regla si falta algo), Sin actividad, agregar y quitar cursos,
+  registros, proyectos y artículos, y Marcar observaciones como atendidas.
+- **Revisión del jefe** (`/informe/revision/:id`): las secciones en tablas de solo lectura, con la reprobación
+  en rojo y la justificación. Se navega por secciones y se abre la vista previa.
+- **Panel de Jefatura**: contadores, pendientes y revisados. Coordinación lo ve en «Panel de control» y Luis en
+  «Revisión de informes». «Revisar» abre la revisión.
+- **Vista previa**: hoja con escudo, datos generales, secciones A–I, evidencias anexas y firmas. Se puede imprimir.
+- Lo que llega después muestra el aviso «Disponible en la etapa N»: enviar a revisión (2), agregar
+  observaciones, devolver y aprobar (3), evidencias y PDF (4).
+- Diferencia con el prototipo: el índice A–I va dentro de la página, porque el menú lateral es del marco común.
+
+**Archivos:** solo dentro de `frontend/src/app/features/informe-actividades/`:
+- nuevos: `informe-modulo.*`, `comun/` (`avisos`, `fechas`, `presentacion`, `editor`, `bloques`, `_campos.scss`,
+  `_disposicion.scss`) y `components/` (paneles, secciones del editor, índice, pestañas, observaciones,
+  contenido de solo lectura, píldora y aviso);
+- reescritas: las páginas `panel`, `mi-informe`, `revision`, `revision-lista` y `vista-previa`;
+- se quitó `components/en-construccion`.
+
+Además, en `docs/` se actualizaron `INFORME_CONTRATO.md` (etapas, piezas y pruebas) y este reporte.
+
+**Cómo se prueba:**
+- `cd frontend && npm test` (118 pruebas) y `npm run build` sin avisos.
+- Con `npm run start:demo`:
+  - **Ana:** panel → «Editar» → observaciones a la derecha.
+  - **Luis:** «Mi informe» (avance 8 de 9) → «Revisión de informes» → «Revisar» el de Laura → «Vista previa».
+  - **Coordinación:** el panel de Jefatura.
+  - **Diana:** primero se activa con el código `246810` y luego usa «Nuevo informe».
+
+---
+
+## 2026-12-06 · Informe de Actividades, etapa 0: modelos, contrato y datos de ejemplo (frontend)
+
+Rama `informe/frontend`. Primera etapa de la migración del módulo Informe desde el prototipo v3. Todavía **no hay
+pantallas**: se dejan las bases para dibujarlas en las siguientes etapas, y el acuerdo para que otro equipo haga
+el backend sin cambiar las pantallas ([`docs/INFORME_CONTRATO.md`](INFORME_CONTRATO.md)).
+
+**Qué se agregó:**
+- Modelos TypeScript del informe y del catálogo, con los nombres del futuro serializer de Django (columnas de
+  `schema.json` en español) y los estados de `apps/core/enums.py`.
+- Contrato `InformeRepository` con sus dos versiones, como en Periodos:
+  - HTTP: 17 endpoints propuestos bajo `/api/informe/`.
+  - Memoria: aplica las mismas reglas con los datos del prototipo.
+- Catálogo en memoria que reproduce los apartados y campos de B–I del prototipo (rubro → actividad → campos →
+  opciones), para que el formulario se dibuje desde datos.
+- Reglas de negocio como funciones puras: reprobación y justificación desde 30 %, validación de cursos,
+  artículos, proyectos y evidencias PDF de hasta 5 MB, avance y bloqueo de envío.
+- Rutas del módulo con páginas «En construcción»: panel, mi-informe (+ vista previa) y revision (+ `:id` y su
+  vista previa). Un guard por rol impide, por ejemplo, que Coordinación (sin rol docente) abra «Mi informe».
+- Datos de ejemplo:
+  - Ana tiene su informe devuelto con 2 observaciones.
+  - Luis tiene un borrador sin observaciones.
+  - Diana no tiene informe.
+  - Jefatura ve las listas del prototipo.
+
+**Qué no se tocó:** `core/`, `layout/`, estilos globales, el menú (`modulos.registry.ts`), `app.routes.ts`, otros
+módulos ni el backend.
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/app/features/informe-actividades/informe-actividades.routes.ts` | Repositorio, subrutas y guard por rol |
+| `…/models/informe.model.ts`, `catalogo.model.ts` | **Nuevos.** Modelos |
+| `…/data-access/informe.repository.ts`, `informe.http.repository.ts`, `informe.memoria.repository.ts`, `informe.memoria.datos.ts`, `catalogo.memoria.ts` | **Nuevos.** Contrato, HTTP, memoria y datos |
+| `…/comun/reglas.ts`, `permisos.ts`, `errores.ts`, `textos.ts` | **Nuevos.** Reglas, guard, errores y textos |
+| `…/pages/` (panel, mi-informe, vista-previa, revision-lista, revision), `…/components/en-construccion/` | **Nuevos.** Páginas vacías |
+| `…/**/*.spec.ts` (4) | **Nuevas** pruebas: 37 |
+| `docs/INFORME_CONTRATO.md` | **Nuevo.** Contrato para el backend |
+
+**Cómo se prueba:**
+- `cd frontend && npx ng test --watch=false`: **83/83**, de las cuales 37 son nuevas. `npx ng build`: sin errores.
+- `npm run start:demo`: con Ana, Luis y Coordinación, las tres opciones del menú abren su página «En
+  construcción». Coordinación, al escribir `/informe/mi-informe`, vuelve a `/informe/panel`.
+
+---
+
 ## 2026-12-03 · API para dar de alta usuarios (`POST /api/identidad/usuarios/`)
 
 Rama `administracion/usuarios-api`. Hasta ahora el módulo de Administración daba de alta cuentas **solo en el
