@@ -45,6 +45,10 @@ López cambia la categoría: aparecen fecha y motivo. Cambia el estado a «Inact
 
 **Pendiente:** importar por CSV (otro PR) y el PR de `sigd-postgres` para que deje de crear estas tablas.
 
+**Correcciones tras probarlo a mano:** el diálogo de usuario (y cualquier diálogo del módulo) ya se desplaza cuando no
+cabe en la pantalla; antes «Estado» quedaba cortado. La lista dice «Sin activar» en vez de «Activo · sin activar», los
+historiales dicen «1 movimiento» y «Rol institucional» lleva el asterisco de obligatorio.
+
 ---
 
 ## 2026-12-06 · Editar y dar de baja usuarios desde Administración

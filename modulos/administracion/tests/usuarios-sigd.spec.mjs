@@ -131,7 +131,7 @@ test('usuarios en modo SIGD: lista desde la API, «sin activar» e importación 
   expect(await textos(page, '#userRows tr')).toEqual([
     'Carlos Mendoza administracion@unistmo.example 001 Administrador general Institucional Activo',
     'Luis López luis.lopez@unistmo.example 118 Jefe de carrera Tehuantepec Activo',
-    'Diana Cruz diana.cruz@unistmo.example 301 Docente Ixtepec Activo sin activar',
+    'Diana Cruz diana.cruz@unistmo.example 301 Docente Ixtepec Sin activar',
     'Cuenta Baja baja@unistmo.example 500 Sin rol Institucional Inactivo',
   ]);
   expect(api.gets).toBe(1);
@@ -215,7 +215,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
     csrf: 'tok-prueba',
   });
   expect(api.gets).toBe(2);
-  expect(await textos(page, '#userRows tr:last-child')).toEqual(['Elena Martínez elena.martinez@unistmo.example 302 Docente Tehuantepec Activo sin activar']);
+  expect(await textos(page, '#userRows tr:last-child')).toEqual(['Elena Martínez elena.martinez@unistmo.example 302 Docente Tehuantepec Sin activar']);
   await sinAvisos(page);
 
   // Si el correo de aviso no salió, la cuenta igual se creó: se le dice a Administración qué hacer.
@@ -269,6 +269,8 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
     'Campus / adscripción', 'Categoría docente', 'Carrera de adscripción', 'Estado',
   ]);
   await expect(page.locator('#m_movementDate')).toBeHidden();
+  // Rol es obligatorio: su etiqueta lleva el asterisco, como los demás campos obligatorios.
+  await expect(page.locator('#modalContent label[for="m_role"]')).toHaveClass(/required/);
   await expect(page.locator('#m_movementReason')).toBeHidden();
   expect([await valor('num'), await valor('nombres'), await valor('mail'), await valor('role'), await valor('status'),
     await valor('campusId'), await valor('categoryId'), await valor('careerId')])
@@ -366,7 +368,7 @@ test('usuarios en modo SIGD: campos que aparecen, carreras por campus, movimient
 
   // «Sin activar» en el filtro de estado: solo Diana.
   await page.locator('#userStatusChips button', { hasText: 'Sin activar' }).click();
-  expect(await textos(page, '#userRows tr')).toEqual(['Diana Cruz diana.cruz@unistmo.example 301 Docente Ixtepec Activo sin activar']);
+  expect(await textos(page, '#userRows tr')).toEqual(['Diana Cruz diana.cruz@unistmo.example 301 Docente Ixtepec Sin activar']);
   await page.locator('#userStatusChips button', { hasText: /^\s*Activos\s*$/ }).click();
   expect((await textos(page, '#userRows tr')).map((t) => t.split(' ')[0])).toEqual(['Carlos', 'Luis']);
   await page.locator('#userStatusChips button', { hasText: 'Todos los estados' }).click();
@@ -398,7 +400,7 @@ test('usuarios en modo SIGD: campos que aparecen, carreras por campus, movimient
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
   expect(api.detalles).toEqual(['uuid-118']);
   expect(await textos(page, '#modalContent details summary')).toEqual([
-    'Historial de roles 2 movimientos', 'Historial de carreras 1 movimientos', 'Historial de categorías 2 movimientos', 'Historial de estados 1 movimientos',
+    'Historial de roles 2 movimientos', 'Historial de carreras 1 movimiento', 'Historial de categorías 2 movimientos', 'Historial de estados 1 movimiento',
   ]);
   expect(await page.locator('#modalContent details').nth(2).locator('.v36-event').allTextContents().then((t) => t.map(limpio))).toEqual([
     'Titular B 01/03/2026 – vigente · Promoción', 'Titular A 01/01/2026 – 28/02/2026 · Alta inicial',
@@ -416,4 +418,23 @@ test('usuarios en modo SIGD: campos que aparecen, carreras por campus, movimient
   expect(api.patches.at(-1).cuerpo).toMatchObject({ categoria: 'g-ta', fecha_efectiva: '2026-11-02', motivo: 'Promoción' });
 
   expect(errores, 'errores de consola').toEqual([]);
+});
+
+test('usuarios en modo SIGD: en una pantalla baja, el diálogo se desplaza hasta «Estado» y los botones', async ({ page }) => {
+  await preparar(page);
+  apiFalsa(page);
+  await entrarAUsuarios(page);
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.locator('#userRows [data-user="uuid-301"]').click();
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  // El diálogo es más alto que la pantalla: con la rueda del ratón se llega a «Estado» (no queda cortado).
+  // (Se usa la rueda y no scrollIntoView: un contenedor con overflow:hidden se mueve por código, pero no a mano.)
+  const estado = page.locator('#modalContent [name="status"]');
+  await page.locator('#modalContent [name="num"]').hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(estado).toBeInViewport({ ratio: 1 });
+  await estado.selectOption('Inactivo');
+  await expect(estado).toHaveValue('Inactivo');
+  // «Guardar» sigue a la vista mientras se desplaza.
+  await expect(page.locator('#submitModal')).toBeInViewport({ ratio: 1 });
 });
