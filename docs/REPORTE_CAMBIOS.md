@@ -2,6 +2,42 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · Vicerrectoría / Reportes: las cinco pantallas con el padrón real
+
+Rama `reportes/dashboard`. El módulo de Vicerrectoría deja de mostrar «pendiente»: sus cinco pantallas (Vista
+General y KPIs, Estadísticas de Reprobación, Búsqueda e Informes, Investigación y SNII, Histórico y Comparativas) y el
+expediente de cada docente ya funcionan dentro del SIGD, con el diseño del prototipo.
+
+- **Datos mixtos.** Los docentes, su campus, carrera, categoría e ingreso, los campus con sus carreras y los periodos
+  salen de Django (`GET /api/reportes/padron/`). Las horas del plan, el semáforo, la reprobación, el SNII y la
+  evaluación todavía no existen en el sistema, así que se **simulan** a partir del número de empleado (siempre las
+  mismas cifras). El tablero lo dice junto a los filtros. Detalle en `docs/REPORTES_CONTRATO.md`.
+- **Cifras calculadas.** Lo que en el prototipo era texto fijo (padrón activo, balance planeado vs. realizado,
+  alertas críticas, casos extraordinarios, semáforo del padrón, perfil deseable, miembros SNII, monitor de
+  incidencias, lista de carreras del filtro) ahora se calcula con los datos.
+- **Menú y URL sincronizados.** Los enlaces internos («Ver estadísticas completas», «Ver padrón») cambian la URL y el
+  menú lateral marca la pantalla correcta. Filtros, vistas guardadas y columnas se conservan al moverse por el menú.
+- **Roles.** Secretaría no ve Investigación ni Histórico; Rectoría y Representante no ven el botón de auditar.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/reportes/repositorios.py`, `servicios.py`, `api/` | **Nuevo.** Padrón (Django y memoria), servicio y `GET padron/` con permiso del módulo |
+| `backend/apps/reportes/tests/test_padron.py` | **Nuevo.** Reglas del servicio en memoria y API con las cuentas demo |
+| `frontend/src/app/features/reportes/integracion/` | **Nuevo.** Componente que monta el tablero y motor del prototipo (`motor/`: lógica, plantilla, estilos e íconos) |
+| `frontend/src/app/features/reportes/data-access/` | **Nuevo.** Repositorio (contrato, Http, Memoria), simulación y datos del prototipo |
+| `frontend/src/app/features/reportes/models/vicerrectoria.model.ts` | **Nuevo.** Tipos del tablero y de la API |
+| `frontend/src/app/features/reportes/reportes.routes.ts` | Las cinco rutas usan el tablero en lugar de «pendiente» |
+| `docs/REPORTES_CONTRATO.md` | **Nuevo.** API y tabla de qué es real y qué es simulación |
+
+**Cómo se prueba.**
+
+1. Backend con datos demo (`python manage.py migrate` y `python manage.py sembrar_demo`) y frontend con `npm start`.
+2. Entrar con `vicerrectoria@unistmo.example` / `Unistmo#2026`: abre directo en Vista General.
+3. Revisar que el padrón diga 4 docentes (Ana, Luis, Coordinación y Diana) y que los filtros de campus y carrera sean
+   los del catálogo real. En Búsqueda, «Auditar Informe» abre el expediente con sus cuatro pestañas.
+4. Sin backend: `npm run start:demo` muestra los cuatro docentes del prototipo.
+5. Pruebas: backend `apps.reportes` (7) y frontend `simulacion.spec.ts` y `modulo-vicerrectoria.spec.ts` (14).
+
 ## 2026-12-06 · Usuarios completo: campus, carrera, categoría, estados e historial
 
 Rama `administracion/usuarios-completo` (va después del PR #13). La sección Usuarios de Administración queda

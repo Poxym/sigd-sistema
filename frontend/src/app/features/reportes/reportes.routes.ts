@@ -1,22 +1,30 @@
 import { Routes } from '@angular/router';
-import { PaginaPendiente } from '../../shared/ui/pagina-pendiente/pagina-pendiente';
+import { proveerRepositorio } from '../../core/repositorios/proveer-repositorio';
+import { VicerrectoriaHttpRepository } from './data-access/vicerrectoria.http.repository';
+import { VicerrectoriaMemoriaRepository } from './data-access/vicerrectoria.memoria.repository';
+import { VicerrectoriaRepository } from './data-access/vicerrectoria.repository';
+import { ModuloVicerrectoria } from './integracion/modulo-vicerrectoria';
 
 /**
- * Rutas del módulo Reportes.
- * Al implementar una pantalla: crear pages/<pantalla>/, cambiar su entrada a loadComponent y,
- * si usa datos, agregar su repositorio en data-access/ y proveerlo en `providers` (ver administracion.routes.ts).
+ * Rutas del módulo Vicerrectoría / Reportes.
+ *
+ * Las cinco pantallas del menú las pinta el tablero del prototipo (integracion/modulo-vicerrectoria.ts).
+ * Datos: con `fuenteDatos: 'http'` el padrón sale de GET /api/reportes/padron/ y las métricas se simulan
+ * (data-access/simulacion.ts); con `'memoria'` se usan los datos del prototipo.
  */
+const vista = (v: string) => ({ path: v, component: ModuloVicerrectoria, data: { vista: v } });
+
 export default [
   {
     path: '',
-    providers: [],
+    providers: [proveerRepositorio(VicerrectoriaRepository, VicerrectoriaHttpRepository, VicerrectoriaMemoriaRepository)],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'resumen' },
-      { path: 'resumen', component: PaginaPendiente, data: { titulo: 'Vista General y KPIs', referencia: 'prototipo-referencia/reportes/reportes.html' } },
-      { path: 'reprobacion', component: PaginaPendiente, data: { titulo: 'Estadísticas de Reprobación', referencia: 'prototipo-referencia/reportes/reportes.html' } },
-      { path: 'busqueda', component: PaginaPendiente, data: { titulo: 'Búsqueda e Informes', referencia: 'prototipo-referencia/reportes/reportes.html' } },
-      { path: 'investigacion', component: PaginaPendiente, data: { titulo: 'Investigación y SNII', referencia: 'prototipo-referencia/reportes/reportes.html' } },
-      { path: 'historico', component: PaginaPendiente, data: { titulo: 'Histórico y Comparativas', referencia: 'prototipo-referencia/reportes/reportes.html' } },
+      vista('resumen'),
+      vista('reprobacion'),
+      vista('busqueda'),
+      vista('investigacion'),
+      vista('historico'),
     ],
   },
 ] satisfies Routes;

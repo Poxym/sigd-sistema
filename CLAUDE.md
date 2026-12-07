@@ -51,9 +51,10 @@ El grafo está en `graphify-out/`. Es un mapa del código (clases, funciones, ar
 | Marco común (barra lateral y cabecera con el cambio de módulo; al entrar se va directo al primer módulo, sin pantalla intermedia) | ✅ | `frontend/src/app/layout/` |
 | Periodos | ✅ API de ejemplo con Django | `backend/apps/estructura/`, pantalla `/admin/periodos-api` |
 | Administración (6 pantallas) | 🟡 Funciona; **las cuentas ya son de Django** (en el SIGD), lo demás todavía **guarda en el navegador (localStorage)** | `modulos/administracion/` (se compila con `npm run build:sigd`), montaje en `features/administracion/integracion/` |
-| Plan, Informe y Reportes | ⚪ Solo rutas con «pendiente» | `features/plan-trabajo/`, `features/informe-actividades/`, `features/reportes/` |
+| Vicerrectoría / Reportes (5 pantallas y expediente) | 🟡 Funciona con el diseño del prototipo; **el padrón es real** (`GET /api/reportes/padron/`), horas, semáforo, reprobación y SNII **son simulación** hasta que existan Plan e Informe | `features/reportes/` (tablero en `integracion/`), `backend/apps/reportes/`, contrato en `docs/REPORTES_CONTRATO.md` |
+| Plan e Informe | ⚪ Solo rutas con «pendiente» | `features/plan-trabajo/`, `features/informe-actividades/` |
 | Campus, carreras, categorías, ficha docente y bitácora (tablas del modelo Chen V2, mismos nombres) | ✅ Modelos, repositorios y pruebas; **sin API ni pantalla propia** (las usa Usuarios; editarlas es Catálogos) | `backend/apps/estructura/`, `backend/apps/docentes/`, `backend/apps/bitacora/` |
-| Las otras apps de Django (`plan_trabajo`, `informe`, `reportes`, `catalogo`, `documentos`, …) | ⚪ Solo esqueleto: sin modelos, API ni pruebas | `backend/apps/<app>/` |
+| Las otras apps de Django (`plan_trabajo`, `informe`, `catalogo`, `documentos`, …) | ⚪ Solo esqueleto: sin modelos, API ni pruebas | `backend/apps/<app>/` |
 | Usuarios desde Administración | ✅ Completo en Django dentro del SIGD: lista con estado (sin activar, activo, inactivo), alta con campus, carrera y categoría, edición con movimientos (fecha efectiva y motivo), baja y reactivación con motivo, historiales y bitácora (`/api/identidad/usuarios/`, `usuarios/<id>/`, `usuarios/opciones/`); importar aún no tiene API | `backend/apps/identidad/`, contrato en `docs/USUARIOS_CONTRATO.md` |
 | Versión Node (sistema anterior) | Convive, no se mezcla | `src/`, `public/`, `test/` en la raíz y `README-node.md` |
 
@@ -98,6 +99,7 @@ Antes de un cambio grande, lee lo que aplique:
 | `docs/DECISIONES.md` | Por qué se eligió cada cosa |
 | `docs/LOGIN_CONTRATO.md` | API de inicio de sesión, código y recuperación |
 | `docs/USUARIOS_CONTRATO.md` | API de usuarios: alta, lista, edición, baja, ficha, estados e historial |
+| `docs/REPORTES_CONTRATO.md` | API del padrón de Vicerrectoría y qué datos del tablero son reales o simulación |
 | `docs/PROBAR.md` | Cómo levantar y probar el sistema |
 
 Reglas que no se rompen:
