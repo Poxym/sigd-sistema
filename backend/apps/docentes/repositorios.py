@@ -21,6 +21,11 @@ class RepositorioDocentes(Protocol):
     def cerrar_o_quitar_adscripcion(self, adscripcion: Adscripcion, fecha: date) -> None:
         """Le pone fin el día anterior a ``fecha``; si empezaba ese día o después, nunca tuvo efecto y se quita."""
 
+    def fichas(self) -> dict[str, tuple[Docente, Optional[Adscripcion]]]:
+        """Por id de usuario: su ficha docente (con categoría) y su adscripción abierta (con carrera), o ``None``.
+        En número fijo de consultas, para la lista de usuarios."""
+        ...
+
     def adscripciones(self, docente_id: str) -> list[Adscripcion]:
         """Historial de carreras del docente, de la más reciente a la más antigua."""
 
@@ -55,6 +60,10 @@ class RepositorioDocentesDjango:
         else:
             adscripcion.fecha_fin = fecha - timedelta(days=1)
             adscripcion.save(update_fields=["fecha_fin"])
+
+    def fichas(self):
+        abiertas = {a.docente_id: a for a in Adscripcion.objects.select_related("carrera").filter(fecha_fin__isnull=True)}
+        return {str(d.usuario_id): (d, abiertas.get(d.pk)) for d in Docente.objects.select_related("categoria")}
 
     def adscripciones(self, docente_id):
         return list(Adscripcion.objects.select_related("carrera").filter(docente_id=docente_id).order_by("-fecha_inicio"))
@@ -92,6 +101,9 @@ class RepositorioDocentesMemoria:
             self.adscripciones_guardadas.remove(adscripcion)
         else:
             adscripcion.fecha_fin = fecha - timedelta(days=1)
+
+    def fichas(self):
+        return {str(uid): (d, self.adscripcion_abierta(d.pk)) for uid, d in self._docentes.items()}
 
     def adscripciones(self, docente_id):
         return sorted((a for a in self.adscripciones_guardadas if a.docente_id == docente_id),

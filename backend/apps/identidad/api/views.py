@@ -187,7 +187,7 @@ class UsuariosView(APIView):
 
     def get(self, request):
         cuentas = servicios.crear_servicio_usuarios().listar()
-        return Response([UsuarioSerializer(u, context={"roles": roles}).data for u, roles in cuentas])
+        return Response([UsuarioSerializer(f.usuario, context={"roles": f.roles}).data for f in cuentas])
 
     def post(self, request):
         d = _validar(AltaUsuarioSerializer, request.data)

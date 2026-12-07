@@ -25,6 +25,18 @@ class Vigente:
     carrera_id: Optional[str] = None
 
 
+@dataclass(frozen=True)
+class Asignacion:
+    """Una asignación de rol del historial (vigente o cerrada), con el nombre del rol."""
+
+    codigo: str
+    rol_nombre: str
+    inicio: date
+    fin: Optional[date]
+    campus_id: Optional[str] = None
+    carrera_id: Optional[str] = None
+
+
 class RepositorioUsuarios(Protocol):
     def buscar(self, id: str) -> Optional[Usuario]: ...
     def buscar_por_correo_activo(self, correo: str) -> Optional[Usuario]: ...
@@ -56,8 +68,17 @@ class RepositorioUsuarios(Protocol):
         """
         ...
 
-    def listar_con_roles(self, fecha: date) -> list[tuple[Usuario, list[str]]]:
-        """Todas las cuentas (activas o no), por apellidos y nombres, cada una con sus roles vigentes en la fecha."""
+    def listar_con_vigentes(self, fecha: date) -> list[tuple[Usuario, list[Vigente]]]:
+        """Todas las cuentas (activas o no), por apellidos y nombres, cada una con sus asignaciones vigentes en la
+        fecha (por código). En número fijo de consultas."""
+        ...
+
+    def asignaciones_de(self, usuario_id: str) -> list[Asignacion]:
+        """Todas las asignaciones de la cuenta, de la más reciente a la más antigua."""
+        ...
+
+    def roles_activos(self) -> list[Rol]:
+        """Los roles que se pueden asignar, por código."""
         ...
 
     def vigentes(self, usuario_id: str, fecha: date) -> list[Vigente]:
@@ -139,15 +160,23 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
             raise error from None
         return usuario
 
-    def listar_con_roles(self, fecha: date) -> list[tuple[Usuario, list[str]]]:
+    def listar_con_vigentes(self, fecha: date) -> list[tuple[Usuario, list[Vigente]]]:
         # Dos consultas en total: las cuentas y todas las asignaciones vigentes (no una consulta por cuenta).
         cuentas = list(self._qs().order_by(*_ORDEN_LISTA))
         vigentes = AsignacionRol.objects.filter(inicio__lte=fecha, rol__activo=True)
-        vigentes = vigentes.filter(Q(fin__isnull=True) | Q(fin__gte=fecha))
-        roles: dict[str, set[str]] = {}
-        for usuario_id, codigo in vigentes.values_list("usuario_id", "rol__codigo"):
-            roles.setdefault(str(usuario_id), set()).add(codigo)
-        return [(u, sorted(roles.get(str(u.pk), ()))) for u in cuentas]
+        vigentes = vigentes.filter(Q(fin__isnull=True) | Q(fin__gte=fecha)).order_by("rol__codigo")
+        por_cuenta: dict[str, list[Vigente]] = {}
+        for usuario_id, *fila in vigentes.values_list("usuario_id", "rol__codigo", "inicio", "campus_id", "carrera_id"):
+            por_cuenta.setdefault(str(usuario_id), []).append(Vigente(*fila))
+        return [(u, por_cuenta.get(str(u.pk), [])) for u in cuentas]
+
+    def asignaciones_de(self, usuario_id: str) -> list[Asignacion]:
+        qs = AsignacionRol.objects.filter(usuario_id=usuario_id).order_by("-inicio", "rol__codigo")
+        campos = ("rol__codigo", "rol__nombre", "inicio", "fin", "campus_id", "carrera_id")
+        return [Asignacion(*fila) for fila in qs.values_list(*campos)]
+
+    def roles_activos(self) -> list[Rol]:
+        return list(Rol.objects.filter(activo=True).order_by("codigo"))
 
     def vigentes(self, usuario_id: str, fecha: date) -> list[Vigente]:
         qs = AsignacionRol.objects.filter(usuario_id=usuario_id, inicio__lte=fecha, rol__activo=True)
@@ -244,9 +273,20 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
         )
         return usuario
 
-    def listar_con_roles(self, fecha):
+    def listar_con_vigentes(self, fecha):
         cuentas = sorted(self._datos.values(), key=lambda u: tuple(getattr(u, c) for c in _ORDEN_LISTA))
-        return [(u, self.codigos_de_rol_vigentes(u.id, fecha)) for u in cuentas]
+        return [(u, self.vigentes(u.id, fecha)) for u in cuentas]
+
+    def asignaciones_de(self, usuario_id):
+        filas = [
+            Asignacion(c, self._catalogo[c].nombre if c in self._catalogo else c, ini, fin,
+                       *self.alcances.get((uid, c, ini), (None, None)))
+            for uid, c, ini, fin in self.asignaciones if uid == usuario_id
+        ]
+        return sorted(sorted(filas, key=lambda a: a.codigo), key=lambda a: a.inicio, reverse=True)
+
+    def roles_activos(self):
+        return sorted((r for r in self._catalogo.values() if r.activo), key=lambda r: r.codigo)
 
     def vigentes(self, usuario_id, fecha):
         return sorted(

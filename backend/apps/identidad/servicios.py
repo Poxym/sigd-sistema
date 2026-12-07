@@ -6,7 +6,7 @@ import re
 import secrets
 from contextlib import nullcontext
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Callable, Optional
 
 from django.conf import settings
@@ -475,9 +475,22 @@ class ServicioUsuarios:
         """Códigos de los roles que la cuenta tiene hoy (para responder a la API)."""
         return self.usuarios.codigos_de_rol_vigentes(usuario.id, self.hoy())
 
-    def listar(self) -> list[tuple[Usuario, list[str]]]:
-        """Todas las cuentas (activas o no), cada una con los códigos de sus roles de hoy."""
-        return self.usuarios.listar_con_roles(self.hoy())
+    def listar(self) -> list["FichaListada"]:
+        """Todas las cuentas (activas o no) con sus roles, su estado y su ficha de hoy, en número fijo de consultas."""
+        fichas = self.docentes.fichas()
+        campus = self.estructura.todos_los_campus()
+        filas = []
+        for usuario, vigentes in self.usuarios.listar_con_vigentes(self.hoy()):
+            codigos = sorted({v.codigo for v in vigentes})
+            campus_id = next((v.campus_id for v in vigentes if v.campus_id), None)
+            docente, abierta = fichas.get(str(usuario.pk), (None, None))
+            academico = bool(ROLES_ACADEMICOS & set(codigos))
+            filas.append(FichaListada(
+                usuario, codigos, _estado(usuario), campus.get(str(campus_id)) if campus_id else None,
+                abierta.carrera if abierta is not None else None,
+                docente.categoria if docente is not None and academico else None,
+            ))
+        return filas
 
     def editar(
         self,
@@ -641,6 +654,75 @@ class ServicioUsuarios:
             invitacion = self.invitar(usuario)
         return Edicion(usuario, invitacion, movimientos)
 
+    # ------------------------------------------------------------ lista, detalle y opciones
+
+    def detalle(self, id: str) -> "Detalle":
+        """La cuenta con su ficha de hoy y su historial: roles (con campus), carreras, categorías y estados, cada uno
+        del más reciente al más antiguo, con el motivo que quedó en la bitácora."""
+        usuario = self.usuarios.buscar(id)
+        if usuario is None:
+            raise NoEncontrado("La cuenta no existe.")
+        hoy = self.hoy()
+        vigentes = self.usuarios.vigentes(usuario.pk, hoy)
+        actual, docente, _ = self._ficha_actual(usuario.pk, vigentes)
+        codigos = sorted({v.codigo for v in vigentes})
+        fila = FichaListada(
+            usuario, codigos, _estado(usuario), actual.campus, actual.carrera,
+            actual.categoria if ROLES_ACADEMICOS & set(codigos) else None,
+        )
+        eventos = self.bitacora.de_registro("usuario", str(usuario.pk))
+        hubo_alta = any(e.accion == "ALTA" for e in eventos)
+        campus = self.estructura.todos_los_campus()
+
+        def motivo(campos, inicio, es_el_primero):
+            for e in eventos:
+                if (e.accion == "MOVIMIENTO" and e.campo_afectado in campos
+                        and (e.valor_nuevo or {}).get("fecha_efectiva") == inicio.isoformat()):
+                    return e.descripcion
+            return DESCRIPCION_ALTA if hubo_alta and es_el_primero else ""
+
+        asignaciones = self.usuarios.asignaciones_de(usuario.pk)
+        roles = [
+            Movimiento(
+                f"{a.rol_nombre} · {campus[a.campus_id].nombre if a.campus_id in campus else 'Institucional'}",
+                a.inicio, a.fin, motivo({"rol", "campus", "carrera"}, a.inicio, i == len(asignaciones) - 1),
+            )
+            for i, a in enumerate(asignaciones)
+        ]
+        adscripciones = self.docentes.adscripciones(docente.pk) if docente is not None else []
+        carreras = [
+            Movimiento(a.carrera.nombre, a.fecha_inicio, a.fecha_fin, motivo({"carrera"}, a.fecha_inicio, i == len(adscripciones) - 1))
+            for i, a in enumerate(adscripciones)
+        ]
+        historial = {
+            "roles": roles,
+            "carreras": carreras,
+            "categorias": self._historial_de_categorias(docente, eventos, hubo_alta),
+            "estados": _historial_de_estados(eventos, hubo_alta),
+        }
+        return Detalle(fila, historial)
+
+    @staticmethod
+    def _historial_de_categorias(docente, eventos, hubo_alta) -> list["Movimiento"]:
+        if docente is None:
+            return []
+        cambios = sorted(
+            (e for e in eventos if e.accion == "MOVIMIENTO" and e.campo_afectado == "categoria"),
+            key=lambda e: e.valor_nuevo["fecha_efectiva"], reverse=True,
+        )
+        tramos = [Movimiento(e.valor_nuevo["nombre"], date.fromisoformat(e.valor_nuevo["fecha_efectiva"]), None, e.descripcion)
+                  for e in cambios]
+        primera = cambios[-1].valor_anterior["nombre"] if cambios else docente.categoria.etiqueta()
+        tramos.append(Movimiento(primera, docente.fecha_ingreso, None, DESCRIPCION_ALTA if hubo_alta else ""))
+        return _con_fines(tramos)
+
+    def opciones(self) -> "OpcionesUsuario":
+        """Lo que ofrece el diálogo de usuario: roles, campus, carreras (con sus campus) y categorías activos."""
+        estructura = self.estructura.opciones()
+        return OpcionesUsuario(
+            self.usuarios.roles_activos(), estructura.campus, estructura.carreras, self.docentes.categorias_activas()
+        )
+
     # ------------------------------------------------------------ apoyo de la edición
 
     def _ficha_actual(self, usuario_id, vigentes):
@@ -681,6 +763,69 @@ class ServicioUsuarios:
             usuario=actor, accion=accion, descripcion=descripcion, entidad_afectada="usuario",
             campo_afectado=campo, id_registro_afectado=str(usuario.pk), valor_anterior=anterior, valor_nuevo=nuevo,
         ))
+
+
+def _estado(usuario: Usuario) -> str:
+    """«inactivo» (dada de baja), «sin_activar» (activa, aún sin contraseña) o «activo»."""
+    if not usuario.is_active:
+        return "inactivo"
+    return "activo" if usuario.has_usable_password() else "sin_activar"
+
+
+def _con_fines(tramos: list["Movimiento"]) -> list["Movimiento"]:
+    """Tramos del más reciente al más antiguo: cada uno termina el día antes de que empiece el siguiente."""
+    for i in range(1, len(tramos)):
+        siguiente = tramos[i - 1].inicio
+        if tramos[i].inicio is not None and siguiente is not None:
+            tramos[i].fin = max(tramos[i].inicio, siguiente - timedelta(days=1))
+    return tramos
+
+
+def _historial_de_estados(eventos, hubo_alta) -> list["Movimiento"]:
+    """Activo desde el alta; después, cada baja (Inactivo) y reactivación (Activo) con su motivo."""
+    alta = next((e for e in eventos if e.accion == "ALTA"), None)
+    tramos = [Movimiento("Activo", timezone.localdate(alta.fecha_hora) if alta else None, None,
+                         DESCRIPCION_ALTA if hubo_alta else "")]
+    for e in sorted((e for e in eventos if e.accion in ("BAJA", "REACTIVACION")), key=lambda e: e.fecha_hora):
+        tramos.append(Movimiento("Activo" if e.accion == "REACTIVACION" else "Inactivo",
+                                 timezone.localdate(e.fecha_hora), None, e.descripcion))
+    return _con_fines(list(reversed(tramos)))
+
+
+@dataclass
+class FichaListada:
+    """Una cuenta en la lista: roles de hoy, estado y ficha actual (objetos o ``None``)."""
+
+    usuario: Usuario
+    roles: list[str]
+    estado: str
+    campus: object = None
+    carrera: object = None
+    categoria: object = None
+
+
+@dataclass
+class Movimiento:
+    """Un tramo de historial: qué, desde y hasta cuándo (``None`` = sigue), y por qué."""
+
+    nombre: str
+    inicio: Optional[date]
+    fin: Optional[date]
+    motivo: str = ""
+
+
+@dataclass
+class Detalle:
+    ficha: FichaListada
+    historial: dict[str, list[Movimiento]]
+
+
+@dataclass
+class OpcionesUsuario:
+    roles: list
+    campus: list
+    carreras: list
+    categorias: list
 
 
 # Lo que no pide fecha ni motivo al cambiar; queda en la bitácora como «EDICION».

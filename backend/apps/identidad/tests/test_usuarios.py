@@ -211,4 +211,4 @@ class ListaUsuariosTest(SimpleTestCase):
         usuarios = RepositorioUsuariosMemoria([ana, luis], roles={"u1": ["DOCENTE"]})
         f = ficha_de_prueba()
         s = ServicioUsuarios(usuarios, f.estructura, f.docentes, f.bitacora, hoy=lambda: HOY)
-        self.assertEqual([(u.id, roles) for u, roles in s.listar()], [("u2", []), ("u1", ["DOCENTE"])])
+        self.assertEqual([(f.usuario.id, f.roles) for f in s.listar()], [("u2", []), ("u1", ["DOCENTE"])])

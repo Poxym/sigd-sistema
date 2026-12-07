@@ -146,7 +146,7 @@ class ListarConRolesTest(TestCase):
         self._cuenta("2", "Ana", "Ramírez", "Cruz")
         self._cuenta("3", "Ana", "López", activa=False)
         self._cuenta("4", "Vicerrectoría")
-        numeros = [u.numero_empleado for u, _ in self.repo.listar_con_roles(HOY)]
+        numeros = [u.numero_empleado for u, _ in self.repo.listar_con_vigentes(HOY)]
         self.assertEqual(numeros, ["4", "3", "1", "2"])
 
     def test_cada_cuenta_con_sus_roles_vigentes_ordenados(self):
@@ -156,7 +156,7 @@ class ListarConRolesTest(TestCase):
         AsignacionRol.objects.create(usuario=luis, rol=self.docente, inicio=date(2026, 1, 1))
         AsignacionRol.objects.create(usuario=ana, rol=self.docente, inicio=date(2025, 1, 1), fin=date(2025, 12, 31))
         self.assertEqual(
-            [(u.numero_empleado, roles) for u, roles in self.repo.listar_con_roles(HOY)],
+            [(u.numero_empleado, [v.codigo for v in vs]) for u, vs in self.repo.listar_con_vigentes(HOY)],
             [("1", ["DOCENTE", "JEFE_CARRERA"]), ("2", [])],
         )
 
@@ -165,7 +165,7 @@ class ListarConRolesTest(TestCase):
             u = self._cuenta(str(n), "Persona")
             AsignacionRol.objects.create(usuario=u, rol=self.docente, inicio=date(2026, 1, 1))
         with self.assertNumQueries(2):
-            self.repo.listar_con_roles(HOY)
+            self.repo.listar_con_vigentes(HOY)
 
 
 class ActualizarTest(TestCase):

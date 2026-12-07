@@ -65,6 +65,9 @@ class RepositorioEstructura(Protocol):
     def carrera(self, id: str) -> Optional[Carrera]: ...
     def se_ofrece_en(self, carrera_id: str, campus_id: str) -> bool: ...
     def opciones(self) -> Opciones: ...
+    def todos_los_campus(self) -> dict[str, Campus]:
+        """Todos los campus por id, también los cerrados (para mostrar historiales y fichas viejas)."""
+        ...
 
 
 class RepositorioEstructuraDjango:
@@ -76,6 +79,9 @@ class RepositorioEstructuraDjango:
 
     def se_ofrece_en(self, carrera_id, campus_id):
         return CarreraCampus.objects.filter(carrera_id=carrera_id, campus_id=campus_id).exists()
+
+    def todos_los_campus(self):
+        return {str(c.pk): c for c in Campus.objects.all()}
 
     def opciones(self):
         """Tres consultas, sin importar cuántas carreras haya."""
@@ -104,6 +110,9 @@ class RepositorioEstructuraMemoria:
 
     def se_ofrece_en(self, carrera_id, campus_id):
         return campus_id in self._sedes.get(carrera_id, [])
+
+    def todos_los_campus(self):
+        return dict(self._campus)
 
     def opciones(self):
         activos = {i for i, c in self._campus.items() if c.estado == EstadoRegistro.ACTIVO}
