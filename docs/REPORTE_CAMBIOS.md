@@ -2,6 +2,34 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · Correos con el escudo de la Universidad del Istmo (Material 3)
+
+Rama `login/correos-m3`. Se rediseñaron los dos correos que manda el sistema («Tu cuenta está lista» y el del código)
+con la propuesta D, elegida a partir de imágenes de 4 propuestas:
+
+- **Escudo de la Universidad del Istmo** en el encabezado, en lugar del sobre. Viaja **dentro del correo** como imagen
+  en línea (`cid:`): Gmail bloquea las imágenes en base64 y no puede ver una imagen en `localhost`. Es una copia de
+  96 px (8 KB) en `backend/apps/identidad/correo_recursos/`.
+- **Tarjeta tonal de Material 3** con los colores del SIGD: esquinas amplias, botón en forma de píldora y fondos suaves.
+- **Mejor agrupación.** Aviso de cuenta nueva: los pasos van numerados (1, 2, 3) en un solo bloque. Correo del código:
+  el código va en 6 casillas y su vigencia («Vence en 5 minutos · un solo uso») va dentro de la misma tarjeta. La nota
+  de seguridad baja al pie en los dos.
+- **Limpieza.** Ya no se muestra la dirección `…/acceso/activar` («si el botón no funciona…»): el botón lleva el
+  enlace. La versión de solo texto sí la conserva, porque ahí es la única forma de llegar. Dice «tu correo» en lugar de
+  «correo institucional».
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/correo.py` | `CorreoSigd` y `enviar_correo`: texto + HTML con el escudo adjunto en línea; pasos de la activación |
+| `backend/apps/identidad/servicios.py` | Envía con `enviar_correo` en lugar de `send_mail` |
+| `backend/apps/identidad/templates/identidad/*.html` | Diseño nuevo de la base, la invitación y el código |
+| `backend/apps/identidad/correo_recursos/escudo-unistmo.png` | **Nuevo.** Escudo reducido para el correo |
+| `backend/apps/identidad/tests/test_correos.py` | **Nuevo.** Escudo en línea, sin dirección visible, código en casillas |
+| `backend/apps/identidad/tests/` | Los simulacros de fallo de correo ahora apuntan a `enviar_correo` |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(268 pruebas). En el sistema: da de alta una cuenta con tu correo y luego pide el código en «Activar mi cuenta».
+
 ## 2026-12-07 · Usuarios: si la lista no cargó, lo vuelve a intentar
 
 Rama `fix/usuarios-reintento-lista`. Si Usuarios se abre mientras el servidor se reinicia, sale «No se pudieron cargar

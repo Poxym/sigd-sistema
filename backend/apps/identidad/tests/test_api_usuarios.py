@@ -126,7 +126,7 @@ class AltaUsuarioApiTest(TestCase):
 
     def test_si_la_invitacion_no_sale_la_cuenta_se_crea_igual(self):
         self.como_admin()
-        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+        with mock.patch("apps.identidad.servicios.enviar_correo", side_effect=SMTPException("sin servidor")):
             with self.assertLogs("apps.identidad.servicios", level="ERROR"):
                 r = self.alta()
         self.assertEqual(r.status_code, 201, r.content)

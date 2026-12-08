@@ -3,9 +3,39 @@
 El envío lo hace Django con el EMAIL_BACKEND de settings. Cada mensaje tiene una versión HTML
 con estilos en línea y una alternativa de texto plano para clientes que no muestran HTML.
 """
+from pathlib import Path
+
+from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
 from .dominio_acceso import DURACION_CODIGO, Proposito
+
+# Escudo de la Universidad del Istmo (96 px, ~8 KB). Viaja dentro del correo y el HTML lo muestra con «cid:»:
+# Gmail bloquea las imágenes en base64 y no puede ver una imagen en «localhost».
+ESCUDO = Path(__file__).resolve().parent / "correo_recursos" / "escudo-unistmo.png"
+CID_ESCUDO = "escudo-unistmo@sigd"
+
+
+class CorreoSigd(EmailMultiAlternatives):
+    """Texto simple + HTML; el escudo va junto al HTML (multipart/related) como imagen en línea."""
+
+    def message(self, **kwargs):
+        msg = super().message(**kwargs)
+        html = msg.get_body(("html",))
+        if html is not None:
+            html.add_related(
+                ESCUDO.read_bytes(), maintype="image", subtype="png",
+                cid=f"<{CID_ESCUDO}>", disposition="inline", filename="escudo-unistmo.png",
+            )
+        return msg
+
+
+def enviar_correo(asunto: str, cuerpo: str, html: str, para: str) -> None:
+    """Envía con el EMAIL_BACKEND de settings. Los errores del servidor de correo (OSError) suben a quien llama."""
+    correo = CorreoSigd(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [para])
+    correo.attach_alternative(html, "text/html")
+    correo.send()
 
 ASUNTOS = {
     Proposito.RECUPERACION: "SIGD · Recupera tu contraseña",
@@ -49,12 +79,18 @@ def redactar_codigo(proposito: str, codigo: str, nombre: str = "") -> tuple[str,
             "titulo": titulo,
             "instruccion": instruccion,
             "preencabezado": preencabezado,
+            "cid_escudo": CID_ESCUDO,
         },
     )
     return ASUNTOS[proposito], cuerpo, html
 
 
 ASUNTO_INVITACION = "SIGD · Tu cuenta está lista"
+PASOS_ACTIVACION = (
+    "Pulsa «Activar mi cuenta».",
+    "Escribe tu correo.",
+    "Usa el código que te llegará para crear tu contraseña.",
+)
 
 
 def redactar_invitacion(nombre: str, url_activar: str) -> tuple[str, str, str]:
@@ -66,12 +102,15 @@ def redactar_invitacion(nombre: str, url_activar: str) -> tuple[str, str, str]:
         "Administración creó tu cuenta en el Sistema Integral de Gestión Docente (SIGD).\n"
         "Para entrar, actívala y crea tu contraseña:\n\n"
         f"    {url_activar}\n\n"
-        "En esa pantalla escribe tu correo institucional: te llegará un código para crear tu contraseña.\n\n"
+        "En esa pantalla escribe tu correo: te llegará un código para crear tu contraseña.\n\n"
         "Si no esperabas este mensaje, ignóralo: sin acceso a tu correo nadie puede activar la cuenta.\n\n"
         "— SIGD · Universidad del Istmo\n"
     )
     html = render_to_string(
         "identidad/invitacion.html",
-        {"nombre": nombre, "url": url_activar, "titulo": "Tu cuenta está lista"},
+        {
+            "nombre": nombre, "url": url_activar, "titulo": "Tu cuenta está lista", "cid_escudo": CID_ESCUDO,
+            "pasos": PASOS_ACTIVACION,
+        },
     )
     return ASUNTO_INVITACION, cuerpo, html
