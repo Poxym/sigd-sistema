@@ -268,6 +268,17 @@ test('usuarios en modo SIGD: si la lista no carga, avisa y no muestra cuentas', 
   await expect(page.locator('#userRows')).toContainText('No se pudieron cargar las cuentas.');
   expect(await page.locator('#userRows [data-user]').count()).toBe(0);
   expect(await avisos(page)).toEqual(['Tu sesión terminó o no tienes permiso. Vuelve a iniciar sesión.']);
+  // Si el servidor vuelve (p. ej. se estaba reiniciando), al regresar a la pestaña lo intenta otra vez.
+  await sinAvisos(page);
+  api.falloGet = 503;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect.poll(() => api.gets).toBe(2);
+  await page.waitForTimeout(150);
+  expect(await avisos(page), 'un reintento fallido no repite el aviso').toEqual([]);
+  api.falloGet = null;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('#userRows [data-user]')).not.toHaveCount(0);
+  expect(await avisos(page)).toEqual([]);
   expect(errores, 'errores de consola').toEqual([]);
 });
 

@@ -2,6 +2,23 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · Usuarios: si la lista no cargó, lo vuelve a intentar
+
+Rama `fix/usuarios-reintento-lista`. Si Usuarios se abre mientras el servidor se reinicia, sale «No se pudieron cargar
+las cuentas.» y se quedaba así hasta recargar la página: los reintentos (al entrar a Usuarios o al volver a la pestaña
+del navegador) solo ocurrían si la lista ya había cargado antes. Ahora también reintenta después de un error. El aviso
+de error se muestra una sola vez, no en cada reintento.
+
+| Archivo | Cambio |
+|---|---|
+| `modulos/administracion/src/modules/admin/usuarios/controlador.js` | `alMostrar()` reintenta después de un error, sin repetir el aviso |
+| `modulos/administracion/tests/usuarios-sigd.spec.mjs` | La prueba «si la lista no carga» ahora revisa el reintento |
+| `frontend/public/modulos/administracion/administracion.js` | Recompilado con `npm run build:sigd` |
+
+**Cómo se prueba:** `cd modulos/administracion && npm test` (53 pruebas). En el navegador: con Usuarios abierto, corre
+`docker compose restart backend` y recarga la página de inmediato; sale el error. Espera unos segundos, cambia a otra
+pestaña y regresa: la lista aparece sola.
+
 ## 2026-12-07 · Usuarios: un Jefe de carrera por carrera, y el jefe también es docente
 
 Rama `administracion/jefe-por-carrera`. Dos decisiones de negocio tomadas hoy:
