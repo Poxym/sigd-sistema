@@ -3,37 +3,16 @@
 El envío lo hace Django con el EMAIL_BACKEND de settings. Cada mensaje tiene una versión HTML
 con estilos en línea y una alternativa de texto plano para clientes que no muestran HTML.
 """
-from pathlib import Path
-
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
 from .dominio_acceso import DURACION_CODIGO, Proposito
 
-# Escudo de la Universidad del Istmo (96 px, ~8 KB). Viaja dentro del correo y el HTML lo muestra con «cid:»:
-# Gmail bloquea las imágenes en base64 y no puede ver una imagen en «localhost».
-ESCUDO = Path(__file__).resolve().parent / "correo_recursos" / "escudo-unistmo.png"
-CID_ESCUDO = "escudo-unistmo@sigd"
-
-
-class CorreoSigd(EmailMultiAlternatives):
-    """Texto simple + HTML; el escudo va junto al HTML (multipart/related) como imagen en línea."""
-
-    def message(self, **kwargs):
-        msg = super().message(**kwargs)
-        html = msg.get_body(("html",))
-        if html is not None:
-            html.add_related(
-                ESCUDO.read_bytes(), maintype="image", subtype="png",
-                cid=f"<{CID_ESCUDO}>", disposition="inline", filename="escudo-unistmo.png",
-            )
-        return msg
-
 
 def enviar_correo(asunto: str, cuerpo: str, html: str, para: str) -> None:
     """Envía con el EMAIL_BACKEND de settings. Los errores del servidor de correo (OSError) suben a quien llama."""
-    correo = CorreoSigd(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [para])
+    correo = EmailMultiAlternatives(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [para])
     correo.attach_alternative(html, "text/html")
     correo.send()
 
@@ -79,7 +58,6 @@ def redactar_codigo(proposito: str, codigo: str, nombre: str = "") -> tuple[str,
             "titulo": titulo,
             "instruccion": instruccion,
             "preencabezado": preencabezado,
-            "cid_escudo": CID_ESCUDO,
         },
     )
     return ASUNTOS[proposito], cuerpo, html
@@ -109,7 +87,7 @@ def redactar_invitacion(nombre: str, url_activar: str) -> tuple[str, str, str]:
     html = render_to_string(
         "identidad/invitacion.html",
         {
-            "nombre": nombre, "url": url_activar, "titulo": "Tu cuenta está lista", "cid_escudo": CID_ESCUDO,
+            "nombre": nombre, "url": url_activar, "titulo": "Tu cuenta está lista",
             "pasos": PASOS_ACTIVACION,
         },
     )

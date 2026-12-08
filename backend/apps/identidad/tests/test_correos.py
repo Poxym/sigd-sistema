@@ -1,9 +1,9 @@
-"""Correos del SIGD (propuesta D, 2026-12-07): escudo de la Universidad del Istmo como imagen interna (cid),
-sin la dirección del enlace a la vista y con «tu correo» en lugar de «correo institucional»."""
+"""Correos del SIGD (propuesta D, 2026-12-07): tarjeta de Material 3 con el ícono del sobre (desde el 2026-12-08,
+en lugar del escudo), sin la dirección del enlace a la vista y con «tu correo» en lugar de «correo institucional»."""
 from django.core import mail
 from django.test import SimpleTestCase, override_settings
 
-from ..correo import CID_ESCUDO, enviar_correo, redactar_codigo, redactar_invitacion
+from ..correo import enviar_correo, redactar_codigo, redactar_invitacion
 from ..dominio_acceso import Proposito
 
 URL = "https://sigd.example/acceso/activar"
@@ -16,18 +16,15 @@ class CorreosTest(SimpleTestCase):
         [m] = mail.outbox
         return m, m.message()
 
-    def test_el_escudo_viaja_dentro_del_correo_junto_al_html(self):
+    def test_el_encabezado_lleva_el_icono_del_sobre_sin_imagenes_adjuntas(self):
+        """Decisión del 2026-12-08: vuelve el ícono del sobre (✉) en lugar del escudo."""
         m, msg = self.enviar(*redactar_invitacion("Elena", URL))
         self.assertEqual(m.to, ["elena@unistmo.example"])
-        html = msg.get_body(("html",))
-        relacionado = next(p for p in msg.walk() if p.get_content_type() == "multipart/related")
-        [imagen] = [p for p in relacionado.iter_parts() if p.get_content_maintype() == "image"]
-        self.assertEqual(imagen["Content-ID"], f"<{CID_ESCUDO}>")
-        self.assertEqual(imagen.get_content_disposition(), "inline")
-        self.assertGreater(len(imagen.get_content()), 500)
-        self.assertIn(f'src="cid:{CID_ESCUDO}"', html.get_content())
-        self.assertIn("Universidad del Istmo", html.get_content())
-        # El texto simple sigue sin imágenes.
+        html = msg.get_body(("html",)).get_content()
+        self.assertIn("✉", html)
+        self.assertNotIn("cid:", html)
+        self.assertEqual([p for p in msg.walk() if p.get_content_maintype() == "image"], [])
+        self.assertIn("Universidad del Istmo", html)
         self.assertIsNotNone(msg.get_body(("plain",)))
 
     def test_invitacion_sin_la_direccion_a_la_vista_y_con_tu_correo(self):
