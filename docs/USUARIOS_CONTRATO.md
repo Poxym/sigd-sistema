@@ -44,7 +44,7 @@ Roles nuevos (migración `0009`): `SECRETARIA_RECTORIA` y `SECRETARIA_VICERRECTO
 | Los demás | Opcional (vacío = «Institucional») | Se ignora | Se ignora |
 
 Solo se aceptan registros **vigentes**; uno ya cerrado solo se acepta si es el que la cuenta ya tenía. Orden de las
-revisiones: número → correo → rol → **campus → carrera → categoría** → administración única. Mensajes:
+revisiones: número → nombres → apellidos → correo → rol → **campus → carrera → categoría** → administración única. Mensajes:
 «Selecciona una adscripción institucional vigente.», «Selecciona una carrera vigente del campus indicado.»,
 «Selecciona una categoría docente vigente.».
 
@@ -101,16 +101,17 @@ pasadas al servidor, que es quien decide.
 | Regla | Valor |
 |---|---|
 | Número de empleado | Obligatorio, **solo dígitos**, máximo 20. Se guardan sin espacios alrededor. **Único** entre todas las cuentas (activas o no) |
-| Nombres | Obligatorio, máximo 120 |
-| Primer y segundo apellido | Opcionales, máximo 120 cada uno (hay cuentas institucionales sin apellido, p. ej. «Vicerrectoría») |
-| Correo | Obligatorio, formato de correo, máximo 254. Se guarda en **minúsculas** y sin espacios. **Único** entre todas las cuentas (activas o no), sin distinguir mayúsculas. La base de datos también lo exige: restricción `users_correo_sin_mayusculas_uniq` sobre `Lower(correo)` (migración `0006`), porque `unique=True` distingue mayúsculas en PostgreSQL |
+| Nombres | Obligatorio, máximo 120. Solo **letras** (con acentos y ñ), espacios, guiones y apóstrofos: «María José», «O'Connor». Los espacios de más se quitan. Vacío o solo espacios: 422 «Escribe el nombre o los nombres.» (`campo: nombres`); con números u otros signos: 422 «El nombre y los apellidos solo pueden llevar letras, espacios, guiones y apóstrofos.» |
+| Primer apellido | **Obligatorio** (desde 2026-12-07), máximo 120, mismas letras que los nombres. Vacío: 422 «Escribe el primer apellido.» (`campo: primer_apellido`). Al **editar**, una cuenta antigua que ya no tenía apellido (p. ej. «Vicerrectoría») se puede seguir guardando sin él |
+| Segundo apellido | Opcional, máximo 120, mismas letras que los nombres |
+| Correo | Obligatorio, formato de correo (si no lo es: 422 «Escribe un correo válido, por ejemplo nombre@unistmo.edu.mx.», `campo: correo`), máximo 254. Se guarda en **minúsculas** y sin espacios. **Único** entre todas las cuentas (activas o no), sin distinguir mayúsculas. La base de datos también lo exige: restricción `users_correo_sin_mayusculas_uniq` sobre `Lower(correo)` (migración `0006`), porque `unique=True` distingue mayúsculas en PostgreSQL |
 | Rol | **Un** código de rol que exista en la tabla `roles` y esté **activo** (p. ej. `DOCENTE`, `JEFE_CARRERA`, `ADMINISTRADOR`). La asignación empieza **hoy** y no tiene fin |
 | Administración única | No se puede dar de alta una cuenta con rol `ADMINISTRADOR` si ya hay **otra cuenta activa** con ese rol vigente |
 | Estado inicial | Activa (`is_active = true`) y **sin contraseña utilizable** (`set_unusable_password()`): no puede entrar hasta activarla |
 | Atomicidad | La cuenta y su asignación de rol se guardan en la **misma transacción**: o quedan las dos o ninguna |
 | Correo de aviso (invitación) | Al guardar la cuenta se le manda un aviso: «SIGD · Tu cuenta está lista», con el enlace a `{SIGD_URL_FRONTEND}/acceso/activar`. **No trae código**: el código se pide en «Activar mi cuenta», que siempre crea un desafío nuevo (`LOGIN_CONTRATO.md`, «No revelar cuentas»). Si el correo no sale, la cuenta **se queda** guardada y la respuesta lo dice con `invitacion_enviada: false` |
 
-Orden de las revisiones (la primera que falle es la que se responde): número → correo → rol → administración única.
+Orden de las revisiones (la primera que falle es la que se responde): número → nombres → primer apellido → segundo apellido → correo → rol → administración única.
 
 ## Backend · repositorio (`apps/identidad/repositorios.py`)
 
@@ -258,12 +259,12 @@ Todos los campos son **opcionales**: solo cambia lo que se envía. Mismos límit
 
 ### Reglas
 
-Mismo orden que el alta: número → correo → rol → administración. La primera que falla se responde (422 con
+Mismo orden que el alta: número → nombres → apellidos → correo → rol → administración. La primera que falla se responde (422 con
 `detalle.campo`) y **no se cambia nada**.
 
 | Regla | Valor |
 |---|---|
-| Número y correo | Mismas reglas del alta. Repetido quiere decir «lo tiene **otra** cuenta»: la cuenta puede conservar los suyos (el correo, aunque cambie de mayúsculas) |
+| Número, nombre, apellidos y correo | Mismas reglas del alta (se revisan solo los que se envían). Repetido quiere decir «lo tiene **otra** cuenta»: la cuenta puede conservar los suyos (el correo, aunque cambie de mayúsculas) |
 | Rol | Si la cuenta **ya tiene vigente** ese rol, sus roles no se tocan (así una cuenta con varios roles no pierde los otros al guardar). Si es otro rol: las asignaciones vigentes se cierran con fin **ayer** y la nueva empieza **hoy** sin fin. Una asignación que empezaba hoy o después se borra en lugar de cerrarse (nunca tuvo efecto, y cerrarla dejaría un fin antes que su inicio) |
 | Administración única | No se puede dejar una **segunda** cuenta activa con `ADMINISTRADOR`: ni dándole el rol ni reactivando a una que lo tiene. Mensaje «La administración general solo puede asignarse a una cuenta activa.» con campo `rol` (si se envió rol nuevo) o `activo` |
 | Administración requerida | Si la cuenta es **la única** administración activa, no se le puede quitar el rol ni dar de baja. Mensaje «Debe mantenerse una cuenta de administración general activa.» con campo `activo` (baja) o `rol` |

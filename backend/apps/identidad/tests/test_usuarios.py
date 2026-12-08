@@ -100,9 +100,9 @@ class AltaUsuarioTest(SimpleTestCase):
             ("302", "Elena", "Martínez", "Ruiz", "elena.martinez@unistmo.example"),
         )
 
-    def test_apellidos_opcionales(self):
-        u = self.alta(nombres="Vicerrectoría", primer_apellido="")
-        self.assertEqual(u.nombre_completo(), "Vicerrectoría")
+    def test_segundo_apellido_opcional(self):
+        u = self.alta(nombres="Ana", primer_apellido="Ruiz", segundo_apellido="")
+        self.assertEqual(u.nombre_completo(), "Ana Ruiz")
 
     def test_la_cuenta_nueva_se_puede_activar(self):
         """Lo que da sentido al alta sin contraseña: «Activar mi cuenta» funciona con ella."""

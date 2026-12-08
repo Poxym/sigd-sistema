@@ -6,7 +6,16 @@ from django.test import SimpleTestCase
 
 from apps.core.excepciones import ReglaNegocio
 
-from ..dominio_usuarios import MSJ_CAMPUS_INVALIDO, MSJ_CARRERA_INVALIDA, MSJ_CATEGORIA_INVALIDA, MSJ_NUMERO_REPETIDO
+from ..dominio_usuarios import (
+    MSJ_APELLIDO_REQUERIDO,
+    MSJ_CAMPUS_INVALIDO,
+    MSJ_CARRERA_INVALIDA,
+    MSJ_CATEGORIA_INVALIDA,
+    MSJ_CORREO_INVALIDO,
+    MSJ_NOMBRE_INVALIDO,
+    MSJ_NOMBRE_REQUERIDO,
+    MSJ_NUMERO_REPETIDO,
+)
 from ..models import Rol, Usuario
 from ..repositorios import RepositorioUsuariosMemoria
 from ..servicios import ServicioUsuarios
@@ -99,3 +108,31 @@ class AltaCompletaTest(SimpleTestCase):
     def test_orden_campus_antes_que_carrera_y_carrera_antes_que_categoria(self):
         self.assertRechaza(MSJ_CAMPUS_INVALIDO, "campus", campus=None, carrera=None, categoria=None)
         self.assertRechaza(MSJ_CARRERA_INVALIDA, "carrera", carrera=None, categoria=None)
+
+    # ------------------------------------------------------------ nombre, apellidos y correo
+
+    def test_nombre_obligatorio_aunque_sean_espacios(self):
+        self.assertRechaza(MSJ_NOMBRE_REQUERIDO, "nombres", nombres="   ")
+
+    def test_primer_apellido_obligatorio_y_segundo_opcional(self):
+        self.assertRechaza(MSJ_APELLIDO_REQUERIDO, "primer_apellido", primer_apellido=" ")
+        u = self.alta(segundo_apellido="")
+        self.assertEqual((u.primer_apellido, u.segundo_apellido), ("Martínez", ""))
+
+    def test_nombre_y_apellidos_solo_letras(self):
+        self.assertRechaza(MSJ_NOMBRE_INVALIDO, "nombres", nombres="Elena2")
+        self.assertRechaza(MSJ_NOMBRE_INVALIDO, "primer_apellido", primer_apellido="Martínez!")
+        self.assertRechaza(MSJ_NOMBRE_INVALIDO, "segundo_apellido", segundo_apellido="@")
+
+    def test_acentos_enie_guion_apostrofo_y_espacios_extra(self):
+        u = self.alta(nombres="  María   José ", primer_apellido="Núñez-O'Connor", segundo_apellido="de la Peña")
+        self.assertEqual((u.nombres, u.primer_apellido, u.segundo_apellido), ("María José", "Núñez-O'Connor", "de la Peña"))
+
+    def test_correo_con_formato_invalido(self):
+        self.assertRechaza(MSJ_CORREO_INVALIDO, "correo", correo="elena@")
+        self.assertRechaza(MSJ_CORREO_INVALIDO, "correo", correo="")
+
+    def test_orden_numero_nombre_apellido_correo(self):
+        self.assertRechaza(MSJ_NUMERO_REPETIDO, "numero_empleado", numero_empleado="001", nombres="")
+        self.assertRechaza(MSJ_NOMBRE_REQUERIDO, "nombres", nombres="", primer_apellido="", correo="x")
+        self.assertRechaza(MSJ_APELLIDO_REQUERIDO, "primer_apellido", primer_apellido="", correo="x")

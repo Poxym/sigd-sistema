@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 from apps.docentes.models import Adscripcion, CategoriaDocente, Docente
 from apps.estructura.models import Campus, Carrera
 
+from ..dominio_usuarios import MSJ_APELLIDO_REQUERIDO, MSJ_CORREO_INVALIDO, MSJ_NOMBRE_REQUERIDO
 from ..models import AsignacionRol, Rol, Usuario
 from .test_api_acceso import codigo_del_ultimo_correo
 
@@ -138,12 +139,15 @@ class AltaUsuarioApiTest(TestCase):
         self.assertNotIn("password", r.json())
         self.assertNotIn("pbkdf2", r.content.decode())
 
-    def test_apellidos_se_pueden_omitir(self):
+    def test_el_segundo_apellido_se_puede_omitir_pero_el_primero_no(self):
         self.como_admin()
-        datos = {k: v for k, v in _alta().items() if k not in ("primer_apellido", "segundo_apellido")}
+        datos = {k: v for k, v in _alta().items() if k != "segundo_apellido"}
         r = self.c.post(reverse("usuarios"), datos, format="json")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertEqual(r.json()["nombre_completo"], "Elena")
+        self.assertEqual(r.json()["nombre_completo"], "Elena Martínez")
+        r = self.alta(numero_empleado="303", correo="otra@unistmo.example", primer_apellido="")
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual((r.json()["mensaje"], r.json()["detalle"]), (MSJ_APELLIDO_REQUERIDO, {"campo": "primer_apellido"}))
 
     def test_la_cuenta_nueva_se_activa_y_entra(self):
         """El alta encaja con «Activar mi cuenta»: código por correo, contraseña nueva y acceso."""
@@ -195,11 +199,18 @@ class AltaUsuarioApiTest(TestCase):
 
     def test_forma_incorrecta_responde_400_con_los_campos(self):
         self.como_admin()
-        r = self.alta(correo="no-es-correo", nombres="")
+        r = self.alta(numero_empleado="1" * 21, nombres="x" * 121)
         self.assertEqual(r.status_code, 400)
         cuerpo = r.json()
         self.assertEqual((cuerpo["codigo"], cuerpo["mensaje"]), ("datos_invalidos", "Revisa los datos enviados."))
-        self.assertEqual(set(cuerpo["detalle"]["campos"]), {"correo", "nombres"})
+        self.assertEqual(set(cuerpo["detalle"]["campos"]), {"numero_empleado", "nombres"})
+
+    def test_nombre_vacio_o_correo_mal_escrito_responden_422_con_su_mensaje(self):
+        self.como_admin()
+        r = self.alta(nombres=" ")
+        self.assertEqual((r.status_code, r.json()["mensaje"]), (422, MSJ_NOMBRE_REQUERIDO))
+        r = self.alta(correo="no-es-correo")
+        self.assertEqual((r.status_code, r.json()["mensaje"], r.json()["detalle"]), (422, MSJ_CORREO_INVALIDO, {"campo": "correo"}))
 
     def test_falta_un_campo_obligatorio(self):
         self.como_admin()
@@ -346,9 +357,9 @@ class EditarUsuarioApiTest(TestCase):
 
     def test_forma_incorrecta_responde_400(self):
         self.como_admin()
-        r = self.editar(self.profe, correo="no-es-correo", activo="tal vez")
+        r = self.editar(self.profe, nombres="x" * 121, activo="tal vez")
         self.assertEqual(r.status_code, 400)
-        self.assertEqual(set(r.json()["detalle"]["campos"]), {"correo", "activo"})
+        self.assertEqual(set(r.json()["detalle"]["campos"]), {"nombres", "activo"})
 
     def test_cuenta_que_no_existe_responde_404(self):
         self.como_admin()

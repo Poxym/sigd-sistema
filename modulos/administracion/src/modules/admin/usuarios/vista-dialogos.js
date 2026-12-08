@@ -3,6 +3,8 @@
    Solo pinta y lee el formulario; nunca toca la base ni el repositorio: la cuenta la recibe del controlador y las
    adscripciones, categorías y carreras que ofrece las pide a `datos` (el modelo). El HTML que genera es el mismo de antes.
    No usa el document global: `document` llega por env y es el del Shadow DOM del módulo. */
+import { stateTag } from '../../../core/utilidades.js';
+
 export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, labelRoles, document, hoyLocal, datos }) {
 
   function selectInstitutionalArea(current=''){
@@ -73,19 +75,20 @@ export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, 
   // Con u (la cuenta a editar) es «Editar usuario»: los mismos campos ya llenos, más el estado (así se da de baja),
   // fecha efectiva y motivo (aparecen solo cuando cambia algo que los pide) y los cuatro historiales (historial, de la
   // API). Un valor que ya no está en la lista (p. ej. «Sin rol» o un campus cerrado) se ofrece «(anterior)» y queda elegido.
+  const TEXTO_INSTITUCIONAL='Institucional (servicios centrales)';
   function abrirAlta(rolesDelAlta,opciones,u,historial){
    // Una cuenta sin activar no se cambia a mano: pasa a «Activo» sola cuando la persona crea su contraseña. Se muestra
    // su estado sin poder elegirlo; el campo oculto manda el estado de siempre, así guardar otros cambios no lo toca.
-   const sinActivar=`<div class="form-field"><label for="m_statusInfo">Estado</label><input class="field" id="m_statusInfo" value="Sin activar" disabled aria-describedby="v42EstadoNota"><small class="muted" id="v42EstadoNota">Pasará a «Activo» cuando la persona active su cuenta.</small><input type="hidden" name="status" value="${esc(u?.status??'')}"></div>`;
+   const sinActivar=`<div class="form-field" id="v42Estado"><label>Estado</label><div>${stateTag('Sin activar')}</div><small class="muted" id="v42EstadoNota">Pasará a «Activo» cuando la persona active su cuenta.</small><input type="hidden" name="status" value="${esc(u?.status??'')}"></div>`;
    const estado=!u?'':u.pendingActivation&&u.status==='Activo'?sinActivar:select('status','Estado',['Activo','Inactivo'],u.status);
    const opcion=(valor,texto,elegido)=>`<option value="${esc(valor)}" ${valor===elegido?'selected':''}>${esc(texto)}</option>`;
-   const campus=[opcion('','Institucional (servicios centrales)',u?.campusId||''),...opciones.campus.map(c=>opcion(c.id,c.nombre,u?.campusId))];
+   const campus=[opcion('',TEXTO_INSTITUCIONAL,u?.campusId||''),...opciones.campus.map(c=>opcion(c.id,c.nombre,u?.campusId))];
    if(u?.campusId&&!opciones.campus.some(c=>c.id===u.campusId))campus.push(opcion(u.campusId,u.area+' (anterior)',u.campusId));
    const categorias=[opcion('','Seleccionar categoría',''),...opciones.categorias.map(c=>opcion(c.id,c.nombre,u?.categoryId))];
    if(u?.categoryId&&!opciones.categorias.some(c=>c.id===u.categoryId))categorias.push(opcion(u.categoryId,u.categoryName+' (anterior)',u.categoryId));
    const campo=(id,etiqueta,nombre,opcionesHtml)=>`<div class="form-field" id="${id}"><label class="required" for="m_${nombre}">${etiqueta}</label><select id="m_${nombre}" name="${nombre}">${opcionesHtml}</select></div>`;
    const movimiento=u?`<div class="form-field hidden" id="v42Fecha"><label for="m_movementDate">Fecha efectiva del movimiento</label><input id="m_movementDate" name="movementDate" type="date" class="field" value="${hoyLocal()}"></div><div class="form-field hidden" id="v42Motivo"><label for="m_movementReason">Motivo del cambio</label><input id="m_movementReason" name="movementReason" class="field" maxlength="180" placeholder="Ej. Reasignación institucional"></div>`:'';
-   openDialog(u?'Editar usuario':'Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado',u?.num)}${input('nombres','Nombres',u?.nombres)}${input('primerApellido','Primer apellido',u?.primerApellido,false)}${input('segundoApellido','Segundo apellido',u?.segundoApellido,false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value="${esc(u?.mail??'')}"></div>${select('role','Rol institucional',rolesDelAlta,u?.role||'Docente')}${campo('v42Campus','Campus / adscripción','campusId',campus.join(''))}${campo('v42Categoria','Categoría docente','categoryId',categorias.join(''))}${campo('v42Carrera','Carrera de adscripción','careerId','')}${estado}${movimiento}</div>${u?historiales(historial||{}):''}`);
+   openDialog(u?'Editar usuario':'Nuevo usuario','USUARIOS Y PERMISOS',`<div class="fields">${input('num','Número de empleado',u?.num)}${input('nombres','Nombres',u?.nombres)}${input('primerApellido','Primer apellido',u?.primerApellido,!u||Boolean(String(u.primerApellido||'').trim()))}${input('segundoApellido','Segundo apellido',u?.segundoApellido,false)}<div class="form-field span-all"><label class="required" for="m_mail">Correo institucional</label><input class="field" id="m_mail" name="mail" type="email" required value="${esc(u?.mail??'')}"></div>${select('role','Rol institucional',rolesDelAlta,u?.role||'Docente')}${campo('v42Campus','Campus / adscripción','campusId',campus.join(''))}${campo('v42Categoria','Categoría docente','categoryId',categorias.join(''))}${campo('v42Carrera','Carrera de adscripción','careerId','')}${estado}${movimiento}</div>${u?historiales(historial||{}):''}`);
    document.querySelector('#editor label[for="m_role"]').classList.add('required');
    if(u?.role&&!rolesDelAlta.includes(u.role)){
     const o=document.createElement('option');o.value=u.role;o.textContent=u.role+' (anterior)';
@@ -103,6 +106,8 @@ export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, 
    function actualizar(){
     const academico=datos.esAcademico($campo('role').value);
     for(const id of ['v42Categoria','v42Carrera'])$(id).classList.toggle('hidden',!academico);
+    // Docente y Jefe de carrera necesitan campus: la opción vacía no es «Institucional», es «Seleccionar campus».
+    $campo('campusId').options[0].textContent=academico?'Seleccionar campus':TEXTO_INSTITUCIONAL;
     if(!u)return;
     const igual=(a,b)=>(a||'')===(b||'');
     const cambia=$campo('role').value!==u.role||!igual($campo('campusId').value,u.campusId)||$campo('status').value!==u.status
