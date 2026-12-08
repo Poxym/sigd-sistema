@@ -48,21 +48,22 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   // Modo SIGD · al entrar a Usuarios o al volver a la pestaña del navegador se pide la lista otra vez: una cuenta pudo
   // activarse (o cambiar) mientras la pantalla estaba abierta. Sin aviso de «cargando»: la tabla se actualiza sola.
   let recargando = false;
+  // Si la lista no había cargado (p. ej. el servidor se estaba reiniciando), lo intenta otra vez, sin repetir el aviso
+  // de error: ya se mostró una vez.
   async function alMostrar() {
-    // Solo si la lista ya había cargado: si no cargó, el aviso de error ya se mostró una vez.
-    if (!enSigd || estadoLista !== 'lista' || recargando) return;
+    if (!enSigd || estadoLista === 'cargando' || recargando) return;
     recargando = true;
-    try { await recargar(); } finally { recargando = false; }
+    try { await recargar({ avisarError: estadoLista !== 'error' }); } finally { recargando = false; }
   }
 
   // Modo SIGD · pide la lista a la API, la pone en el repositorio y repinta todo (también los conteos de Inicio).
-  async function recargar() {
+  async function recargar({ avisarError = true } = {}) {
     try {
       await modelo.cargarDelServidor();
       estadoLista = 'lista';
     } catch (err) {
       estadoLista = 'error';
-      notify(err.message);
+      if (avisarError) notify(err.message);
     }
     renderTodo();
   }

@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 3065 nodes · 6725 edges · 221 communities (88 shown, 133 thin omitted)
+- 3065 nodes · 6725 edges · 235 communities (97 shown, 138 thin omitted)
 - Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 522 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `de654896`
+- Built from commit: `1501dcfc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,7 +30,7 @@
 - Backend · repositorio genérico y periodos
 - Admin · Catálogos
 - Docentes · modelos y repositorios (Chen V2)
-- .editar
+- Informe · modelo de datos
 - Login · pruebas de la API (acceso, código y activación)
 - run
 - @angular/core
@@ -38,26 +38,26 @@
 - bloques.ts
 - shell.ts
 - Admin · paquete y build
-- crearAlmacenLocal
+- Admin · ayudantes de identificadores
 - crearModeloPeriodos
 - Backend · enums y exportación
-- Login · pruebas de acceso
+- Login · pruebas del servicio de acceso
 - nxApp
 - ServicioAcceso
 - Admin · reglas de Usuarios y Catálogos
 - Admin · adaptador HTTP de cuentas
 - crearMotorPlan
 - RepositorioDesafiosMemoria
-- date
+- ActualizarTest
 - .detalle
 - RegistroActividad
 - reglas.ts
 - Herramientas · PDF (pdf.cjs)
-- django_db
-- test_api_usuarios.py
+- Identidad · cuenta demo
+- Identidad · modelos
 - Admin · Solicitudes (diálogos)
 - CI del sistema Node
-- utilidades.js
+- Docentes · categorías
 - Reportes · motor de Vicerrectoría (front)
 - Informe · repositorio en memoria
 - Login · pantallas de acceso (front)
@@ -73,7 +73,7 @@
 - Reportes · simulación y modelo del tablero (front)
 - Identidad · pruebas de movimientos y estados
 - Identidad · pruebas del alta completa
-- AltaUsuarioTest
+- Identidad · reglas de alta y edición de usuarios
 - steps
 - Backend · repositorio genérico
 - Reportes · padrón: servicio y repositorios
@@ -82,20 +82,20 @@
 - Identidad · servicio de usuarios y modelo Usuario
 - Informe · panel del docente
 - Herramientas · diagrama E-R (generate-er.cjs)
-- EditarUsuarioTest
+- Identidad · rutas de la API
 - Identidad · pruebas de la API de alta de usuarios
 - postgres
-- sesion.service.ts
+- Reportes · montaje en el SIGD
 - backend
 - Admin · montaje en el SIGD (host.js)
-- Login · pruebas de activación
+- Reportes · pruebas del servicio del padrón
 - SesionTest
 - crear_servicio_acceso
 - Informe · catálogos en memoria
 - Informe · pantalla Mi informe
 - Identidad · armado del servicio de usuarios
-- Identidad · repositorio Django de usuarios
-- @angular/core
+- BusquedasTest
+- Dependencias (package.json)
 - Identidad · pruebas de los roles iniciales
 - ListaConsultasFijasTest
 - RepositorioDocentesDjango
@@ -107,35 +107,50 @@
 - GestorUsuarios
 - render
 - Admin · pruebas del repositorio
-- RepositorioUsuarios
+- Identidad · alta de usuarios
 - base.py
-- ComposicionValidator
-- VistaPreviaPage
+- Admin · diálogos de Solicitudes
+- RepositorioDocentesMemoria
 - accesibilidad.spec.mjs
 - renderDlg
 - sesion.repository.ts
 - .listar_con_vigentes
 - capturas.spec.mjs
 - tipografia.spec.mjs
-- modulo-plan.ts
+- Front · dependencias de Angular
 - Reportes · API del padrón y permiso de módulo
 - flujos.spec.mjs
-- crearControladorUsuarios
+- Admin · controlador de Usuarios
 - encabezado.spec.mjs
 - datos-guardados.spec.mjs
 - makePdf
 - 0003_datos_iniciales.py
 - PadronApiTest
-- enums.py
-- revisar
+- ids.py
+- Identidad · repositorio Django de usuarios
 - CuentaActivaConRolTest
 - P
-- .iniciar_acceso
-- manage.py
-- Pestanas
+- Reportes · datos de simulación
+- Reportes · motor de Vicerrectoría (clase)
+- Admin · diálogos de Usuarios
+- .crear_con_rol
 - basePlan
 - renderConflict
 - pdfName
+- CampoCodigo
+- RevisionPage
+- Reportes · archivo del motor (front)
+- Identidad · opciones del formulario de usuarios
+- JefaturaPorCarreraTest
+- Scripts (package.json)
+- ConVigencia
+- SesionView
+- PeriodosApiTest
+- 0002_categorias_iniciales.py
+- 0006_correo_sin_mayusculas.py
+- 0007_roles_iniciales.py
+- 0009_roles_secretarias.py
+- montar
 
 ## God Nodes (most connected - your core abstractions)
 1. `crearMotorPlan()` - 74 edges
@@ -150,29 +165,29 @@
 10. `RepositorioUsuariosDjango` - 39 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `AccesoView` --uses--> `AccesoSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
+- `ActivacionView` --uses--> `ActivacionSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
+- `ActivarView` --uses--> `ActivarSerializer`  [INFERRED]
+  backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
 - `UsuariosView` --uses--> `AltaUsuarioSerializer`  [INFERRED]
   backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
 - `UsuarioDetalleView` --uses--> `EdicionUsuarioSerializer`  [INFERRED]
   backend/apps/identidad/api/views.py → backend/apps/identidad/api/serializers.py
-- `AltaUsuarioTest` --uses--> `ServicioAcceso`  [INFERRED]
-  backend/apps/identidad/tests/test_usuarios.py → backend/apps/identidad/servicios.py
-- `AltaUsuarioTest` --uses--> `ServicioUsuarios`  [INFERRED]
-  backend/apps/identidad/tests/test_usuarios.py → backend/apps/identidad/servicios.py
-- `RepositorioPadronDjango` --uses--> `EstadoRegistro`  [INFERRED]
-  backend/apps/reportes/repositorios.py → backend/apps/core/enums.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (221 total, 133 thin omitted)
+## Communities (235 total, 138 thin omitted)
 
 ### Community 0 - "Admin · ayudantes de pruebas"
 Cohesion: 0.23
 Nodes (11): CLAVE_BD, CUENTA_DEMO, enviarAcceso(), FECHA_FIJA, normalizar(), NOCHE, diferencias(), estados() (+3 more)
 
 ### Community 1 - "identidad/api/views.py"
-Cohesion: 0.07
-Nodes (20): AccesoSerializer, ActivacionSerializer, ActivarSerializer, AltaUsuarioSerializer, DesafioIdSerializer, EdicionUsuarioSerializer, opciones(), RecuperacionSerializer (+12 more)
+Cohesion: 0.13
+Nodes (7): AccesoSerializer, ActivacionSerializer, ActivarSerializer, AltaUsuarioSerializer, EdicionUsuarioSerializer, RecuperacionSerializer, RestablecerSerializer
 
 ### Community 2 - "bitacora/index.js"
 Cohesion: 0.14
@@ -187,24 +202,24 @@ Cohesion: 0.04
 Nodes (46): build, command, depends_on, env_file, environment, ports, volumes, context (+38 more)
 
 ### Community 5 - "informe.model.ts"
-Cohesion: 0.10
-Nodes (28): CampoCatalogo, GrupoActividades, IndiceSecciones, ArticuloAgregado, Casilla, ProyectoAgregado, actividadesGenericas(), aNumero() (+20 more)
+Cohesion: 0.09
+Nodes (19): CampoCatalogo, GrupoActividades, Pestanas, ArticuloAgregado, Casilla, ProyectoAgregado, actividadesGenericas(), aNumero() (+11 more)
 
 ### Community 6 - "Dependencias del frontend"
-Cohesion: 0.06
-Nodes (40): dependencies, @angular/common@^22.3.0, @angular/compiler@^22.3.0, @angular/core@^22.3.0, @angular/forms@^22.3.0, @angular/platform-browser@^22.3.0, @angular/router@^22.3.0, rxjs@~7.8.0 (+32 more)
+Cohesion: 0.14
+Nodes (19): devDependencies, @angular/build@^22.3.0, @angular/cli@^22.3.0, @angular/compiler-cli@^22.3.0, jsdom@^31.0.0, prettier@^3.8.1, typescript@~6.0.2, vitest@^5.0.0 (+11 more)
 
 ### Community 7 - "Front · servicio de sesión"
-Cohesion: 0.13
-Nodes (6): SesionService, tieneModulos(), ADR-0006, Window, PANTALLAS, RESTRINGIDAS_SECRETARIA
+Cohesion: 0.14
+Nodes (5): SesionService, tieneModulos(), RolInforme, rolInformeGuard(), correr()
 
 ### Community 8 - "crearDominioPlan"
 Cohesion: 0.10
 Nodes (23): crearDominioPlan(), A(), be(), C(), de(), E(), F(), ge() (+15 more)
 
 ### Community 9 - "Front · repositorios y Administración"
-Cohesion: 0.11
-Nodes (10): proveerRepositorio(), PeriodosHttpRepository, PeriodosMemoriaRepository, PeriodosRepository, cargarModulo(), ModuloAdministracion, NuevoPeriodo, Periodo (+2 more)
+Cohesion: 0.13
+Nodes (8): PeriodosHttpRepository, PeriodosMemoriaRepository, PeriodosRepository, cargarModulo(), ModuloAdministracion, NuevoPeriodo, Periodo, PeriodosPage
 
 ### Community 10 - "Apps Django por contexto"
 Cohesion: 0.05
@@ -215,52 +230,56 @@ Cohesion: 0.16
 Nodes (17): badge(), byName, dot(), edge(), esc(), fs, G, GROUPS (+9 more)
 
 ### Community 12 - "Admin · Usuarios"
-Cohesion: 0.09
-Nodes (14): ADR-0006, nxUsuarios(), crearVistaUsuarios(), crearVistaDialogosUsuarios(), abrirAlta(), abrirUsuario(), historiales(), selectInstitutionalArea() (+6 more)
+Cohesion: 0.13
+Nodes (6): ADR-0006, nxUsuarios(), crearVistaUsuarios(), ADR-0006, crearVistaPermisos(), ADR-0006
 
 ### Community 13 - "Backend · repositorio genérico y periodos"
-Cohesion: 0.07
-Nodes (16): EstadoRegistro, NoEncontrado, atomico(), PeriodoSerializer, Meta, PeriodosView, PeriodoVigenteView, servicio() (+8 more)
+Cohesion: 0.12
+Nodes (6): Periodo, Meta, RepositorioPeriodos, RepositorioPeriodosMemoria, ServicioPeriodos, ServicioPeriodosTest
 
 ### Community 14 - "Admin · Catálogos"
 Cohesion: 0.09
 Nodes (21): crearControladorCatalogos(), cambia(), enlaza(), limpia(), pintarCuerpo(), render(), ADR-0006, ADR-0006 (+13 more)
 
 ### Community 15 - "Docentes · modelos y repositorios (Chen V2)"
-Cohesion: 0.04
-Nodes (23): ModeloBase, Meta, Adscripcion, Meta, CategoriaDocente, Meta, Docente, Meta (+15 more)
+Cohesion: 0.07
+Nodes (16): ModeloBase, Meta, Docente, Meta, _Casos, RepositoriosDjangoTest, RepositoriosMemoriaTest, Campus (+8 more)
+
+### Community 16 - "Informe · modelo de datos"
+Cohesion: 0.13
+Nodes (21): ContenidoSeccionVista, EstadoPill, IndiceSecciones, ObservacionesLaterales, leerErrorInforme(), mensajeDeError(), PILDORA_ESTADO, SECCIONES (+13 more)
 
 ### Community 17 - "Login · pruebas de la API (acceso, código y activación)"
 Cohesion: 0.08
 Nodes (9): ActivacionApiTest, AccesoTest, BaseAcceso, codigo_del_ultimo_correo(), CodigoPorCorreoTest, CsrfTest, LimitePorIPTest, otro_codigo() (+1 more)
 
 ### Community 18 - "run"
-Cohesion: 0.22
-Nodes (10): defaults, run, defaults, runs-on, jobs, frontend, modulo-administracion, defaults (+2 more)
+Cohesion: 0.17
+Nodes (12): defaults, run, defaults, runs-on, jobs, frontend, modulo-administracion, defaults (+4 more)
 
 ### Community 19 - "@angular/core"
-Cohesion: 0.09
-Nodes (20): PASSWORD_DEMO, AvisoFlotante, AvisosService, RolInforme, rolInformeGuard(), correr(), disponibleEnEtapa(), InformeModulo (+12 more)
+Cohesion: 0.08
+Nodes (21): PASSWORD_DEMO, AvisoFlotante, PanelDeJefatura, AvisosService, disponibleEnEtapa(), InformeModulo, CapturaSeccion, PanelJefatura (+13 more)
 
 ### Community 20 - "build-adrs.py"
 Cohesion: 0.11
 Nodes (3): cover(), center(), P()
 
 ### Community 21 - "bloques.ts"
-Cohesion: 0.12
-Nodes (30): ContenidoSeccionVista, EstadoPill, Bloque, bloques(), bloquesInvestigacion(), celda(), ContenidoSeccion, contenidoSeccion() (+22 more)
+Cohesion: 0.18
+Nodes (20): Bloque, bloques(), bloquesInvestigacion(), celda(), ContenidoSeccion, contenidoSeccion(), evidenciaDe(), evidenciasAnexas() (+12 more)
 
 ### Community 22 - "shell.ts"
-Cohesion: 0.13
-Nodes (4): ModuloActivoService, BarraSuperior, MenuLateral, Shell
+Cohesion: 0.09
+Nodes (11): ModuloActivoService, ElementoNav, ModuloId, ModuloSigd, MODULOS, RESPONSABLE_PENDIENTE, BarraSuperior, MenuLateral (+3 more)
 
 ### Community 23 - "Admin · paquete y build"
 Cohesion: 0.08
 Nodes (24): author, bugs, url, description, devDependencies, @playwright/test@^1.65.1, vite@^8.3.8, homepage (+16 more)
 
-### Community 24 - "crearAlmacenLocal"
-Cohesion: 0.31
-Nodes (6): NXD, enrichDemoSeed(), makeSeed(), CLAVE_BD, crearAlmacenLocal(), cargar()
+### Community 24 - "Admin · ayudantes de identificadores"
+Cohesion: 0.15
+Nodes (15): NXD, enrichDemoSeed(), makeSeed(), idOf(), ADR-0006, CLAVE_BD, crearAlmacenLocal(), cargar() (+7 more)
 
 ### Community 25 - "crearModeloPeriodos"
 Cohesion: 0.15
@@ -270,17 +289,21 @@ Nodes (8): crearControladorPeriodos(), guardar(), init(), ADR-0006, nxPeriodos()
 Cohesion: 0.25
 Nodes (6): FormatoExportacion, Archivo, DatosExportacion, Exportable, Exportador, ServicioExportacion
 
+### Community 27 - "Login · pruebas del servicio de acceso"
+Cohesion: 0.08
+Nodes (3): _normalizar(), ServicioAccesoTest, ServicioActivacionTest
+
 ### Community 28 - "nxApp"
 Cohesion: 0.11
 Nodes (18): nxApp(), fillPeriods(), input(), irConFiltro(), navigate(), render(), renderAudit(), renderCatalogs() (+10 more)
 
 ### Community 29 - "ServicioAcceso"
-Cohesion: 0.13
-Nodes (4): DesafioEmitido, enmascarar_correo(), ServicioAcceso, ServicioAccesoDjangoTest
+Cohesion: 0.12
+Nodes (6): DesafioEmitido, DesafioVerificacion, Meta, RepositorioDesafios, hash_codigo(), ServicioAcceso
 
 ### Community 30 - "Admin · reglas de Usuarios y Catálogos"
-Cohesion: 0.08
-Nodes (25): hoyLocal(), includes(), crearModeloCatalogos(), coincide(), guardarRegistro(), historialRelacion(), revisar(), revisarRelacion() (+17 more)
+Cohesion: 0.09
+Nodes (23): hoyLocal(), includes(), crearModeloCatalogos(), coincide(), guardarRegistro(), historialRelacion(), revisar(), revisarRelacion() (+15 more)
 
 ### Community 31 - "Admin · adaptador HTTP de cuentas"
 Cohesion: 0.15
@@ -291,16 +314,12 @@ Cohesion: 0.15
 Nodes (23): crearMotorPlan(), capFooter(), chipText(), closeDlg(), closeRowAttempt(), derived(), extra(), fieldHtml() (+15 more)
 
 ### Community 33 - "RepositorioDesafiosMemoria"
-Cohesion: 0.15
-Nodes (3): RepositorioDesafiosMemoria, Codigos, Reloj
-
-### Community 34 - "date"
-Cohesion: 0.14
-Nodes (3): ActualizarTest, CrearConRolTest, _usuario()
+Cohesion: 0.12
+Nodes (4): RepositorioDesafiosMemoria, Codigos, Reloj, ServicioAccesoDjangoTest
 
 ### Community 35 - ".detalle"
-Cohesion: 0.08
-Nodes (7): Asignacion, _con_fines(), Detalle, FichaListada, _historial_de_estados(), Movimiento, HistorialTest
+Cohesion: 0.07
+Nodes (9): Asignacion, _con_fines(), Detalle, _estado(), FichaListada, _historial_de_estados(), Movimiento, OpcionesUsuario (+1 more)
 
 ### Community 36 - "RegistroActividad"
 Cohesion: 0.12
@@ -314,25 +333,25 @@ Nodes (32): CampoCurso, SeccionDocencia, bloquesDocencia(), cursoNuevo(), altern
 Cohesion: 0.13
 Nodes (9): { execFileSync }, fs, htmlPath, nFk, pages, path, pdf, schema (+1 more)
 
-### Community 39 - "django_db"
-Cohesion: 0.05
-Nodes (18): Migration, nuevo_id(), uuid7(), ConVigencia, Meta, Migration, Migration, Migration (+10 more)
+### Community 39 - "Identidad · cuenta demo"
+Cohesion: 0.12
+Nodes (6): Migration, Migration, Migration, Migration, Migration, Migration
 
-### Community 40 - "test_api_usuarios.py"
-Cohesion: 0.11
-Nodes (3): PeriodosApiTest, AsignacionRol, Meta
+### Community 40 - "Identidad · modelos"
+Cohesion: 0.07
+Nodes (9): NoEncontrado, ReglaNegocio, Migration, Migration, Migration, AsignacionRol, Meta, Rol (+1 more)
 
 ### Community 41 - "Admin · Solicitudes (diálogos)"
-Cohesion: 0.11
-Nodes (22): crearControladorSolicitudes(), elegir(), render(), ADR-0006, ADR-0006, nxSolicitudes(), crearVistaSolicitudes(), pintarDetalle() (+14 more)
+Cohesion: 0.10
+Nodes (18): crearControladorSolicitudes(), elegir(), render(), ADR-0006, ADR-0006, nxSolicitudes(), crearModeloSolicitudes(), ejecutarGestion() (+10 more)
 
 ### Community 42 - "CI del sistema Node"
 Cohesion: 0.18
 Nodes (10): runs-on, steps, jobs, domain, name, on, run, uses (+2 more)
 
-### Community 43 - "utilidades.js"
-Cohesion: 0.18
-Nodes (15): idOf(), crearRepositorio(), ADR-0006, aplicarMigraciones(), ADR-0006, normalizeLegacyRelations(), v41Initialize(), crearModeloSolicitudes() (+7 more)
+### Community 43 - "Docentes · categorías"
+Cohesion: 0.07
+Nodes (7): Adscripcion, Meta, CategoriaDocente, Meta, RepositorioDocentes, TablasChenTest, Ficha
 
 ### Community 44 - "Reportes · motor de Vicerrectoría (front)"
 Cohesion: 0.08
@@ -344,11 +363,11 @@ Nodes (8): InformeHttpRepository, copia(), fallo(), InformeMemoriaRepository, Re
 
 ### Community 46 - "Login · pantallas de acceso (front)"
 Cohesion: 0.06
-Nodes (23): ErrorAcceso, COMUNES, ReglaContrasena, REGLAS_CONTRASENA, reglasQueFaltan(), AccesoPage, ActivarPage, CampoCodigo (+15 more)
+Nodes (22): ErrorAcceso, COMUNES, ReglaContrasena, REGLAS_CONTRASENA, reglasQueFaltan(), NOMBRE_ROL, AccesoPage, ActivarPage (+14 more)
 
 ### Community 47 - "Login · reglas del código (dominio_acceso)"
 Cohesion: 0.07
-Nodes (19): ConflictoVersion, ErrorDominio, SinPermiso, redactar_codigo(), redactar_invitacion(), CodigoExpirado, CodigoIncorrecto, ContrasenaInvalida (+11 more)
+Nodes (19): ConflictoVersion, ErrorDominio, SinPermiso, atomico(), redactar_codigo(), redactar_invitacion(), CodigoExpirado, CodigoIncorrecto (+11 more)
 
 ### Community 48 - "Versión Node · archivos"
 Cohesion: 0.18
@@ -363,24 +382,28 @@ Cohesion: 0.15
 Nodes (4): reiniciar_cuenta_demo_si_toca(), ReiniciarCuentaDemoMiddleware, ReinicioCuentaDemoTest, SembrarDemoFichaTest
 
 ### Community 51 - "Informe · contrato del repositorio"
-Cohesion: 0.08
-Nodes (29): informe(), informe(), borrador(), AlmacenInforme, armarInforme(), Contenido, Curso, Datos (+21 more)
+Cohesion: 0.09
+Nodes (27): informe(), informe(), borrador(), AlmacenInforme, armarInforme(), Curso, Datos, datosIniciales() (+19 more)
 
 ### Community 53 - "Informe"
-Cohesion: 0.09
-Nodes (6): ObservacionesLaterales, InformeRepository, ClaveSeccion, Informe, Observacion, RevisionPage
+Cohesion: 0.11
+Nodes (3): InformeRepository, Informe, VistaPreviaPage
 
 ### Community 54 - "sigd.js"
 Cohesion: 0.23
 Nodes (10): isActive(), MOD, nav(), navItems(), NAVS, open(), out(), render() (+2 more)
 
 ### Community 64 - "Bitácora · repositorio y eventos"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (9): EventoAuditoria, Meta, RepositorioBitacora, RepositorioBitacoraDjango, RepositorioBitacoraMemoria, BitacoraDjangoTest, BitacoraMemoriaTest, _Casos (+1 more)
 
 ### Community 65 - "Reportes · simulación y modelo del tablero (front)"
-Cohesion: 0.06
-Nodes (35): ACTIVIDADES, datosDesdePadron(), estadoPara(), generador(), periodosParaComparar(), SEMESTRES, simularDocente(), ana (+27 more)
+Cohesion: 0.17
+Nodes (16): ACTIVIDADES, datosDesdePadron(), estadoPara(), generador(), periodosParaComparar(), SEMESTRES, simularDocente(), ana (+8 more)
+
+### Community 104 - "Identidad · reglas de alta y edición de usuarios"
+Cohesion: 0.05
+Nodes (9): id_de(), revisar(), _vigente_o_actual(), Edicion, PerfilSesion, pedido(), valor(), EditarUsuarioTest (+1 more)
 
 ### Community 105 - "steps"
 Cohesion: 0.33
@@ -388,19 +411,23 @@ Nodes (9): steps, steps, steps, name, run, uses, with, node-version (+1 more)
 
 ### Community 109 - "Reportes · padrón: servicio y repositorios"
 Cohesion: 0.08
-Nodes (11): crear_servicio_usuarios(), CampusOferta, DocentePadron, RepositorioPadron, RepositorioPadronDjango, RepositorioPadronMemoria, crear_servicio_reportes(), Padron (+3 more)
+Nodes (17): Alcance, EstadoCaptura, EstadoDocumento, EstadoRegistro, EstadoSeccion, EstadoUsuario, Modulo, TipoDocumento (+9 more)
 
 ### Community 156 - "Identidad · servicio de usuarios y modelo Usuario"
-Cohesion: 0.05
-Nodes (17): ReglaNegocio, RepositorioEstructuraMemoria, Rol, Meta, Usuario, Meta, _error_de_duplicado(), RepositorioUsuariosMemoria (+9 more)
+Cohesion: 0.08
+Nodes (11): Usuario, Meta, _error_de_duplicado(), RepositorioUsuariosMemoria, ServicioUsuarios, ficha_de_prueba(), FichaDePrueba, _cuenta() (+3 more)
 
 ### Community 162 - "Informe · panel del docente"
-Cohesion: 0.15
-Nodes (9): PanelDelDocente, leerErrorInforme(), mensajeDeError(), accionesFila(), AccionFila, alertasDocente(), informeActivo(), PanelDocente (+1 more)
+Cohesion: 0.17
+Nodes (7): PanelDelDocente, accionesFila(), AccionFila, alertasDocente(), informeActivo(), PanelDocente, ResumenInforme
 
 ### Community 163 - "Herramientas · diagrama E-R (generate-er.cjs)"
 Cohesion: 0.20
 Nodes (8): by, fs, groups, {instance}, out, path, root, schema
+
+### Community 164 - "Identidad · rutas de la API"
+Cohesion: 0.15
+Nodes (7): DesafioIdSerializer, AccesoView, ActivarView, DemasiadasSolicitudes, ReenviarCodigoView, RestablecerView, VistaAccesoPublica
 
 ### Community 165 - "Identidad · pruebas de la API de alta de usuarios"
 Cohesion: 0.07
@@ -410,9 +437,9 @@ Nodes (5): _alta(), AltaUsuarioApiTest, EditarUsuarioApiTest, FichaApiTest, List
 Cohesion: 0.25
 Nodes (8): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, env, image, options, ports, postgres
 
-### Community 167 - "sesion.service.ts"
-Cohesion: 0.15
-Nodes (11): routes, ElementoNav, ModuloId, ModuloSigd, MODULOS, RESPONSABLE_PENDIENTE, invitadoGuard(), moduloGuard() (+3 more)
+### Community 167 - "Reportes · montaje en el SIGD"
+Cohesion: 0.13
+Nodes (10): App, appConfig, routes, proveerRepositorio(), VicerrectoriaHttpRepository, VicerrectoriaMemoriaRepository, VicerrectoriaRepository, PANTALLAS (+2 more)
 
 ### Community 168 - "backend"
 Cohesion: 0.33
@@ -422,29 +449,25 @@ Nodes (6): env, runs-on, services, DJANGO_SETTINGS_MODULE, POSTGRES_HOST, backen
 Cohesion: 0.11
 Nodes (3): NxApi, NX, vistaAdmin
 
+### Community 170 - "Reportes · pruebas del servicio del padrón"
+Cohesion: 0.15
+Nodes (3): RepositorioPadronMemoria, _docente(), ServicioReportesTest
+
 ### Community 172 - "crear_servicio_acceso"
 Cohesion: 0.18
-Nodes (5): DatosInvalidos, _desafio(), _servicio_sesion(), _validar(), crear_servicio_acceso()
+Nodes (6): ActivacionView, DatosInvalidos, _desafio(), RecuperacionView, _validar(), crear_servicio_acceso()
 
 ### Community 173 - "Informe · catálogos en memoria"
-Cohesion: 0.13
-Nodes (15): ACTIVIDADES, C, campo(), CATALOGO_MEMORIA, COMISION, COMITE, DESC, EJE (+7 more)
+Cohesion: 0.11
+Nodes (21): ACTIVIDADES, C, campo(), CATALOGO_MEMORIA, COMISION, COMITE, DESC, EJE (+13 more)
 
 ### Community 175 - "Identidad · armado del servicio de usuarios"
 Cohesion: 0.13
-Nodes (5): cuenta(), detalle(), UsuarioSerializer, UsuarioDetalleView, UsuariosView
+Nodes (6): cuenta(), detalle(), UsuarioSerializer, UsuarioDetalleView, UsuariosView, crear_servicio_usuarios()
 
-### Community 176 - "Identidad · repositorio Django de usuarios"
-Cohesion: 0.12
-Nodes (3): RepositorioUsuariosDjango, BusquedasTest, JefaturaPorCarreraTest
-
-### Community 177 - "@angular/core"
-Cohesion: 0.13
-Nodes (8): PanelDeJefatura, ResumenRevision, PanelPage, RevisionListaPage, Marca, EncabezadoPagina, PaginaPendiente, @angular/core
-
-### Community 180 - "RepositorioDocentesDjango"
-Cohesion: 0.10
-Nodes (3): _orden_categorias(), RepositorioDocentesDjango, RepositorioDocentesMemoria
+### Community 177 - "Dependencias (package.json)"
+Cohesion: 0.14
+Nodes (14): dependencies, @angular/common@^22.3.0, @angular/compiler@^22.3.0, @angular/core@^22.3.0, @angular/forms@^22.3.0, @angular/platform-browser@^22.3.0, @angular/router@^22.3.0, rxjs@~7.8.0 (+6 more)
 
 ### Community 181 - "Front · repositorio de sesión"
 Cohesion: 0.09
@@ -452,7 +475,7 @@ Nodes (8): CredencialesAcceso, Desafio, Perfil, DesafioDemo, fallo(), SesionHttp
 
 ### Community 182 - "Estructura · campus y carreras"
 Cohesion: 0.11
-Nodes (3): Opciones, RepositorioEstructuraDjango, OpcionesUsuario
+Nodes (3): Opciones, RepositorioEstructura, RepositorioEstructuraMemoria
 
 ### Community 183 - "Admin · pruebas de Usuarios en el SIGD"
 Cohesion: 0.14
@@ -470,27 +493,35 @@ Nodes (15): FUENTE_CUENTAS, esc(), esFechaValida(), fechaDMA(), fechaLegible(), 
 Cohesion: 0.18
 Nodes (16): badRev(), createPlan(), flush(), go(), logout(), navGo(), paintSave(), persist() (+8 more)
 
+### Community 189 - "Identidad · alta de usuarios"
+Cohesion: 0.09
+Nodes (4): RepositorioUsuarios, Vigente, _nombre(), _revisar_correo()
+
+### Community 192 - "Admin · diálogos de Solicitudes"
+Cohesion: 0.32
+Nodes (12): crearVistaDialogosSolicitudes(), openRequest(), openRequestDetail(), v39AvailableTypes(), v39BindTarget(), v39ShowCurrent(), v39TargetFields(), v39UpdateField() (+4 more)
+
 ### Community 196 - "renderDlg"
 Cohesion: 0.20
 Nodes (15): canView(), decidable(), decide(), fail(), openDlg(), openRowDlg(), recordVisit(), renderDlg() (+7 more)
 
 ### Community 197 - "sesion.repository.ts"
-Cohesion: 0.13
-Nodes (13): App, appConfig, API, ErrorApi, erroresInterceptor(), esRutaDelAcceso(), RUTAS_DEL_ACCESO, CODIGO_DEMO (+5 more)
+Cohesion: 0.16
+Nodes (11): API, ErrorApi, erroresInterceptor(), esRutaDelAcceso(), RUTAS_DEL_ACCESO, CODIGO_DEMO, DEMO, enmascararCorreo() (+3 more)
 
 ### Community 199 - "capturas.spec.mjs"
 Cohesion: 0.33
 Nodes (3): entrar(), PANTALLAS, VISTAS
 
-### Community 201 - "modulo-plan.ts"
-Cohesion: 0.22
-Nodes (6): ModuloPlan, PANTALLA_A_RUTA, RUTA_A_PANTALLA, usuarioDelPlan(), ICONOS, PTCSS
+### Community 201 - "Front · dependencias de Angular"
+Cohesion: 0.13
+Nodes (13): invitadoGuard(), moduloGuard(), sesionGuard(), desafioGuard(), ADR-0006, Window, ModuloPlan, PANTALLA_A_RUTA (+5 more)
 
 ### Community 202 - "Reportes · API del padrón y permiso de módulo"
-Cohesion: 0.10
-Nodes (7): manejador_errores(), acceso_a_modulo(), has_permission(), PerfilSesion, ServicioSesion, padron(), PadronView
+Cohesion: 0.11
+Nodes (8): manejador_errores(), PeriodoSerializer, Meta, PeriodosView, PeriodoVigenteView, servicio(), padron(), PadronView
 
-### Community 204 - "crearControladorUsuarios"
+### Community 204 - "Admin · controlador de Usuarios"
 Cohesion: 0.26
 Nodes (12): crearControladorUsuarios(), abrir(), alMostrar(), dibujarPermisos(), guardar(), guardarEnSigd(), importar(), init() (+4 more)
 
@@ -502,40 +533,60 @@ Nodes (3): ANCHOS, entrar(), VISTAS
 Cohesion: 0.33
 Nodes (10): makePdf(), hex(), hs(), need(), page(), rect(), tab(), text() (+2 more)
 
-### Community 210 - "enums.py"
-Cohesion: 0.22
-Nodes (7): Alcance, EstadoCaptura, EstadoDocumento, EstadoSeccion, EstadoUsuario, Modulo, TipoDocumento
-
-### Community 211 - "revisar"
-Cohesion: 0.25
-Nodes (5): id_de(), revisar(), _vigente_o_actual(), pedido(), valor()
+### Community 211 - "Identidad · repositorio Django de usuarios"
+Cohesion: 0.24
+Nodes (5): _servicio_sesion(), acceso_a_modulo(), has_permission(), RepositorioUsuariosDjango, ServicioSesion
 
 ### Community 213 - "P"
 Cohesion: 0.39
 Nodes (8): b(), L(), P(), saveHtml(), tile(), vCatalog(), vHome(), vSummary()
 
+### Community 214 - "Reportes · datos de simulación"
+Cohesion: 0.20
+Nodes (9): BASE_DOCENTES, CAMPUS_PROTOTIPO, datosPrototipo(), DISTINCIONES, EVAL_CARRERA_PROTOTIPO, EXTRA_DOC, PERIODOS_PROTOTIPO, montar() (+1 more)
+
+### Community 215 - "Reportes · motor de Vicerrectoría (clase)"
+Cohesion: 0.18
+Nodes (3): ModuloVicerrectoria, rolDelTablero(), MotorVicerrectoria
+
+### Community 216 - "Admin · diálogos de Usuarios"
+Cohesion: 0.27
+Nodes (8): crearVistaDialogosUsuarios(), abrirAlta(), abrirUsuario(), historiales(), selectInstitutionalArea(), v36Assignments(), v41TeachingOptions(), v41UpdateTeaching()
+
 ### Community 218 - "basePlan"
 Cohesion: 0.70
 Nodes (5): allDone(), basePlan(), hist(), other(), seed()
 
+### Community 223 - "Reportes · archivo del motor (front)"
+Cohesion: 0.39
+Nodes (4): ESTILOS, ICONOS, BODY, HD
+
+### Community 224 - "Identidad · opciones del formulario de usuarios"
+Cohesion: 0.29
+Nodes (3): opciones(), _ref(), OpcionesUsuariosView
+
+### Community 226 - "Scripts (package.json)"
+Cohesion: 0.29
+Nodes (7): scripts, build, ng, start, start:demo, test, watch
+
 ## Knowledge Gaps
 - **32 isolated node(s):** `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006`, `ADR-0006` (+27 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 1128 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **133 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **138 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `NxApi` connect `Admin · montaje en el SIGD (host.js)` to `Front · servicio de sesión`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `NxApi` connect `Admin · montaje en el SIGD (host.js)` to `Front · dependencias de Angular`?**
+  _High betweenness centrality (0.074) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `crearMotorPlan()` (e.g. with `logout()` and `mount()`) actually correct?**
   _`crearMotorPlan()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ADR-0006`, `ADR-0006`, `ADR-0006` to the rest of the system?**
   _32 weakly-connected nodes found - possible missing edges._
 - **Should `identidad/api/views.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06666666666666667 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
 - **Why does `NX` connect `Admin · montaje en el SIGD (host.js)` to `nxApp`, `sigd.js`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+  _High betweenness centrality (0.074) - this node is a cross-community bridge._
 - **Are the 6 inferred relationships involving `Usuario` (e.g. with `PeriodosApiTest` and `reiniciar_cuenta_demo_si_toca()`) actually correct?**
   _`Usuario` has 6 INFERRED edges - model-reasoned connections that need verification._
 - **Should `bitacora/index.js` be split into smaller, more focused modules?**
