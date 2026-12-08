@@ -2,6 +2,27 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-08 · Correos: vuelve el ícono del sobre en lugar del escudo
+
+Rama `login/correos-icono-sobre`. Por decisión del equipo, el encabezado de los correos vuelve a mostrar el **ícono del
+sobre (✉)** en un cuadro azul claro, como antes de la propuesta D. El resto del diseño de Material 3 se queda igual:
+tarjeta, pasos numerados, código en 6 casillas y nota al pie.
+
+- El correo ya no lleva imágenes adjuntas: el sobre es un carácter con estilos en línea, así que se ve en Gmail sin
+  «mostrar imágenes».
+- Se quitó el adjunto del escudo (`CorreoSigd`) y la imagen `correo_recursos/escudo-unistmo.png`. `enviar_correo`
+  usa directamente `EmailMultiAlternatives`.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/templates/identidad/correo_base.html` | El encabezado muestra el sobre en lugar del escudo |
+| `backend/apps/identidad/correo.py` | Sin `CorreoSigd`, `ESCUDO` ni `CID_ESCUDO` |
+| `backend/apps/identidad/correo_recursos/escudo-unistmo.png` | **Borrado** (queda en el historial de git) |
+| `backend/apps/identidad/tests/test_correos.py` | La prueba del escudo ahora revisa el sobre y que no haya imágenes adjuntas |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(268 pruebas en verde). A mano: dar de alta una cuenta o pedir un código y ver el correo en Mailpit (http://localhost:8025).
+
 ## 2026-12-07 · PROBAR.md: qué módulos ve cada cuenta demo
 
 Rama `docs/probar-modulos`. La tabla de cuentas de `docs/PROBAR.md` estaba desactualizada:

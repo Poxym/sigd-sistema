@@ -7,8 +7,8 @@
     <meta name="supported-color-schemes" content="light" />
     <title>{{ titulo }}</title>
   </head>
-  {# Propuesta D (Material 3): tarjeta tonal con el escudo de la Universidad del Istmo. Tablas y estilos en línea #}
-  {# para Gmail y Outlook. El escudo llega dentro del correo (cid:), ver correo.py. #}
+  {# Propuesta D (Material 3): tarjeta tonal con el ícono del sobre (desde el 2026-12-08, en lugar del escudo). #}
+  {# Tablas y estilos en línea para Gmail y Outlook; sin imágenes. #}
   <body style="margin:0;padding:0;background-color:#E9EFF2;font-family:Inter,Roboto,Arial,Helvetica,sans-serif;color:#22313B;-webkit-font-smoothing:antialiased;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{% block preencabezado %}{% endblock %}</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#E9EFF2;">
@@ -18,7 +18,7 @@
             <tr>
               <td style="padding:28px 32px 0;">
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
-                  <td width="48" valign="middle" style="width:48px;"><img src="cid:{{ cid_escudo }}" width="48" height="48" alt="Universidad del Istmo" style="display:block;width:48px;height:48px;border:0;outline:none;" /></td>
+                  <td width="48" height="48" align="center" valign="middle" style="width:48px;height:48px;border-radius:14px;background-color:#E8F1F8;color:#285C76;font-size:26px;line-height:48px;font-weight:700;">✉</td>
                   <td width="14" style="width:14px;font-size:0;">&nbsp;</td>
                   <td valign="middle" style="border-left:1px solid #E0E7EA;padding-left:14px;">
                     <div style="font-size:20px;line-height:24px;font-weight:700;letter-spacing:1px;color:#183E56;">SIGD</div>
