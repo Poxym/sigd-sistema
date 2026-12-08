@@ -39,10 +39,11 @@ class AltaUsuarioSerializer(serializers.Serializer):
     ServicioUsuarios: una sola fuente de reglas."""
 
     numero_empleado = serializers.CharField(max_length=20)
-    nombres = serializers.CharField(max_length=120)
+    # Vacío llega al servicio, que responde con su mensaje («Escribe el nombre…»), no con «Revisa los datos enviados».
+    nombres = serializers.CharField(max_length=120, allow_blank=True)
     primer_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     segundo_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
-    correo = serializers.EmailField(max_length=254)
+    correo = serializers.CharField(max_length=254, allow_blank=True)  # el formato lo revisa el servicio
     rol = serializers.CharField(max_length=40)
     # Ficha institucional (ids). Campus vacío = Institucional; carrera y categoría solo para roles académicos.
     campus = serializers.CharField(max_length=36, required=False, allow_null=True, allow_blank=True, default=None)
@@ -55,10 +56,10 @@ class EdicionUsuarioSerializer(serializers.Serializer):
     ``activo: false`` da de baja la cuenta y ``true`` la reactiva. Las reglas las revisa ServicioUsuarios."""
 
     numero_empleado = serializers.CharField(max_length=20, required=False)
-    nombres = serializers.CharField(max_length=120, required=False)
+    nombres = serializers.CharField(max_length=120, required=False, allow_blank=True)
     primer_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True)
     segundo_apellido = serializers.CharField(max_length=120, required=False, allow_blank=True)
-    correo = serializers.EmailField(max_length=254, required=False)
+    correo = serializers.CharField(max_length=254, required=False, allow_blank=True)
     rol = serializers.CharField(max_length=40, required=False)
     activo = serializers.BooleanField(required=False)
     # Ficha institucional: si no se envía, se conserva; ``campus: null`` = Institucional.

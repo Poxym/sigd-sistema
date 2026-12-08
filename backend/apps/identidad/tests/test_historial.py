@@ -42,7 +42,7 @@ class HistorialTest(SimpleTestCase):
     # ------------------------------------------------------------ lista
 
     def test_estado_de_las_tres_formas(self):
-        rect = self.s.dar_de_alta(numero_empleado="100", nombres="R", correo="r@unistmo.example", rol="RECTORIA",
+        rect = self.s.dar_de_alta(numero_empleado="100", nombres="R", primer_apellido="Ruiz", correo="r@unistmo.example", rol="RECTORIA",
                                   actor=self.carlos)
         rect.set_password("Unistmo#2026")  # ya activó su cuenta: solo así se le puede dar de baja
         self.s.editar(rect.id, activo=False, motivo="Fin de periodo", actor=self.carlos)
@@ -79,7 +79,7 @@ class HistorialTest(SimpleTestCase):
         ])
 
     def test_rol_institucional_en_el_historial(self):
-        rect = self.s.dar_de_alta(numero_empleado="100", nombres="R", correo="r@unistmo.example", rol="RECTORIA",
+        rect = self.s.dar_de_alta(numero_empleado="100", nombres="R", primer_apellido="Ruiz", correo="r@unistmo.example", rol="RECTORIA",
                                   actor=self.carlos)
         [m] = self.s.detalle(rect.id).historial["roles"]
         self.assertEqual((m.nombre, m.motivo), ("Rectoría · Institucional", "Alta inicial"))

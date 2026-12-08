@@ -177,7 +177,16 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   ]);
   expect(await textos(page, '#modalContent [name="role"] option')).toEqual(['Docente', 'Jefe de carrera', 'Rectoría', 'Vicerrectoría',
     'Secretaría de Rectoría', 'Secretaría de Vicerrectoría', 'Representante de distinciones', 'Administrador general']);
+  // Primer apellido obligatorio (asterisco); el segundo, no.
+  expect(await textos(page, '#modalContent label.required')).toEqual([
+    'Número de empleado', 'Nombres', 'Primer apellido', 'Correo institucional', 'Rol institucional',
+    'Campus / adscripción', 'Categoría docente', 'Carrera de adscripción',
+  ]);
+  // Docente y Jefe de carrera necesitan campus: la lista empieza en «Seleccionar campus», no en Institucional.
+  expect(await textos(page, '#modalContent [name="campusId"] option')).toEqual(['Seleccionar campus', 'Ixtepec', 'Juchitán', 'Tehuantepec']);
+  await page.locator('#modalContent [name="role"]').selectOption('Rectoría');
   expect(await textos(page, '#modalContent [name="campusId"] option')).toEqual(['Institucional (servicios centrales)', 'Ixtepec', 'Juchitán', 'Tehuantepec']);
+  await page.locator('#modalContent [name="role"]').selectOption('Docente');
   expect(await page.locator('#modalContent [name="area"], #modalContent [name="status"], #modalContent [name="name"], #modalContent [name="movementReason"]').count()).toBe(0);
 
   const llenar = async (datos) => { for (const [campo, valor] of Object.entries(datos)) await page.locator(`#modalContent [name="${campo}"]`).fill(valor); };
@@ -189,6 +198,22 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   expect(await avisos(page)).toEqual(['El número de empleado debe contener solo dígitos']);
   expect(api.posts).toEqual([]);
   await sinAvisos(page);
+
+  // Nombre, apellidos y correo: mismas reglas que Django, en el mismo orden.
+  for (const [datos, aviso] of [
+    [{ num: '302', nombres: '   ' }, 'Escribe el nombre o los nombres'],
+    [{ nombres: 'Elena2' }, 'El nombre y los apellidos solo pueden llevar letras, espacios, guiones y apóstrofos'],
+    [{ nombres: 'Elena', primerApellido: ' ' }, 'Escribe el primer apellido'],
+    [{ primerApellido: 'Martínez', segundoApellido: 'R2' }, 'El nombre y los apellidos solo pueden llevar letras, espacios, guiones y apóstrofos'],
+    [{ segundoApellido: '', mail: 'elena@unistmo' }, 'Escribe un correo válido, por ejemplo nombre@unistmo.edu.mx'],
+  ]) {
+    await llenar(datos);
+    await enviar();
+    expect(await avisos(page)).toEqual([aviso]);
+    await sinAvisos(page);
+  }
+  expect(api.posts).toEqual([]);
+  await llenar({ mail: 'elena.martinez@unistmo.example' });
 
   // Docente sin campus: aviso local, sin llegar al servidor.
   await llenar({ num: '302' });
@@ -204,7 +229,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   // El servidor rechaza (422): se muestra su mensaje y el diálogo sigue abierto.
   api.respuestaPost = { status: 422, json: { codigo: 'regla_negocio', mensaje: 'El correo institucional ya está registrado.', detalle: { campo: 'correo' } } };
   await enviar();
-  expect(await avisos(page)).toEqual(['El correo institucional ya está registrado.']);
+  await expect.poll(() => avisos(page)).toEqual(['El correo institucional ya está registrado.']);
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
   await sinAvisos(page);
 
@@ -229,7 +254,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
   await elegir('role', 'Rectoría');
   api.respuestaPost = { status: 201, json: { ...ELENA, invitacion_enviada: false } };
   await enviar();
-  expect(await avisos(page)).toEqual(['Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».']);
+  await expect.poll(() => avisos(page)).toEqual(['Usuario guardado, pero no se pudo enviar el correo de aviso. Pide a la persona que entre a «Activar mi cuenta».']);
   await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
 
   expect(errores, 'errores de consola').toEqual([]);
@@ -340,7 +365,7 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
   await lapiz('uuid-118');
   api.respuestaPatch = { status: 422, json: { codigo: 'regla_negocio', mensaje: 'El correo institucional ya está registrado.', detalle: { campo: 'correo' } } };
   await enviar();
-  expect(await avisos(page)).toEqual(['El correo institucional ya está registrado.']);
+  await expect.poll(() => avisos(page)).toEqual(['El correo institucional ya está registrado.']);
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
   await page.locator('#cancelModal').click();
   await sinAvisos(page);
@@ -391,7 +416,7 @@ test('usuarios en modo SIGD: campos que aparecen, carreras por campus, movimient
     'Ingeniería en Desarrollo de Software y Sistemas Inteligentes']);
 
   // Carrera de otro campus forzada en el selector: aviso local, sin POST.
-  for (const [campo, v] of Object.entries({ num: '310', nombres: 'Mara', mail: 'mara@unistmo.example' })) await page.locator(`#modalContent [name="${campo}"]`).fill(v);
+  for (const [campo, v] of Object.entries({ num: '310', nombres: 'Mara', primerApellido: 'Luna', mail: 'mara@unistmo.example' })) await page.locator(`#modalContent [name="${campo}"]`).fill(v);
   await elegir('categoryId', 'g-aa');
   await page.locator('#modalContent [name="careerId"]').evaluate((sel) => { sel.add(new Option('Ingeniería Industrial', 'k-ind')); sel.value = 'k-ind'; });
   await enviar();
@@ -450,10 +475,10 @@ test('usuarios en modo SIGD: una cuenta sin activar muestra su estado y no ofrec
   await entrarAUsuarios(page);
   await page.locator('#userRows [data-user="uuid-301"]').click();
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
-  // En lugar del selector Activo/Inactivo: «Sin activar», sin poder cambiarlo, y el porqué.
+  // En lugar del selector Activo/Inactivo: «Sin activar» como etiqueta (no una caja de texto) y el porqué.
   await expect(page.locator('#modalContent select[name="status"]')).toHaveCount(0);
-  await expect(page.locator('#m_statusInfo')).toHaveValue('Sin activar');
-  await expect(page.locator('#m_statusInfo')).toBeDisabled();
+  await expect(page.locator('#modalContent input:not([type="hidden"])[id*="status"]')).toHaveCount(0);
+  expect(await textos(page, '#v42Estado .status')).toEqual(['Sin activar']);
   expect(await textos(page, '#modalContent #v42EstadoNota')).toEqual(['Pasará a «Activo» cuando la persona active su cuenta.']);
   // Guardar otros cambios no toca su estado.
   await page.locator('#modalContent [name="nombres"]').fill('Diana Isabel Cruz');

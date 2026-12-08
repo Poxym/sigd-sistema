@@ -253,6 +253,23 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
    return null;
   }
 
+  // Nombre y apellidos con las mismas reglas que Django: nombre y primer apellido obligatorios (una cuenta antigua sin
+  // primer apellido, como «Vicerrectoría», se acepta como estaba), y solo letras, espacios, guiones y apóstrofos.
+  const NOMBRE_VALIDO = /^\p{L}+(?:[ '’-]\p{L}+)*$/u;
+  const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const MSJ_NOMBRE_INVALIDO = 'El nombre y los apellidos solo pueden llevar letras, espacios, guiones y apóstrofos';
+  const MSJ_CORREO_INVALIDO = 'Escribe un correo válido, por ejemplo nombre@unistmo.edu.mx';
+  function revisarPersona(f, antes) {
+   const limpio = (v) => String(v || '').trim().replace(/\s+/g, ' ');
+   const nombres = limpio(f.nombres), primer = limpio(f.primerApellido), segundo = limpio(f.segundoApellido);
+   if (!nombres) return 'Escribe el nombre o los nombres';
+   if (!NOMBRE_VALIDO.test(nombres)) return MSJ_NOMBRE_INVALIDO;
+   if (!primer) { if (!antes || limpio(antes.primerApellido)) return 'Escribe el primer apellido'; }
+   else if (!NOMBRE_VALIDO.test(primer)) return MSJ_NOMBRE_INVALIDO;
+   if (segundo && !NOMBRE_VALIDO.test(segundo)) return MSJ_NOMBRE_INVALIDO;
+   return null;
+  }
+
   // Revisión del alta antes de enviarla, con las cuentas ya cargadas, en el orden del contrato (número → correo →
   // rol → campus → carrera → categoría → administración única) y con los textos de siempre. Avisa sin esperar al
   // servidor, pero quien decide es él.
@@ -260,7 +277,9 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
    const users=cuentas(), n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
    if(!/^\d+$/.test(n))return 'El número de empleado debe contener solo dígitos';
    if(users.some(u=>String(u.num).trim()===n))return 'El número de empleado ya está asignado';
+   const persona=revisarPersona(f,null);if(persona)return persona;
    if(!mail)return 'El correo institucional es obligatorio';
+   if(!CORREO_VALIDO.test(mail))return MSJ_CORREO_INVALIDO;
    if(users.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
    if(!ROLES_DEL_ALTA.includes(f.role))return 'Selecciona un rol institucional válido';
    const ficha=revisarFicha(f,null);if(ficha)return ficha;
@@ -279,7 +298,9 @@ export function crearModeloUsuarios(repo, { includes, hoyLocal, labelRoles, capa
    const n=String(f.num||'').trim(), mail=String(f.mail||'').trim().toLowerCase();
    if(!/^\d+$/.test(n))return 'El número de empleado debe contener solo dígitos';
    if(otras.some(u=>String(u.num).trim()===n))return 'El número de empleado ya está asignado';
+   const persona=revisarPersona(f,antes);if(persona)return persona;
    if(!mail)return 'El correo institucional es obligatorio';
+   if(!CORREO_VALIDO.test(mail))return MSJ_CORREO_INVALIDO;
    if(otras.some(u=>String(u.mail).trim().toLowerCase()===mail))return 'El correo institucional ya está registrado';
    if(!ROLES_DEL_ALTA.includes(f.role)&&f.role!==antes?.role)return 'Selecciona un rol institucional válido';
    const academico=v41AcademicRole(f.role), igual=(a,b)=>(a||'')===(b||'');

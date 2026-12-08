@@ -2,6 +2,37 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · Usuarios: alta y edición revisadas (apellido obligatorio, nombres y correo, «Sin activar»)
+
+Rama `administracion/alta-revisada`. Al dar de alta una cuenta había campos sin asterisco que sí importan y datos que
+se aceptaban aunque estuvieran mal. Ahora el navegador y Django revisan lo mismo, en el mismo orden:
+
+- **Primer apellido obligatorio** (con asterisco). El segundo sigue siendo opcional. Las cuentas antiguas que no tenían
+  apellido (p. ej. «Vicerrectoría») se pueden seguir editando sin pedírselo.
+- **Nombre y apellidos solo con letras** (acentos y ñ incluidos), espacios, guiones y apóstrofos. Ya no se acepta un
+  nombre de puros espacios ni con números; los espacios de más se quitan al guardar.
+- **Correo con formato válido**, con un mensaje claro: «Escribe un correo válido, por ejemplo nombre@unistmo.edu.mx».
+- **Campus para Docente y Jefe de carrera.** La lista empieza en «Seleccionar campus» en lugar de «Institucional», que
+  no aplica a esos roles. Con los demás roles sigue diciendo «Institucional (servicios centrales)».
+- **«Sin activar» ya no parece un campo.** En «Editar usuario», el estado de una cuenta sin activar se ve como etiqueta
+  (igual que en la lista), no como un cuadro de texto que se pudiera borrar.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/servicios.py`, `dominio_usuarios.py` | Reglas de nombres, apellidos y correo en el alta y la edición, con sus mensajes |
+| `backend/apps/identidad/api/serializers.py` | Nombre y correo vacíos o mal escritos llegan al servicio para responder con el mensaje claro (422) |
+| `backend/apps/identidad/tests/` | Pruebas de las reglas nuevas; las que daban de alta sin apellido ahora lo llevan |
+| `modulos/administracion/src/modules/admin/usuarios/modelo.js` | Las mismas revisiones antes de enviar |
+| `modulos/administracion/src/modules/admin/usuarios/vista-dialogos.js` | Asterisco en primer apellido, «Seleccionar campus» y la etiqueta «Sin activar» |
+| `modulos/administracion/tests/usuarios-sigd.spec.mjs` | Pruebas de todo lo anterior; dos avisos que dependen del servidor ahora esperan a que aparezcan |
+| `frontend/public/modulos/administracion/administracion.js` | Recompilado con `npm run build:sigd` |
+| `docs/USUARIOS_CONTRATO.md` | Reglas y orden de revisiones actualizados |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(253 pruebas); Administración `cd modulos/administracion && npm test` (53 pruebas). En el navegador: Administración →
+Usuarios → «Nuevo usuario»: intenta guardar sin primer apellido, con «Elena2» o con «elena@unistmo»; cada caso muestra
+su aviso. Edita a Diana Cruz (sin activar): su estado aparece como etiqueta.
+
 ## 2026-12-07 · Activación: el código vence con el contador y el estado de las cuentas se ve bien
 
 Rama `login/codigo-y-estados`. Tres reglas que fallaban al probar la activación con correos reales:

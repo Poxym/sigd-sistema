@@ -10,6 +10,8 @@ from datetime import date, datetime, timedelta
 from typing import Callable, Optional
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -47,14 +49,18 @@ from .dominio_acceso import (
 from .dominio_usuarios import (
     DESCRIPCION_ALTA,
     MSJ_ADMINISTRACION_REQUERIDA,
+    MSJ_APELLIDO_REQUERIDO,
     MSJ_ADMINISTRACION_UNICA,
     MSJ_BAJA_PROPIA,
+    MSJ_CORREO_INVALIDO,
     MSJ_CORREO_REPETIDO,
     MSJ_ESTADO_SIN_ACTIVAR,
     MSJ_FECHA_ANTERIOR,
     MSJ_FECHA_FUTURA,
     MSJ_MOTIVO_ESTADO,
     MSJ_MOVIMIENTO_INCOMPLETO,
+    MSJ_NOMBRE_INVALIDO,
+    MSJ_NOMBRE_REQUERIDO,
     MSJ_NUMERO_REPETIDO,
     MSJ_NUMERO_SOLO_DIGITOS,
     MSJ_ROL_INVALIDO,
@@ -356,6 +362,30 @@ def crear_servicio_acceso() -> ServicioAcceso:
 # Solo 0-9: str.isdigit() también aceptaría «²» o dígitos de otros alfabetos.
 _SOLO_DIGITOS = re.compile(r"[0-9]+")
 
+# Nombre y apellidos: palabras de letras (con acentos y ñ) separadas por un espacio, guion o apóstrofo.
+_PALABRA = r"[^\W\d_]+"
+_NOMBRE_VALIDO = re.compile(rf"{_PALABRA}(?:[ '’-]{_PALABRA})*")
+
+
+def _nombre(valor: Optional[str], campo: str, mensaje_vacio: Optional[str]) -> str:
+    """El nombre o apellido sin espacios de más. Vacío: error si ``mensaje_vacio`` (obligatorio), si no ``""``."""
+    limpio = " ".join((valor or "").split())
+    if not limpio:
+        if mensaje_vacio:
+            raise ReglaNegocio(mensaje_vacio, campo=campo)
+        return ""
+    if not _NOMBRE_VALIDO.fullmatch(limpio):
+        raise ReglaNegocio(MSJ_NOMBRE_INVALIDO, campo=campo)
+    return limpio
+
+
+def _revisar_correo(correo: str) -> None:
+    try:
+        validate_email(correo)
+    except ValidationError:
+        raise ReglaNegocio(MSJ_CORREO_INVALIDO, campo="correo") from None
+
+
 # «No se envió»: distinto de ``None``, que en campus significa Institucional.
 SIN_CAMBIO = object()
 
@@ -413,6 +443,10 @@ class ServicioUsuarios:
             raise ReglaNegocio(MSJ_NUMERO_SOLO_DIGITOS, campo="numero_empleado")
         if self.usuarios.buscar_por_numero(numero) is not None:
             raise ReglaNegocio(MSJ_NUMERO_REPETIDO, campo="numero_empleado")
+        nombres = _nombre(nombres, "nombres", MSJ_NOMBRE_REQUERIDO)
+        primer_apellido = _nombre(primer_apellido, "primer_apellido", MSJ_APELLIDO_REQUERIDO)
+        segundo_apellido = _nombre(segundo_apellido, "segundo_apellido", None)
+        _revisar_correo(correo)
         if self.usuarios.buscar_por_correo(correo) is not None:
             raise ReglaNegocio(MSJ_CORREO_REPETIDO, campo="correo")
         rol_elegido = self.usuarios.rol_activo(codigo_rol)
@@ -425,9 +459,9 @@ class ServicioUsuarios:
 
         usuario = Usuario(
             numero_empleado=numero,
-            nombres=(nombres or "").strip(),
-            primer_apellido=(primer_apellido or "").strip(),
-            segundo_apellido=(segundo_apellido or "").strip(),
+            nombres=nombres,
+            primer_apellido=primer_apellido,
+            segundo_apellido=segundo_apellido,
             correo=correo,
             is_active=True,
         )
@@ -532,8 +566,19 @@ class ServicioUsuarios:
             if otra is not None and str(otra.pk) != str(usuario.pk):
                 raise ReglaNegocio(MSJ_NUMERO_REPETIDO, campo="numero_empleado")
 
+        # Nombre y apellidos: el primer apellido es obligatorio, salvo en una cuenta que ya no lo tenía (las cuentas
+        # institucionales antiguas, como «Vicerrectoría»): esa se puede seguir editando como estaba.
+        if nombres is not None:
+            nombres = _nombre(nombres, "nombres", MSJ_NOMBRE_REQUERIDO)
+        if primer_apellido is not None:
+            primer_apellido = _nombre(primer_apellido, "primer_apellido",
+                                      MSJ_APELLIDO_REQUERIDO if usuario.primer_apellido.strip() else None)
+        if segundo_apellido is not None:
+            segundo_apellido = _nombre(segundo_apellido, "segundo_apellido", None)
+
         nuevo_correo = usuario.correo if correo is None else _normalizar(correo)
         if correo is not None:
+            _revisar_correo(nuevo_correo)
             otra = self.usuarios.buscar_por_correo(nuevo_correo)
             if otra is not None and str(otra.pk) != str(usuario.pk):
                 raise ReglaNegocio(MSJ_CORREO_REPETIDO, campo="correo")

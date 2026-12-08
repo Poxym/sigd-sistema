@@ -9,12 +9,14 @@ from apps.docentes.models import Docente
 
 from ..dominio_usuarios import (
     MSJ_BAJA_PROPIA,
+    MSJ_APELLIDO_REQUERIDO,
     MSJ_CAMPUS_INVALIDO,
     MSJ_ESTADO_SIN_ACTIVAR,
     MSJ_FECHA_ANTERIOR,
     MSJ_FECHA_FUTURA,
     MSJ_MOTIVO_ESTADO,
     MSJ_MOVIMIENTO_INCOMPLETO,
+    MSJ_NOMBRE_INVALIDO,
 )
 from ..models import Rol, Usuario
 from ..repositorios import RepositorioUsuariosMemoria
@@ -147,6 +149,16 @@ class MovimientosTest(SimpleTestCase):
 
     def test_baja_de_la_propia_cuenta(self):
         self.assertRechaza(MSJ_BAJA_PROPIA, "activo", activo=False, motivo="x", actor=self.ana)
+
+    def test_editar_revisa_nombre_y_apellido(self):
+        self.ana.primer_apellido = "Ramírez"
+        self.assertRechaza(MSJ_NOMBRE_INVALIDO, "segundo_apellido", segundo_apellido="R2")
+        self.assertRechaza(MSJ_APELLIDO_REQUERIDO, "primer_apellido", primer_apellido="")
+
+    def test_cuenta_antigua_sin_apellido_se_puede_editar_igual(self):
+        """Las cuentas institucionales (p. ej. «Vicerrectoría») no tienen apellido: se aceptan como ya estaban."""
+        self.editar("rect", primer_apellido="", correo="rectoria@unistmo.example")
+        self.assertEqual(self.usuarios.buscar("rect").correo, "rectoria@unistmo.example")
 
     def test_cuenta_sin_activar_no_cambia_de_estado(self):
         """Sin contraseña todavía, la cuenta está «sin activar»: pasa a Activo sola, al activarla la persona."""
