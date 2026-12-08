@@ -5,9 +5,9 @@ El código de 6 dígitos (5 minutos, 3 intentos) solo se usa para **activar una 
 
 | Cuenta (correo) | Qué ve |
 |---|---|
-| `coordinacion.sigd@unistmo.example` | Los 4 módulos (la mejor para revisar el marco) |
+| `coordinacion.sigd@unistmo.example` | Administración, Plan e Informe (administración + jefatura; la mejor para revisar el cambio de módulo) |
 | `administracion@unistmo.example` | Solo Administración (Carlos Mendoza): las seis pantallas del módulo ya funcionan |
-| `luis.lopez@unistmo.example` | Plan, Informe y Reportes (docente + jefatura) |
+| `luis.lopez@unistmo.example` | Plan e Informe (docente + jefatura; Reportes es de Vicerrectoría, no del Jefe de carrera) |
 | `ana.ramirez@unistmo.example` | Plan e Informe (docente) |
 | `vicerrectoria@unistmo.example` | Solo Reportes (entra directo) |
 | `diana.cruz@unistmo.example` | **Sin contraseña todavía**: sirve para probar «Activar mi cuenta» (su código llega a Mailpit o a la terminal; para recibirlo en un correo real, da de alta tu propia cuenta, ver opción C, paso 4). En desarrollo vuelve sola a «sin activar» **10 minutos** después de activarla (cámbialo con `SIGD_DEMO_REINICIO_MINUTOS` en `.env`; 0 = nunca). |

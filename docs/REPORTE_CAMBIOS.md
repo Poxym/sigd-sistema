@@ -2,6 +2,20 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · PROBAR.md: qué módulos ve cada cuenta demo
+
+Rama `docs/probar-modulos`. La tabla de cuentas de `docs/PROBAR.md` estaba desactualizada:
+
+- `coordinacion.sigd@…` ve **Administración, Plan e Informe** (no los 4 módulos): es administración + jefatura.
+- `luis.lopez@…` ve **Plan e Informe** (no Reportes): Reportes es de Vicerrectoría y áreas centrales, no del Jefe de
+  carrera (`MODULOS_POR_ROL` en `backend/apps/identidad/servicios.py`).
+
+| Archivo | Cambio |
+|---|---|
+| `docs/PROBAR.md` | Módulos correctos de Coordinación y Luis |
+
+**Cómo se prueba:** entra con cada cuenta (contraseña `Unistmo#2026`) y revisa los módulos de la barra superior.
+
 ## 2026-12-07 · Correos con el escudo de la Universidad del Istmo (Material 3)
 
 Rama `login/correos-m3`. Se rediseñaron los dos correos que manda el sistema («Tu cuenta está lista» y el del código)
