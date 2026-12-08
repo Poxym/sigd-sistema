@@ -14,6 +14,7 @@ from ..dominio_usuarios import (
     MSJ_ESTADO_SIN_ACTIVAR,
     MSJ_FECHA_ANTERIOR,
     MSJ_FECHA_FUTURA,
+    MSJ_JEFE_UNICO,
     MSJ_MOTIVO_ESTADO,
     MSJ_MOVIMIENTO_INCOMPLETO,
     MSJ_NOMBRE_INVALIDO,
@@ -192,3 +193,24 @@ class MovimientosTest(SimpleTestCase):
         self.assertEqual((e.accion, e.campo_afectado), ("EDICION", "nombres,correo"))
         self.assertEqual(e.valor_anterior, {"nombres": "Ana", "correo": "ana@unistmo.example"})
         self.assertEqual(e.valor_nuevo, {"nombres": "Ana María", "correo": "ana.luna@unistmo.example"})
+
+    # ------------------------------------------------------------ un jefe por carrera
+
+    def test_no_se_puede_nombrar_jefe_de_una_carrera_que_ya_tiene(self):
+        # Luis ya es Jefe de Industrial (REF-TEH-05).
+        self.assertRechaza(MSJ_JEFE_UNICO, "carrera", rol="JEFE_CARRERA", carrera="REF-TEH-05",
+                           fecha_efectiva=QUINCE, motivo="Nombramiento")
+
+    def test_si_se_puede_nombrar_jefe_de_una_carrera_sin_jefe(self):
+        self.editar("ana", rol="JEFE_CARRERA", fecha_efectiva=QUINCE, motivo="Nombramiento")
+        self.assertEqual(self.alcances_vigentes("ana"), [("JEFE_CARRERA", QUINCE, "TEH", "REF-TEH-04")])
+
+    def test_el_jefe_actual_puede_editar_sus_datos(self):
+        self.editar("luis", nombres="Luis Alberto")
+        self.assertEqual(self.usuarios.buscar("luis").nombres, "Luis Alberto")
+
+    def test_reactivar_a_un_jefe_si_su_carrera_ya_tiene_otro(self):
+        self.editar("luis", activo=False, motivo="Licencia")
+        self.editar("ana", rol="JEFE_CARRERA", carrera="REF-TEH-05", fecha_efectiva=QUINCE, motivo="Suplencia")
+        self.f.bitacora.eventos.clear()
+        self.assertRechaza(MSJ_JEFE_UNICO, "activo", id="luis", activo=True, motivo="Regresa")

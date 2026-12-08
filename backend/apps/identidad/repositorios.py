@@ -58,6 +58,10 @@ class RepositorioUsuarios(Protocol):
         """¿Alguna cuenta activa (salvo ``excluir``) tiene ese rol vigente en la fecha?"""
         ...
 
+    def hay_jefe_activo_en_carrera(self, carrera_id, fecha: date, excluir: str | None = None) -> bool:
+        """¿Alguna cuenta activa (salvo ``excluir``) es Jefe de carrera vigente de esa carrera en la fecha?"""
+        ...
+
     def crear_con_rol(self, usuario: Usuario, rol: Rol, inicio: date, campus=None, carrera=None) -> Usuario:
         """Guarda la cuenta nueva y su asignación de rol (sin fin) en una sola transacción.
 
@@ -141,6 +145,14 @@ class RepositorioUsuariosDjango(RepositorioDjango[Usuario]):
     def hay_cuenta_activa_con_rol(self, codigo: str, fecha: date, excluir: str | None = None) -> bool:
         qs = AsignacionRol.objects.filter(
             rol__codigo=codigo, rol__activo=True, usuario__is_active=True, inicio__lte=fecha
+        )
+        if excluir is not None:
+            qs = qs.exclude(usuario_id=excluir)
+        return qs.filter(Q(fin__isnull=True) | Q(fin__gte=fecha)).exists()
+
+    def hay_jefe_activo_en_carrera(self, carrera_id, fecha: date, excluir: str | None = None) -> bool:
+        qs = AsignacionRol.objects.filter(
+            rol__codigo="JEFE_CARRERA", carrera_id=carrera_id, usuario__is_active=True, inicio__lte=fecha
         )
         if excluir is not None:
             qs = qs.exclude(usuario_id=excluir)
@@ -257,6 +269,14 @@ class RepositorioUsuariosMemoria(RepositorioMemoria[Usuario]):
     def hay_cuenta_activa_con_rol(self, codigo, fecha, excluir=None):
         return any(
             c == codigo and uid != excluir and self._vigente(ini, fin, fecha)
+            and (u := self._datos.get(uid)) is not None and u.is_active
+            for uid, c, ini, fin in self.asignaciones
+        )
+
+    def hay_jefe_activo_en_carrera(self, carrera_id, fecha, excluir=None):
+        return any(
+            c == "JEFE_CARRERA" and uid != excluir and self._vigente(ini, fin, fecha)
+            and self.alcances.get((uid, c, ini), (None, None))[1] == carrera_id
             and (u := self._datos.get(uid)) is not None and u.is_active
             for uid, c, ini, fin in self.asignaciones
         )
