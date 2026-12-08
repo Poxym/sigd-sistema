@@ -163,7 +163,7 @@ class ServicioActivacionTest(SimpleTestCase):
     # ------------------------------------------------------------ el correo no sale
 
     def test_si_el_correo_no_sale_avisa_y_el_desafio_no_queda_vigente(self):
-        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+        with mock.patch("apps.identidad.servicios.enviar_correo", side_effect=SMTPException("sin servidor")):
             with self.assertRaises(CorreoNoEnviado) as ctx:
                 self.s.solicitar_activacion("diana.cruz@unistmo.example")
         self.assertEqual(ctx.exception.estado_http, 503)
@@ -176,7 +176,7 @@ class ServicioActivacionTest(SimpleTestCase):
     def test_si_el_reenvio_no_sale_avisa_y_hay_que_volver_a_empezar(self):
         d = self.s.solicitar_activacion("diana.cruz@unistmo.example")
         self.reloj.avanzar(minutes=5)
-        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+        with mock.patch("apps.identidad.servicios.enviar_correo", side_effect=SMTPException("sin servidor")):
             with self.assertRaises(CorreoNoEnviado):
                 self.s.reenviar_codigo(d.desafio_id)
         with self.assertRaises(DesafioInvalido):
@@ -251,7 +251,7 @@ class ActivacionApiTest(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_si_el_correo_no_sale_responde_503(self):
-        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+        with mock.patch("apps.identidad.servicios.enviar_correo", side_effect=SMTPException("sin servidor")):
             r = self.post("activacion", {"correo": "diana.cruz@unistmo.example"})
         self.assertEqual(r.status_code, 503, r.content)
         self.assertEqual(r.json()["codigo"], "correo_no_enviado")

@@ -14,7 +14,6 @@ from django.core.validators import validate_email
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
@@ -27,7 +26,7 @@ from apps.docentes.repositorios import RepositorioDocentes, RepositorioDocentesD
 from apps.estructura.repositorios import RepositorioEstructura, RepositorioEstructuraDjango
 
 from . import ficha
-from .correo import redactar_codigo, redactar_invitacion
+from .correo import enviar_correo, redactar_codigo, redactar_invitacion
 from .dominio_acceso import (
     DURACION_CODIGO,
     ESPERA_REENVIO,
@@ -160,7 +159,7 @@ class ServicioAcceso:
 
     Reglas: docs/LOGIN_CONTRATO.md. Lo externo llega por constructor para poder probarlo:
     repositorios, reloj (``datetime`` con zona) y generador de códigos. El correo sale con
-    ``send_mail`` (en pruebas queda en ``django.core.mail.outbox``).
+    ``enviar_correo`` (en pruebas queda en ``django.core.mail.outbox``).
     """
 
     def __init__(
@@ -300,7 +299,7 @@ class ServicioAcceso:
             return
         asunto, cuerpo, cuerpo_html = redactar_codigo(desafio.proposito, codigo, usuario.nombres)
         try:
-            send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo], html_message=cuerpo_html)
+            enviar_correo(asunto, cuerpo, cuerpo_html, usuario.correo)
         except OSError as e:  # smtplib.SMTPException y los errores de conexión heredan de OSError
             logger.exception("No se pudo enviar el código (%s) del desafío %s", desafio.proposito, desafio.id)
             desafio.usado_en = ahora
@@ -505,7 +504,7 @@ class ServicioUsuarios:
         url = f"{settings.SIGD_URL_FRONTEND.rstrip('/')}/acceso/activar"
         asunto, cuerpo, cuerpo_html = redactar_invitacion(usuario.nombres, url)
         try:
-            send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.correo], html_message=cuerpo_html)
+            enviar_correo(asunto, cuerpo, cuerpo_html, usuario.correo)
         except OSError:
             logger.exception("No se pudo enviar la invitación de la cuenta %s", usuario.id)
             return False

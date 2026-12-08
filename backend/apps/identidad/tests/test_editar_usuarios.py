@@ -179,7 +179,7 @@ class EditarUsuarioTest(SimpleTestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_si_el_aviso_no_sale_el_cambio_se_queda(self):
-        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("caído")):
+        with mock.patch("apps.identidad.servicios.enviar_correo", side_effect=SMTPException("caído")):
             r = self.s.editar("u4", correo="elena.martinez@unistmo.example")
         self.assertIs(r.invitacion_enviada, False)
         self.assertEqual(self.usuarios.buscar("u4").correo, "elena.martinez@unistmo.example")

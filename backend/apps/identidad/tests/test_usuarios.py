@@ -132,7 +132,7 @@ class AltaUsuarioTest(SimpleTestCase):
 
     def test_si_la_invitacion_no_sale_la_cuenta_queda_y_responde_false(self):
         u = self.alta()
-        with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
+        with mock.patch("apps.identidad.servicios.enviar_correo", side_effect=SMTPException("sin servidor")):
             with self.assertLogs("apps.identidad.servicios", level="ERROR"):
                 self.assertFalse(self.s.invitar(u))
         self.assertIsNotNone(self.usuarios.buscar_por_numero("302"))
