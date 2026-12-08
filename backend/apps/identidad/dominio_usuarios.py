@@ -29,6 +29,9 @@ MSJ_NOMBRE_REQUERIDO = "Escribe el nombre o los nombres."
 MSJ_APELLIDO_REQUERIDO = "Escribe el primer apellido."
 MSJ_NOMBRE_INVALIDO = "El nombre y los apellidos solo pueden llevar letras, espacios, guiones y apóstrofos."
 MSJ_CORREO_INVALIDO = "Escribe un correo válido, por ejemplo nombre@unistmo.edu.mx."
+MSJ_JEFE_UNICO = "Esta carrera ya tiene un jefe de carrera activo. Cambia o da de baja a la jefatura actual primero."
+# Rol que se incluye en la sesión: el Jefe de carrera también da clases (decisión del 2026-12-07).
+ROLES_INCLUIDOS = {"JEFE_CARRERA": ("DOCENTE",)}
 MSJ_ESTADO_SIN_ACTIVAR = (
     "La cuenta todavía no se activa: su estado pasará a «Activo» cuando la persona cree su contraseña."
 )

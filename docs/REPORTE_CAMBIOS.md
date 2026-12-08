@@ -2,6 +2,32 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · Usuarios: un Jefe de carrera por carrera, y el jefe también es docente
+
+Rama `administracion/jefe-por-carrera`. Dos decisiones de negocio tomadas hoy:
+
+- **Un solo Jefe de carrera activo por carrera.** Al dar de alta o editar una cuenta para hacerla jefe de una carrera
+  que ya tiene jefe, sale «Esta carrera ya tiene un jefe de carrera activo. Cambia o da de baja a la jefatura actual
+  primero.» Lo mismo al reactivar a un jefe si su carrera ya tiene otro. Un jefe dado de baja libera la carrera, y el
+  jefe actual puede seguir editando sus datos.
+- **El Jefe de carrera también es docente.** En el alta se elige un solo rol, pero al entrar al sistema el jefe recibe
+  también lo de Docente («Mi plan», «Mi informe»). Antes, un jefe dado de alta desde Administración no veía esas
+  pantallas (Luis del demo sí, porque tiene los dos roles guardados).
+- El número de empleado se queda como estaba: distingue `01` de `1` y acepta hasta 20 dígitos, porque el formato de
+  la universidad puede cambiar. El correo se limitará al dominio institucional al pasar a producción.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/dominio_usuarios.py` | Mensaje `MSJ_JEFE_UNICO` y `ROLES_INCLUIDOS` (Jefe de carrera → Docente) |
+| `backend/apps/identidad/repositorios.py` | `hay_jefe_activo_en_carrera` en el contrato, en Django y en memoria |
+| `backend/apps/identidad/servicios.py` | La regla en el alta y en la edición; la sesión agrega los roles incluidos |
+| `backend/apps/identidad/tests/` | Pruebas de alta, edición, reactivación, repositorio y sesión |
+| `docs/USUARIOS_CONTRATO.md` | Las dos reglas nuevas |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(265 pruebas). En el navegador: da de alta un Jefe de carrera de Ingeniería Industrial (Tehuantepec), la carrera de
+Luis López: sale el aviso. Con otra carrera sí se guarda, y al activar esa cuenta y entrar ve «Mi plan» y «Mi informe».
+
 ## 2026-12-07 · Usuarios: alta y edición revisadas (apellido obligatorio, nombres y correo, «Sin activar»)
 
 Rama `administracion/alta-revisada`. Al dar de alta una cuenta había campos sin asterisco que sí importan y datos que

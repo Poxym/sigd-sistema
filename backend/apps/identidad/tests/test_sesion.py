@@ -37,3 +37,13 @@ class SesionTest(TestCase):
         self.c.force_login(self.u, backend="django.contrib.auth.backends.ModelBackend")
         self.assertEqual(self.c.delete(reverse("sesion")).status_code, 204)
         self.assertEqual(self.c.get(reverse("sesion")).status_code, 204)
+
+    def test_el_jefe_de_carrera_tambien_tiene_lo_de_docente(self):
+        """Decisión del 2026-12-07: el Jefe de carrera también da clases, así que su sesión incluye «DOCENTE»
+        (Mi plan, Mi informe) aunque en la base solo tenga el rol de jefe."""
+        jefe = Usuario.objects.create_user("jefe@unistmo.example", "Unistmo#2026", numero_empleado="140", nombres="Jefa")
+        AsignacionRol.objects.create(usuario=jefe, rol=Rol.objects.get(codigo="JEFE_CARRERA"), inicio=date(2026, 1, 1))
+        self.c.force_login(jefe, backend="django.contrib.auth.backends.ModelBackend")
+        r = self.c.get(reverse("sesion")).json()
+        self.assertEqual(sorted(r["roles"]), ["DOCENTE", "JEFE_CARRERA"])
+        self.assertEqual(r["modulos"], ["plan", "informe"])

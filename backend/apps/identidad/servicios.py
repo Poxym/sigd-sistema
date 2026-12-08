@@ -10,7 +10,6 @@ from datetime import date, datetime, timedelta
 from typing import Callable, Optional
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
@@ -55,6 +54,8 @@ from .dominio_usuarios import (
     MSJ_CORREO_INVALIDO,
     MSJ_CORREO_REPETIDO,
     MSJ_ESTADO_SIN_ACTIVAR,
+    MSJ_JEFE_UNICO,
+    ROLES_INCLUIDOS,
     MSJ_FECHA_ANTERIOR,
     MSJ_FECHA_FUTURA,
     MSJ_MOTIVO_ESTADO,
@@ -107,7 +108,8 @@ class ServicioSesion:
         self.usuarios = usuarios
 
     def perfil(self, usuario, hoy: date | None = None) -> PerfilSesion:
-        roles = self.usuarios.codigos_de_rol_vigentes(usuario.id, hoy or date.today())
+        roles = list(self.usuarios.codigos_de_rol_vigentes(usuario.id, hoy or date.today()))
+        roles += [i for r in list(roles) for i in ROLES_INCLUIDOS.get(r, ()) if i not in roles]
         modulos = {m for r in roles for m in MODULOS_POR_ROL.get(r, [])}
         return PerfilSesion(
             id=usuario.id,
@@ -456,6 +458,8 @@ class ServicioUsuarios:
         hoy = self.hoy()
         if codigo_rol == ROL_ADMINISTRADOR and self.usuarios.hay_cuenta_activa_con_rol(ROL_ADMINISTRADOR, hoy):
             raise ReglaNegocio(MSJ_ADMINISTRACION_UNICA, campo="rol")
+        if codigo_rol == "JEFE_CARRERA" and self.usuarios.hay_jefe_activo_en_carrera(ficha.id_de(valida.carrera), hoy):
+            raise ReglaNegocio(MSJ_JEFE_UNICO, campo="carrera")
 
         usuario = Usuario(
             numero_empleado=numero,
@@ -627,6 +631,15 @@ class ServicioUsuarios:
             raise ReglaNegocio(MSJ_ADMINISTRACION_UNICA, campo="rol" if rol_nuevo is not None else "activo")
         if admin_antes and not admin_despues and not otra_admin:
             raise ReglaNegocio(MSJ_ADMINISTRACION_REQUERIDA, campo="activo" if not activa_despues else "rol")
+
+        # Jefe de carrera: uno activo por carrera. Se revisa solo si la cuenta pasa a ser jefe activo de una carrera
+        # (nombramiento, cambio de carrera o reactivación): así una jefatura antigua puede seguir editando sus datos.
+        era_jefe = usuario.is_active and "JEFE_CARRERA" in codigos
+        sera_jefe = activa_despues and "JEFE_CARRERA" in codigos_despues
+        if sera_jefe and (not era_jefe or jefe_cambia_carrera) and self.usuarios.hay_jefe_activo_en_carrera(
+            ficha.id_de(valida.carrera), hoy, excluir=usuario.pk
+        ):
+            raise ReglaNegocio(MSJ_JEFE_UNICO, campo="activo" if not usuario.is_active else "carrera")
 
         # Baja y reactivación.
         cambia_estado = activa_despues != usuario.is_active

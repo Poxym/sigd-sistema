@@ -222,3 +222,30 @@ class ActualizarTest(TestCase):
     def test_hay_cuenta_activa_con_rol_puede_excluir_una_cuenta(self):
         self.assertTrue(self.repo.hay_cuenta_activa_con_rol("DOCENTE", HOY))
         self.assertFalse(self.repo.hay_cuenta_activa_con_rol("DOCENTE", HOY, excluir=self.ana.pk))
+
+
+class JefaturaPorCarreraTest(TestCase):
+    """``hay_jefe_activo_en_carrera``: cuentas activas con Jefe de carrera vigente en esa carrera."""
+
+    def setUp(self):
+        from apps.estructura.models import Carrera
+
+        self.repo = RepositorioUsuariosDjango()
+        self.jefe = Rol.objects.get(codigo="JEFE_CARRERA")
+        self.comp, self.ind = Carrera.objects.order_by("clave")[:2]
+        self.u = Usuario.objects.create_user("jefe@unistmo.example", None, numero_empleado="140", nombres="Jefa")
+        AsignacionRol.objects.create(usuario=self.u, rol=self.jefe, inicio=date(2026, 1, 1), carrera=self.comp)
+
+    def test_encuentra_al_jefe_de_esa_carrera_y_no_al_de_otra(self):
+        self.assertTrue(self.repo.hay_jefe_activo_en_carrera(self.comp.pk, HOY))
+        self.assertFalse(self.repo.hay_jefe_activo_en_carrera(self.ind.pk, HOY))
+
+    def test_excluye_a_la_propia_cuenta_y_a_las_dadas_de_baja(self):
+        self.assertFalse(self.repo.hay_jefe_activo_en_carrera(self.comp.pk, HOY, excluir=self.u.pk))
+        self.u.is_active = False
+        self.u.save()
+        self.assertFalse(self.repo.hay_jefe_activo_en_carrera(self.comp.pk, HOY))
+
+    def test_una_jefatura_cerrada_no_cuenta(self):
+        AsignacionRol.objects.filter(usuario=self.u).update(fin=date(2026, 11, 30))
+        self.assertFalse(self.repo.hay_jefe_activo_en_carrera(self.comp.pk, HOY))

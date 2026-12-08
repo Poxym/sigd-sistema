@@ -12,6 +12,7 @@ from ..dominio_usuarios import (
     MSJ_CARRERA_INVALIDA,
     MSJ_CATEGORIA_INVALIDA,
     MSJ_CORREO_INVALIDO,
+    MSJ_JEFE_UNICO,
     MSJ_NOMBRE_INVALIDO,
     MSJ_NOMBRE_REQUERIDO,
     MSJ_NUMERO_REPETIDO,
@@ -136,3 +137,33 @@ class AltaCompletaTest(SimpleTestCase):
         self.assertRechaza(MSJ_NUMERO_REPETIDO, "numero_empleado", numero_empleado="001", nombres="")
         self.assertRechaza(MSJ_NOMBRE_REQUERIDO, "nombres", nombres="", primer_apellido="", correo="x")
         self.assertRechaza(MSJ_APELLIDO_REQUERIDO, "primer_apellido", primer_apellido="", correo="x")
+
+
+class JefaturaUnicaEnAltaTest(SimpleTestCase):
+    """Una carrera tiene un solo Jefe de carrera activo (decisión del 2026-12-07)."""
+
+    setUp = AltaCompletaTest.setUp
+    alta = AltaCompletaTest.alta
+
+    def jefe(self, numero, correo, carrera="REF-TEH-04"):
+        return self.alta(numero_empleado=numero, correo=correo, rol="JEFE_CARRERA", carrera=carrera)
+
+    def test_segundo_jefe_de_la_misma_carrera_se_rechaza(self):
+        self.jefe("310", "jefe1@unistmo.example")
+        with self.assertRaises(ReglaNegocio) as ctx:
+            self.jefe("311", "jefe2@unistmo.example")
+        self.assertEqual((ctx.exception.mensaje, ctx.exception.detalle), (MSJ_JEFE_UNICO, {"campo": "carrera"}))
+        self.assertIsNone(self.usuarios.buscar_por_numero("311"), "no debe guardar la cuenta")
+
+    def test_jefe_de_otra_carrera_si_se_puede(self):
+        self.jefe("310", "jefe1@unistmo.example")
+        self.assertIsNotNone(self.jefe("311", "jefe2@unistmo.example", carrera="REF-TEH-05"))
+
+    def test_un_docente_de_esa_carrera_no_cuenta_como_jefe(self):
+        self.alta()  # Docente de REF-TEH-04
+        self.assertIsNotNone(self.jefe("310", "jefe1@unistmo.example"))
+
+    def test_un_jefe_dado_de_baja_libera_la_carrera(self):
+        viejo = self.jefe("310", "jefe1@unistmo.example")
+        viejo.is_active = False
+        self.assertIsNotNone(self.jefe("311", "jefe2@unistmo.example"))
