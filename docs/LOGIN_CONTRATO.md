@@ -10,8 +10,8 @@ se anota en el reporte de cambios en lugar de cambiar el contrato por cuenta pro
 | Iniciar sesión | **Correo institucional + contraseña**, sin código. Una cuenta sin activar responde «correo o contraseña incorrectos» |
 | Activar cuenta | Para cuentas dadas de alta **sin contraseña**. Paso 1: correo → llega un código; **cada solicitud crea un desafío nuevo** y el anterior deja de servir (nunca se devuelve uno que ya existía: con su id, un extraño podría gastar los intentos del código que le llegó a la persona). Al darla de alta, Administración solo manda un aviso **sin código** (`USUARIOS_CONTRATO.md`). Paso 2: código + contraseña nueva + confirmación → la cuenta queda activa. **No inicia sesión**: después se entra con correo y contraseña |
 | Recuperar contraseña | Paso 1: correo → llega un código. Paso 2: código + contraseña nueva + confirmación |
-| El código | **6 dígitos**, vence a los **15 minutos**, **3 intentos** (al tercero se bloquea) |
-| Reenvío | 60 s después del último envío, máximo 3 por solicitud. Cada reenvío genera un código nuevo y reinicia los 15 min y los 3 intentos |
+| El código | **6 dígitos**, vence a los **5 minutos**, **3 intentos** (al tercero se bloquea). La pantalla muestra cuánto le queda; al llegar a cero ya no sirve |
+| Reenvío | Cuando **vence** el código (a los 5 minutos), máximo 3 por solicitud. Cada reenvío genera un código nuevo (el anterior deja de servir) y reinicia los 5 min y los 3 intentos |
 | No revelar cuentas | Activar o recuperar con un correo que no existe (o, al activar, con una cuenta ya activada o dada de baja) responde **igual**: se crea un desafío "vacío" que nunca acepta código y no se manda correo |
 | Guardado del código | Nunca en claro: HMAC-SHA256 con la `SECRET_KEY`. Comparación en tiempo constante |
 | Contraseña nueva | Mínimo 8 caracteres, una mayúscula, una minúscula, un número, un carácter especial, que no sea común ni parecida al correo o al nombre. Lo revisan los validadores de Django + `apps/identidad/validadores.py`; la pantalla muestra la misma lista (`core/sesion/reglas-contrasena.ts`) |
@@ -76,9 +76,9 @@ Las fechas son ISO 8601 en UTC (`Z`).
   "desafio_id": "0193…",
   "proposito": "ACTIVACION",
   "correo_enmascarado": "di***@unistmo.example",
-  "expira_en": "2026-12-01T01:05:00Z",
+  "expira_en": "2026-12-01T00:55:00Z",
   "intentos_restantes": 3,
-  "reenviar_desde": "2026-12-01T00:51:00Z",
+  "reenviar_desde": "2026-12-01T00:55:00Z",
   "reenvios_restantes": 3
 }
 ```

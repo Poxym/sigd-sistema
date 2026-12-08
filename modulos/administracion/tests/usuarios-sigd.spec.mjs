@@ -219,7 +219,7 @@ test('usuarios en modo SIGD: «Nuevo usuario» envía el alta a la API', async (
       campus: 'c-teh', carrera: 'k-comp', categoria: 'g-aa' },
     csrf: 'tok-prueba',
   });
-  expect(api.gets).toBe(2);
+  expect(api.gets).toBe(3); // al arrancar, al entrar a Usuarios y después de guardar
   expect(await textos(page, '#userRows tr:last-child')).toEqual(['Elena Martínez elena.martinez@unistmo.example 302 Docente Tehuantepec Sin activar']);
   await sinAvisos(page);
 
@@ -300,7 +300,7 @@ test('usuarios en modo SIGD: el lápiz edita y da de baja con la API', async ({ 
       campus: 'c-ixt', carrera: 'k-der', categoria: 'g-ab', fecha_efectiva: '2026-11-02', motivo: '' },
   });
   await expect(page.locator('#userRows')).toContainText('diana.c@unistmo.example');
-  expect(api.gets).toBe(2);
+  expect(api.gets).toBe(3); // al arrancar, al entrar a Usuarios y después de guardar
   await sinAvisos(page);
 
   // La única administración activa no se da de baja (revisión local, sin llamar al servidor).
@@ -430,7 +430,7 @@ test('usuarios en modo SIGD: en una pantalla baja, el diálogo se desplaza hasta
   apiFalsa(page);
   await entrarAUsuarios(page);
   await page.setViewportSize({ width: 1000, height: 600 });
-  await page.locator('#userRows [data-user="uuid-301"]').click();
+  await page.locator('#userRows [data-user="uuid-118"]').click();
   await expect(page.locator('#editor')).toHaveAttribute('open', '');
   // El diálogo es más alto que la pantalla: con la rueda del ratón se llega a «Estado» (no queda cortado).
   // (Se usa la rueda y no scrollIntoView: un contenedor con overflow:hidden se mueve por código, pero no a mano.)
@@ -442,4 +442,48 @@ test('usuarios en modo SIGD: en una pantalla baja, el diálogo se desplaza hasta
   await expect(estado).toHaveValue('Inactivo');
   // «Guardar» sigue a la vista mientras se desplaza.
   await expect(page.locator('#submitModal')).toBeInViewport({ ratio: 1 });
+});
+
+test('usuarios en modo SIGD: una cuenta sin activar muestra su estado y no ofrece Activo ni Inactivo', async ({ page }) => {
+  const errores = await preparar(page);
+  const api = apiFalsa(page);
+  await entrarAUsuarios(page);
+  await page.locator('#userRows [data-user="uuid-301"]').click();
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  // En lugar del selector Activo/Inactivo: «Sin activar», sin poder cambiarlo, y el porqué.
+  await expect(page.locator('#modalContent select[name="status"]')).toHaveCount(0);
+  await expect(page.locator('#m_statusInfo')).toHaveValue('Sin activar');
+  await expect(page.locator('#m_statusInfo')).toBeDisabled();
+  expect(await textos(page, '#modalContent #v42EstadoNota')).toEqual(['Pasará a «Activo» cuando la persona active su cuenta.']);
+  // Guardar otros cambios no toca su estado.
+  await page.locator('#modalContent [name="nombres"]').fill('Diana Isabel Cruz');
+  await page.locator('#submitModal').click();
+  await expect(page.locator('#editor')).not.toHaveAttribute('open', '');
+  expect(api.patches.at(-1).cuerpo).toMatchObject({ nombres: 'Diana Isabel Cruz', activo: true });
+  // Una cuenta activa sí conserva el selector.
+  await page.locator('#userRows [data-user="uuid-118"]').click();
+  await expect(page.locator('#editor')).toHaveAttribute('open', '');
+  await expect(page.locator('#modalContent select[name="status"] option')).toHaveText(['Activo', 'Inactivo']);
+  expect(errores, 'errores de consola').toEqual([]);
+});
+
+test('usuarios en modo SIGD: la lista se actualiza al volver a la pestaña y al entrar a Usuarios', async ({ page }) => {
+  const errores = await preparar(page);
+  const api = apiFalsa(page);
+  await entrarAUsuarios(page);
+  const fila = page.locator('#userRows tr', { hasText: 'Diana Cruz' });
+  await expect(fila).toContainText('Sin activar');
+  // Diana activa su cuenta en otra pestaña o en otra computadora.
+  const activar = () => { api.lista = api.lista.map((u) => (u.id === 'uuid-301' ? { ...u, pendiente_activacion: false, estado: 'activo' } : u)); };
+  activar();
+  // Al volver a la pestaña del navegador, la lista se pide otra vez.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(fila).toContainText('Activo');
+  await expect(fila).not.toContainText('Sin activar');
+  // Al entrar a Usuarios desde otra sección también.
+  const antes = api.gets;
+  await page.locator('#ni .ni', { hasText: 'Inicio' }).click();
+  await page.locator('#ni .ni', { hasText: 'Usuarios' }).click();
+  await expect.poll(() => api.gets).toBeGreaterThan(antes);
+  expect(errores, 'errores de consola').toEqual([]);
 });

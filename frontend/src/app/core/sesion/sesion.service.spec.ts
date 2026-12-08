@@ -149,26 +149,26 @@ describe('SesionService', () => {
       expect((await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, nueva)))).codigo).toBe('intentos_agotados');
     });
 
-    it('el código vence a los 15 minutos', async () => {
+    it('el código vence a los 5 minutos', async () => {
       await firstValueFrom(s.solicitarRecuperacion(ANA));
-      ahora += 15 * 60_000;
+      ahora += 5 * 60_000;
       expect(await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, 'Nueva#Clave2027')))).toMatchObject({ status: 410, codigo: 'codigo_expirado' });
     });
 
-    it('reenvío: espera 60 s, reinicia intentos y vencimiento, máximo 3', async () => {
+    it('reenvío: solo cuando vence el código (5 min), reinicia intentos y vencimiento, máximo 3', async () => {
       await firstValueFrom(s.solicitarRecuperacion(ANA));
       await error(firstValueFrom(s.restablecerContrasena('111111', 'Nueva#Clave2027')));
       const pronto = await error(firstValueFrom(s.reenviarCodigo()));
-      expect(pronto).toMatchObject({ status: 429, codigo: 'reenvio_no_permitido', detalle: { segundos: 60 } });
+      expect(pronto).toMatchObject({ status: 429, codigo: 'reenvio_no_permitido', detalle: { segundos: 300 } });
       for (const quedan of [2, 1, 0]) {
-        ahora += 61_000;
+        ahora += 5 * 60_000;
         const d = await firstValueFrom(s.reenviarCodigo());
         expect(d.reenvios_restantes).toBe(quedan);
         expect(d.intentos_restantes).toBe(3);
-        expect(Date.parse(d.expira_en) - ahora).toBe(15 * 60_000);
+        expect(Date.parse(d.expira_en) - ahora).toBe(5 * 60_000);
         expect(s.desafio()).toEqual(d);
       }
-      ahora += 61_000;
+      ahora += 5 * 60_000;
       expect(await error(firstValueFrom(s.reenviarCodigo()))).toMatchObject({ codigo: 'reenvio_no_permitido', detalle: { segundos: 0 } });
     });
 
@@ -184,7 +184,7 @@ describe('SesionService', () => {
 
     it('el reenvío de recuperación usa su propio desafío', async () => {
       await firstValueFrom(s.solicitarRecuperacion(ANA));
-      ahora += 61_000;
+      ahora += 5 * 60_000;
       const d = await firstValueFrom(s.reenviarCodigo());
       expect(d.proposito).toBe('RECUPERACION');
       expect(d.reenvios_restantes).toBe(2);
@@ -242,7 +242,7 @@ describe('SesionService', () => {
     it('el código de activación no sirve para recuperar, y el reenvío usa su propio desafío', async () => {
       await firstValueFrom(s.solicitarActivacion(DIANA));
       expect((await error(firstValueFrom(s.restablecerContrasena(CODIGO_DEMO, NUEVA)))).codigo).toBe('desafio_invalido');
-      ahora += 61_000;
+      ahora += 5 * 60_000;
       expect((await firstValueFrom(s.reenviarCodigo())).proposito).toBe('ACTIVACION');
       await firstValueFrom(s.activarCuenta(CODIGO_DEMO, NUEVA));
     });

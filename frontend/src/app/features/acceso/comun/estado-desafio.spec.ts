@@ -7,7 +7,7 @@ import { EstadoDesafio } from './estado-desafio';
 describe('EstadoDesafio', () => {
   const ahora = Date.now();
   const iso = (seg: number) => new Date(ahora + seg * 1000).toISOString();
-  const base: Desafio = { desafio_id: 'x', proposito: 'RECUPERACION', correo_enmascarado: 'an***@u.mx', expira_en: iso(900), intentos_restantes: 3, reenviar_desde: iso(45), reenvios_restantes: 3 };
+  const base: Desafio = { desafio_id: 'x', proposito: 'RECUPERACION', correo_enmascarado: 'an***@u.mx', expira_en: iso(300), intentos_restantes: 3, reenviar_desde: iso(300), reenvios_restantes: 3 };
 
   function montar(d: Desafio) {
     TestBed.configureTestingModule({ providers: [{ provide: SesionService, useValue: { desafio: signal(d) } }] });
@@ -19,8 +19,8 @@ describe('EstadoDesafio', () => {
   it('muestra intentos, cuenta regresiva y espera para reenviar', () => {
     const el = montar(base);
     expect(el.textContent).toContain('Intentos restantes: 3 de 3');
-    expect(el.querySelector('.reloj')?.textContent).toMatch(/^1[45]:\d\d$/);
-    expect(el.textContent).toMatch(/Puedes reenviarlo en 0:4\d/);
+    expect(el.querySelector('.reloj')?.textContent).toMatch(/^[45]:\d\d$/);
+    expect(el.textContent).toContain('Podrás pedir otro cuando venza.');
     expect(el.querySelector<HTMLButtonElement>('.reenvio button')!.disabled).toBe(true);
   });
 

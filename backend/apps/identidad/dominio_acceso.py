@@ -9,10 +9,11 @@ from django.db import models
 
 from apps.core.excepciones import ErrorDominio
 
-DURACION_CODIGO = timedelta(minutes=15)
+DURACION_CODIGO = timedelta(minutes=5)
 INTENTOS_MAXIMOS = 3
 LONGITUD_CODIGO = 6
-ESPERA_REENVIO = timedelta(seconds=60)
+# Se puede pedir otro código justo cuando vence el anterior: el contador de la pantalla es uno solo.
+ESPERA_REENVIO = DURACION_CODIGO
 REENVIOS_MAXIMOS = 3
 
 

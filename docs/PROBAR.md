@@ -1,7 +1,7 @@
 # Cómo probar lo que hay
 
 Se entra con **correo institucional + contraseña** (sin código). Contraseña de todas las cuentas demo: `Unistmo#2026`.
-El código de 6 dígitos (15 minutos, 3 intentos) solo se usa para **activar una cuenta nueva** y para **recuperar la contraseña**.
+El código de 6 dígitos (5 minutos, 3 intentos) solo se usa para **activar una cuenta nueva** y para **recuperar la contraseña**.
 
 | Cuenta (correo) | Qué ve |
 |---|---|

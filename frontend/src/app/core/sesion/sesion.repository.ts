@@ -74,9 +74,10 @@ export const PASSWORD_DEMO = 'Unistmo#2026';
 export const CODIGO_DEMO = '246810';
 
 const MINUTO = 60_000;
-const DURACION_CODIGO = 15 * MINUTO;
+const DURACION_CODIGO = 5 * MINUTO;
 const INTENTOS_MAXIMOS = 3;
-const ESPERA_REENVIO = MINUTO;
+/** Se puede pedir otro código justo cuando vence el anterior (igual que el backend). */
+const ESPERA_REENVIO = DURACION_CODIGO;
 const REENVIOS_MAXIMOS = 3;
 
 /** Cuentas sintéticas del prototipo v17 (contraseña Unistmo#2026). Solo para `start:demo`. Se entra por correo. */

@@ -50,6 +50,7 @@ from .dominio_usuarios import (
     MSJ_ADMINISTRACION_UNICA,
     MSJ_BAJA_PROPIA,
     MSJ_CORREO_REPETIDO,
+    MSJ_ESTADO_SIN_ACTIVAR,
     MSJ_FECHA_ANTERIOR,
     MSJ_FECHA_FUTURA,
     MSJ_MOTIVO_ESTADO,
@@ -584,6 +585,9 @@ class ServicioUsuarios:
 
         # Baja y reactivación.
         cambia_estado = activa_despues != usuario.is_active
+        # Sin activar (activa y sin contraseña): pasa a «Activo» sola, cuando la persona activa su cuenta.
+        if cambia_estado and usuario.is_active and not usuario.has_usable_password():
+            raise ReglaNegocio(MSJ_ESTADO_SIN_ACTIVAR, campo="activo")
         if cambia_estado and not activa_despues and actor is not None and str(actor.pk) == str(usuario.pk):
             raise ReglaNegocio(MSJ_BAJA_PROPIA, campo="activo")
         motivo = (motivo or "").strip()
