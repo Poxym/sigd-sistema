@@ -39,7 +39,7 @@ import { minutosEnPalabras, mmss, relojPorSegundo, segundosHasta } from './tiemp
             @if (d.reenvios_restantes <= 0) {
               Ya no quedan reenvíos para esta solicitud.
             } @else if (espera() > 0) {
-              Puedes reenviarlo en {{ esperaTexto() }}
+              Podrás pedir otro cuando venza.
             } @else {
               Te quedan {{ d.reenvios_restantes }} {{ d.reenvios_restantes === 1 ? 'reenvío' : 'reenvíos' }}.
             }
@@ -67,7 +67,6 @@ export class EstadoDesafio {
     this.vencido() ? 'El código venció. Puedes pedir uno nuevo o volver.' : `El código vence en ${minutosEnPalabras(this.segundos())}.`,
   );
   protected espera = computed(() => segundosHasta(this.desafio()?.reenviar_desde, this.ahora()));
-  protected esperaTexto = computed(() => mmss(this.espera()));
   protected puedeReenviar = computed(() => (this.desafio()?.reenvios_restantes ?? 0) > 0 && this.espera() <= 0);
 
   protected reenviar(): void {

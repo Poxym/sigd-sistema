@@ -120,13 +120,13 @@ class ServicioAccesoTest(SimpleTestCase):
         self.assertEqual(d.correo_enmascarado, "an***@unistmo.example")
         self.assertEqual(d.intentos_restantes, 3)
         self.assertEqual(d.reenvios_restantes, 3)
-        self.assertEqual(d.expira_en, self.reloj.ahora + timedelta(minutes=15))
-        self.assertEqual(d.reenviar_desde, self.reloj.ahora + timedelta(seconds=60))
+        self.assertEqual(d.expira_en, self.reloj.ahora + timedelta(minutes=5))
+        self.assertEqual(d.reenviar_desde, d.expira_en)  # se puede pedir otro justo cuando vence
         [m] = mail.outbox
         self.assertEqual(m.to, ["ana.ramirez@unistmo.example"])
         self.assertEqual(m.subject, "SIGD · Recupera tu contraseña")
         self.assertIn("111111", m.body)
-        self.assertIn("15 minutos", m.body)
+        self.assertIn("5 minutos", m.body)
         self.assertIn("Si no fuiste tú, ignora este mensaje", m.body)
 
     def test_codigo_no_se_guarda_en_claro(self):
@@ -169,17 +169,17 @@ class ServicioAccesoTest(SimpleTestCase):
         with self.assertRaises(IntentosAgotados):  # ni con el correcto
             self._usar(d.desafio_id, "111111")
         with self.assertRaises(IntentosAgotados):  # ni reenviando
-            self.reloj.avanzar(seconds=61)
+            self.reloj.avanzar(minutes=5)
             self.s.reenviar_codigo(d.desafio_id)
         self.assertTrue(self.ana.check_password(CLAVE))
 
-    def test_expira_a_los_15_minutos(self):
+    def test_expira_a_los_5_minutos(self):
         d = self._recuperar()
-        self.reloj.avanzar(minutes=15)
+        self.reloj.avanzar(minutes=5)
         with self.assertRaises(CodigoExpirado):
             self._usar(d.desafio_id, "111111")
         d = self._recuperar()
-        self.reloj.avanzar(minutes=14, seconds=59)
+        self.reloj.avanzar(minutes=4, seconds=59)
         self._usar(d.desafio_id, self.codigos.ultimo)
         self.assertTrue(self.ana.check_password(NUEVA))
 
@@ -192,13 +192,13 @@ class ServicioAccesoTest(SimpleTestCase):
 
     # ---- reenviar
 
-    def test_reenvio_espera_60_segundos(self):
+    def test_reenvio_solo_cuando_vence_el_codigo(self):
         d = self._recuperar()
-        self.reloj.avanzar(seconds=20)
+        self.reloj.avanzar(minutes=2)
         with self.assertRaises(ReenvioNoPermitido) as e:
             self.s.reenviar_codigo(d.desafio_id)
-        self.assertEqual(e.exception.detalle, {"segundos": 40})
-        self.reloj.avanzar(seconds=40)
+        self.assertEqual(e.exception.detalle, {"segundos": 180})
+        self.reloj.avanzar(minutes=3)
         r = self.s.reenviar_codigo(d.desafio_id)
         self.assertEqual(r.reenvios_restantes, 2)
         self.assertEqual(len(mail.outbox), 2)
@@ -208,12 +208,12 @@ class ServicioAccesoTest(SimpleTestCase):
         d = self._recuperar()
         with self.assertRaises(CodigoIncorrecto):
             self._usar(d.desafio_id, "000000")
-        self.reloj.avanzar(minutes=14)
+        self.reloj.avanzar(minutes=5)
         r = self.s.reenviar_codigo(d.desafio_id)
         self.assertEqual(r.intentos_restantes, 3)
-        self.assertEqual(r.expira_en, self.reloj.ahora + timedelta(minutes=15))
-        self.assertEqual(r.reenviar_desde, self.reloj.ahora + timedelta(seconds=60))
-        self.reloj.avanzar(minutes=10)  # el primer código ya habría vencido
+        self.assertEqual(r.expira_en, self.reloj.ahora + timedelta(minutes=5))
+        self.assertEqual(r.reenviar_desde, r.expira_en)
+        self.reloj.avanzar(minutes=4)
         with self.assertRaises(CodigoIncorrecto):
             self._usar(d.desafio_id, "111111")  # el código anterior ya no sirve
         self._usar(d.desafio_id, "222222")
@@ -222,9 +222,9 @@ class ServicioAccesoTest(SimpleTestCase):
     def test_maximo_tres_reenvios(self):
         d = self._recuperar()
         for _ in range(3):
-            self.reloj.avanzar(seconds=60)
+            self.reloj.avanzar(minutes=5)
             self.s.reenviar_codigo(d.desafio_id)
-        self.reloj.avanzar(seconds=60)
+        self.reloj.avanzar(minutes=5)
         with self.assertRaises(ReenvioNoPermitido) as e:
             self.s.reenviar_codigo(d.desafio_id)
         self.assertEqual(e.exception.detalle, {"segundos": 0})
@@ -245,7 +245,7 @@ class ServicioAccesoTest(SimpleTestCase):
             with self.assertRaises(CodigoIncorrecto):
                 self.s.restablecer_contrasena(no.desafio_id, codigo, NUEVA)
         # Y se puede «reenviar» igual que uno real, sin enviar nada.
-        self.reloj.avanzar(seconds=60)
+        self.reloj.avanzar(minutes=5)
         self.assertEqual(self.s.reenviar_codigo(no.desafio_id).reenvios_restantes, 2)
         self.assertEqual(len(mail.outbox), 1)
 
@@ -309,7 +309,7 @@ class ServicioAccesoDjangoTest(TestCase):
         vacio = self.s.solicitar_recuperacion("nadie@unistmo.example")
         self.assertIsNone(DesafioVerificacion.objects.get(pk=vacio.desafio_id).usuario_id)
         r = self.s.solicitar_recuperacion("ana.ramirez@unistmo.example")
-        self.reloj.avanzar(seconds=60)
+        self.reloj.avanzar(minutes=5)
         r = self.s.reenviar_codigo(r.desafio_id)
         self.assertEqual(r.reenvios_restantes, 2)
         self.s.restablecer_contrasena(r.desafio_id, self.codigos.ultimo, NUEVA)

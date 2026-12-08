@@ -8,7 +8,7 @@ import { CampoCodigo } from './comun/campo-codigo';
 import { falloDeCodigo, leerError } from './comun/errores';
 import { MarcoAcceso } from './comun/marco-acceso';
 import { ReglasContrasena } from './comun/reglas-contrasena';
-import { relojPorSegundo, segundosHasta } from './comun/tiempo';
+import { mmss, relojPorSegundo, segundosHasta } from './comun/tiempo';
 
 /**
  * Activar cuenta, paso 2 de 2: el código que llegó al correo + la contraseña nueva (con su lista de
@@ -47,6 +47,10 @@ export class CrearContrasenaPage {
   private agotado = signal(false);
 
   protected bloqueado = computed(() => this.agotado() || this.desafio()?.intentos_restantes === 0);
+  /** Segundos que le quedan al código. El contador de la pantalla es su vigencia: al llegar a cero vence. */
+  protected venceEn = computed(() => segundosHasta(this.desafio()?.expira_en, this.ahora()));
+  protected venceTexto = computed(() => mmss(this.venceEn()));
+  protected vencido = computed(() => !!this.desafio() && this.venceEn() <= 0);
   protected esperaReenvio = computed(() => segundosHasta(this.desafio()?.reenviar_desde, this.ahora()));
   protected puedeReenviar = computed(() => (this.desafio()?.reenvios_restantes ?? 0) > 0);
   /** Hay errores en los campos: se muestra el aviso general de arriba. */

@@ -2,6 +2,36 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-07 · Activación: el código vence con el contador y el estado de las cuentas se ve bien
+
+Rama `login/codigo-y-estados`. Tres reglas que fallaban al probar la activación con correos reales:
+
+- **El código vence cuando termina el contador.** Antes el código duraba 15 minutos, pero el contador de la pantalla
+  era otro: la espera de 60 s para pedir uno nuevo. Al terminar el contador, el código viejo seguía sirviendo. Ahora el
+  código dura **5 minutos**, la pantalla dice «El código vence en 4:59» y, al llegar a cero, el código **ya no sirve**
+  y aparece «Reenviar código». El código nuevo reemplaza al anterior. Aplica también a «Recuperar contraseña».
+- **La lista de Usuarios se actualiza sola.** Se pedía al servidor una sola vez, al abrir Administración: si la persona
+  activaba su cuenta con la pantalla abierta, seguía saliendo «Sin activar». Ahora se vuelve a pedir al entrar a
+  Usuarios y al regresar a la pestaña del navegador.
+- **Una cuenta sin activar no se cambia a Activo o Inactivo.** «Editar usuario» muestra «Sin activar» sin poder
+  elegirlo, con la nota «Pasará a «Activo» cuando la persona active su cuenta». Django también lo rechaza.
+
+| Archivo | Cambio |
+|---|---|
+| `backend/apps/identidad/dominio_acceso.py` | El código dura 5 min y se puede pedir otro justo cuando vence |
+| `backend/apps/identidad/servicios.py`, `dominio_usuarios.py` | Regla: una cuenta sin activar no cambia de estado a mano |
+| `backend/apps/identidad/tests/` | Pruebas de las dos reglas; las de tiempos, con 5 min |
+| `frontend/src/app/features/acceso/crear-contrasena.page.*` | «El código vence en m:ss»; al vencer, «Reenviar código». Prueba nueva |
+| `frontend/src/app/features/acceso/comun/estado-desafio.ts`, `core/sesion/sesion.repository.ts` | Mismos tiempos en Recuperar y en el modo demo |
+| `modulos/administracion/src/modules/admin/` (`app.js`, `usuarios/`) | Recarga de la lista y estado de solo lectura; pruebas en `usuarios-sigd.spec.mjs` |
+| `frontend/public/modulos/administracion/administracion.js` | Recompilado con `npm run build:sigd` |
+| `docs/LOGIN_CONTRATO.md`, `docs/USUARIOS_CONTRATO.md`, `docs/PROBAR.md` | Las reglas nuevas |
+
+**Cómo se prueba:** backend `docker compose run --rm --no-deps backend python manage.py test --settings=config.settings.test`
+(244), `cd frontend && npm test` (138) y `cd modulos/administracion && npm test` (53). A mano: dar de alta a alguien,
+pedir el código en «Activar mi cuenta», esperar los 5 minutos y ver que el código ya no sirve; con Usuarios abierto en
+otra pestaña, activar la cuenta y regresar: la cuenta aparece «Activo».
+
 ## 2026-12-07 · El Informe de Actividades llega a `main`
 
 Rama `informe/integracion`. Une la rama `informe/frontend` (el trabajo del Informe, descrito más abajo en

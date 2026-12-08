@@ -74,7 +74,10 @@ export function crearVistaDialogosUsuarios({ $, esc, input, select, openDialog, 
   // fecha efectiva y motivo (aparecen solo cuando cambia algo que los pide) y los cuatro historiales (historial, de la
   // API). Un valor que ya no está en la lista (p. ej. «Sin rol» o un campus cerrado) se ofrece «(anterior)» y queda elegido.
   function abrirAlta(rolesDelAlta,opciones,u,historial){
-   const estado=u?select('status','Estado',['Activo','Inactivo'],u.status):'';
+   // Una cuenta sin activar no se cambia a mano: pasa a «Activo» sola cuando la persona crea su contraseña. Se muestra
+   // su estado sin poder elegirlo; el campo oculto manda el estado de siempre, así guardar otros cambios no lo toca.
+   const sinActivar=`<div class="form-field"><label for="m_statusInfo">Estado</label><input class="field" id="m_statusInfo" value="Sin activar" disabled aria-describedby="v42EstadoNota"><small class="muted" id="v42EstadoNota">Pasará a «Activo» cuando la persona active su cuenta.</small><input type="hidden" name="status" value="${esc(u?.status??'')}"></div>`;
+   const estado=!u?'':u.pendingActivation&&u.status==='Activo'?sinActivar:select('status','Estado',['Activo','Inactivo'],u.status);
    const opcion=(valor,texto,elegido)=>`<option value="${esc(valor)}" ${valor===elegido?'selected':''}>${esc(texto)}</option>`;
    const campus=[opcion('','Institucional (servicios centrales)',u?.campusId||''),...opciones.campus.map(c=>opcion(c.id,c.nombre,u?.campusId))];
    if(u?.campusId&&!opciones.campus.some(c=>c.id===u.campusId))campus.push(opcion(u.campusId,u.area+' (anterior)',u.campusId));

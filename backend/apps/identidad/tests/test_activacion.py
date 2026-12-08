@@ -12,6 +12,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from ..dominio_acceso import (
+    CodigoExpirado,
     CodigoIncorrecto,
     ContrasenaInvalida,
     CorreoNoEnviado,
@@ -112,9 +113,20 @@ class ServicioActivacionTest(SimpleTestCase):
             self.s.activar_cuenta(d.desafio_id, "111111", NUEVA)
         self.assertTrue(self.diana.check_password("OtraClave#2027larga"))
 
+    def test_al_terminar_el_tiempo_el_codigo_ya_no_sirve(self):
+        """El contador de la pantalla es la vigencia del código: al llegar a cero vence y solo queda pedir otro."""
+        d = self.s.solicitar_activacion("diana.cruz@unistmo.example")
+        self.reloj.avanzar(minutes=5)
+        with self.assertRaises(CodigoExpirado):
+            self.s.activar_cuenta(d.desafio_id, "111111", NUEVA)
+        self.assertFalse(self.diana.has_usable_password())
+        self.s.reenviar_codigo(d.desafio_id)
+        self.s.activar_cuenta(d.desafio_id, "222222", NUEVA)
+        self.assertTrue(self.diana.check_password(NUEVA))
+
     def test_reenviar_manda_otro_codigo(self):
         d = self.s.solicitar_activacion("diana.cruz@unistmo.example")
-        self.reloj.avanzar(seconds=60)
+        self.reloj.avanzar(minutes=5)
         self.s.reenviar_codigo(d.desafio_id)
         self.assertEqual(len(mail.outbox), 2)
         with self.assertRaises(CodigoIncorrecto):
@@ -163,7 +175,7 @@ class ServicioActivacionTest(SimpleTestCase):
 
     def test_si_el_reenvio_no_sale_avisa_y_hay_que_volver_a_empezar(self):
         d = self.s.solicitar_activacion("diana.cruz@unistmo.example")
-        self.reloj.avanzar(seconds=60)
+        self.reloj.avanzar(minutes=5)
         with mock.patch("apps.identidad.servicios.send_mail", side_effect=SMTPException("sin servidor")):
             with self.assertRaises(CorreoNoEnviado):
                 self.s.reenviar_codigo(d.desafio_id)

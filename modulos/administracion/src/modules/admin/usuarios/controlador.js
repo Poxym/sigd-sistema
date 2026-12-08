@@ -45,6 +45,16 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     if (enSigd) { vista.agregarEstadoSinActivar(); recargar(); }
   }
 
+  // Modo SIGD · al entrar a Usuarios o al volver a la pestaña del navegador se pide la lista otra vez: una cuenta pudo
+  // activarse (o cambiar) mientras la pantalla estaba abierta. Sin aviso de «cargando»: la tabla se actualiza sola.
+  let recargando = false;
+  async function alMostrar() {
+    // Solo si la lista ya había cargado: si no cargó, el aviso de error ya se mostró una vez.
+    if (!enSigd || estadoLista !== 'lista' || recargando) return;
+    recargando = true;
+    try { await recargar(); } finally { recargando = false; }
+  }
+
   // Modo SIGD · pide la lista a la API, la pone en el repositorio y repinta todo (también los conteos de Inicio).
   async function recargar() {
     try {
@@ -142,5 +152,5 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     modelo.guardar();
   }
 
-  return { render, init, abrir, guardar, renderPermisos };
+  return { render, init, abrir, guardar, renderPermisos, alMostrar };
 }

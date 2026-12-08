@@ -25,5 +25,8 @@ MSJ_MOVIMIENTO_INCOMPLETO = "Indica la fecha efectiva y el motivo del movimiento
 MSJ_FECHA_FUTURA = "Los movimientos futuros deben registrarse mediante una solicitud programada."
 MSJ_FECHA_ANTERIOR = "La fecha efectiva no puede ser anterior al inicio de la asignación actual."
 MSJ_MOTIVO_ESTADO = "Indica el motivo de la baja o la reactivación."
+MSJ_ESTADO_SIN_ACTIVAR = (
+    "La cuenta todavía no se activa: su estado pasará a «Activo» cuando la persona cree su contraseña."
+)
 MOTIVO_MAXIMO = 180
 DESCRIPCION_ALTA = "Alta inicial"

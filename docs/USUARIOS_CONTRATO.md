@@ -60,6 +60,9 @@ revisiones: número → correo → rol → **campus → carrera → categoría**
 - Baja y reactivación piden **motivo** («Indica el motivo de la baja o la reactivación.»); en la pantalla, la baja
   pide además confirmación.
 - Nadie puede darse de baja a sí mismo («No puedes dar de baja tu propia cuenta.»).
+- Una cuenta `sin_activar` **no cambia de estado a mano**: pasa a `activo` sola cuando la persona crea su contraseña
+  («La cuenta todavía no se activa: su estado pasará a «Activo» cuando la persona cree su contraseña.»). En la
+  pantalla, «Editar usuario» muestra «Sin activar» sin poder elegir Activo o Inactivo; los demás datos sí se editan.
 - La baja **no** cierra roles ni la ficha: al reactivar, la persona vuelve como estaba.
 - Una edición que solo cambia el estado no revisa la ficha (una cuenta incompleta también se puede dar de baja).
 
@@ -281,7 +284,9 @@ para no contarse a sí misma.
 
 ### En la pantalla (modo `http`)
 
-El lápiz abre «Editar usuario» con los mismos campos del alta, ya llenos, más **Estado** (Activo / Inactivo).
+El lápiz abre «Editar usuario» con los mismos campos del alta, ya llenos, más **Estado** (Activo / Inactivo; en una
+cuenta sin activar solo se muestra «Sin activar», sin poder cambiarlo). La lista se vuelve a pedir al entrar a
+Usuarios y al regresar a la pestaña del navegador, para que una cuenta recién activada aparezca «Activo».
 Si la cuenta tiene un rol que el alta no ofrece, aparece como «<rol> (anterior)» y, si no se cambia, no se envía
 `rol`. Antes de enviar se revisan en el navegador las mismas reglas (para avisar sin esperar al servidor).
 

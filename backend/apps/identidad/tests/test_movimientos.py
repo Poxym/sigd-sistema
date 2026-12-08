@@ -10,6 +10,7 @@ from apps.docentes.models import Docente
 from ..dominio_usuarios import (
     MSJ_BAJA_PROPIA,
     MSJ_CAMPUS_INVALIDO,
+    MSJ_ESTADO_SIN_ACTIVAR,
     MSJ_FECHA_ANTERIOR,
     MSJ_FECHA_FUTURA,
     MSJ_MOTIVO_ESTADO,
@@ -146,6 +147,13 @@ class MovimientosTest(SimpleTestCase):
 
     def test_baja_de_la_propia_cuenta(self):
         self.assertRechaza(MSJ_BAJA_PROPIA, "activo", activo=False, motivo="x", actor=self.ana)
+
+    def test_cuenta_sin_activar_no_cambia_de_estado(self):
+        """Sin contraseña todavía, la cuenta está «sin activar»: pasa a Activo sola, al activarla la persona."""
+        self.ana.set_unusable_password()
+        self.assertRechaza(MSJ_ESTADO_SIN_ACTIVAR, "activo", activo=False, motivo="Renuncia")
+        self.editar("ana", nombres="Ana María", activo=True)  # mandar el mismo estado no es un cambio
+        self.assertEqual(self.usuarios.buscar("ana").nombres, "Ana María")
 
     def test_academico_sin_ficha_se_puede_dar_de_baja_y_reactivar(self):
         self.editar("sinficha", activo=False, motivo="Renuncia")

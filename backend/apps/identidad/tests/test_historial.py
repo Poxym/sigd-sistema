@@ -44,6 +44,7 @@ class HistorialTest(SimpleTestCase):
     def test_estado_de_las_tres_formas(self):
         rect = self.s.dar_de_alta(numero_empleado="100", nombres="R", correo="r@unistmo.example", rol="RECTORIA",
                                   actor=self.carlos)
+        rect.set_password("Unistmo#2026")  # ya activó su cuenta: solo así se le puede dar de baja
         self.s.editar(rect.id, activo=False, motivo="Fin de periodo", actor=self.carlos)
         estados = {f.usuario.id: f.estado for f in self.s.listar()}
         self.assertEqual(estados, {"carlos": "activo", self.elena.id: "sin_activar", rect.id: "inactivo"})
@@ -84,6 +85,7 @@ class HistorialTest(SimpleTestCase):
         self.assertEqual((m.nombre, m.motivo), ("Rectoría · Institucional", "Alta inicial"))
 
     def test_historial_de_estados(self):
+        self.elena.set_password("Unistmo#2026")  # ya activó su cuenta: solo así se le puede dar de baja
         self.editar(activo=False, motivo="Renuncia")
         self.assertEqual([(n, m) for n, _, _, m in self.historial("estados")], [("Inactivo", "Renuncia"), ("Activo", "Alta inicial")])
 

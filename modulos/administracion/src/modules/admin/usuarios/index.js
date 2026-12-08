@@ -30,5 +30,5 @@ export function nxUsuarios(env) {
   const controlador = crearControladorUsuarios({ modelo, vista, dialogos, vistaPermisos, labelRoles, getModal, setModal, notify, renderTodo: render });
 
   return { render: controlador.render, init: controlador.init, abrir: controlador.abrir, renderPermisos: controlador.renderPermisos,
-    guardar: controlador.guardar };
+    guardar: controlador.guardar, alMostrar: controlador.alMostrar };
 }

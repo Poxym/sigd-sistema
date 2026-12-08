@@ -51,12 +51,13 @@
       </form>
       <div class="pie-paso">
         <button type="button" class="enlace-volver" (click)="volver()"><i class="ti ti-arrow-left" aria-hidden="true"></i> Volver</button>
-        @if (puedeReenviar()) {
-          @if (esperaReenvio() > 0) {
-            <span class="reenvio-espera" aria-live="polite">Podrás reenviar el código en {{ esperaReenvio() }} s</span>
-          } @else {
-            <button type="button" class="enlace" [disabled]="reenviando()" (click)="reenviar()">{{ reenviando() ? 'Enviando…' : 'Reenviar código' }}</button>
-          }
+        @if (!vencido()) {
+          <span class="reenvio-espera">El código vence en <b>{{ venceTexto() }}</b></span>
+        } @else if (puedeReenviar() && esperaReenvio() <= 0) {
+          <span class="reenvio-espera" role="status">El código venció.</span>
+          <button type="button" class="enlace" [disabled]="reenviando()" (click)="reenviar()">{{ reenviando() ? 'Enviando…' : 'Reenviar código' }}</button>
+        } @else {
+          <span class="reenvio-espera" role="status">El código venció. Vuelve para pedir uno nuevo.</span>
         }
       </div>
     }
