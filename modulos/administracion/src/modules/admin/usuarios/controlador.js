@@ -38,7 +38,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   }
 
   function init() {
-    if (enSigd) vista.alPulsarImportar(() => notify(MSJ_SIN_IMPORTACION));
+    if (enSigd) vista.alPulsarImportar(() => notify.info(MSJ_SIN_IMPORTACION));
     else vista.alImportar(importar);
     vista.alFiltrar(render);
     vista.agregarRoles(labelRoles);
@@ -63,7 +63,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
       estadoLista = 'lista';
     } catch (err) {
       estadoLista = 'error';
-      if (avisarError) notify(err.message);
+      if (avisarError) notify.error(err.message);
     }
     renderTodo();
   }
@@ -84,7 +84,7 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
       const { added, skipped } = modelo.importarCSV(await file.text());
       if (added) { modelo.guardar(); renderTodo(); }
       notify(added + ' usuario(s) importados · ' + skipped + ' omitidos');
-    } catch (err) { notify('No se pudo importar: ' + err.message) }
+    } catch (err) { notify.error('No se pudo importar: ' + err.message) }
   }
 
   // ───── Diálogo ─────
@@ -94,11 +94,11 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     const u = modelo.cuenta(id);
     if (enSigd) {
       const opciones = await modelo.cargarOpciones();
-      if (!opciones.ok) { notify(opciones.mensaje); return }
+      if (!opciones.ok) { notify.error(opciones.mensaje); return }
       let historial = null;
       if (u) {
         const detalle = await modelo.cargarDetalle(u.id);
-        if (!detalle.ok) { notify(detalle.mensaje); return }
+        if (!detalle.ok) { notify.error(detalle.mensaje); return }
         historial = detalle.historial;
       }
       setModal('user', u?.id ?? null);
@@ -116,18 +116,19 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
   async function guardarEnSigd(f) {
     if (enviando) return;
     const id = getModal().item;
-    const aviso = id ? modelo.revisarEdicion(f, id) : modelo.revisarAlta(f); if (aviso) { notify(aviso); return }
+    const aviso = id ? modelo.revisarEdicion(f, id) : modelo.revisarAlta(f); if (aviso) { notify.error(aviso); return }
     // Dar de baja pide confirmación: cancelar no envía nada y deja el diálogo abierto.
     const pregunta = id ? modelo.preguntaDeBaja(f, id) : null;
     if (pregunta && !dialogos.confirmar(pregunta)) return;
     enviando = true;
     try {
       const r = id ? await modelo.editarEnServidor(id, f) : await modelo.darDeAltaEnServidor(f);
-      if (!r.ok) { notify(r.mensaje); return }
-      if (!id) notify(r.invitacionEnviada ? 'Usuario guardado. Le enviamos un correo para activar su cuenta.' : MSJ_AVISO_NO_SALIO);
+      if (!r.ok) { notify.error(r.mensaje, r.campo); return }
+      dialogos.cerrarDialogo(); // antes del aviso: lo que se muestra dentro del diálogo se borra al cerrarlo
+      if (r.invitacionEnviada === false || (!id && !r.invitacionEnviada)) notify.info(MSJ_AVISO_NO_SALIO);
+      else if (!id) notify('Usuario guardado. Le enviamos un correo para activar su cuenta.');
       // Edición: solo hay aviso de correo si se corrigió el de una cuenta sin activar (invitacionEnviada no es null).
-      else notify(r.invitacionEnviada === true ? MSJ_AVISO_REENVIADO : r.invitacionEnviada === false ? MSJ_AVISO_NO_SALIO : MSJ_GUARDADO);
-      dialogos.cerrarDialogo();
+      else notify(r.invitacionEnviada === true ? MSJ_AVISO_REENVIADO : MSJ_GUARDADO);
       await recargar();
     } finally { enviando = false; }
   }
@@ -136,13 +137,13 @@ export function crearControladorUsuarios({ modelo, vista, dialogos, vistaPermiso
     if (enSigd) return guardarEnSigd(f);
     const modalItem = getModal().item;
     // Paso 1 · Categoría y carrera de docentes; motivo del cambio de carrera.
-    let aviso = modelo.revisarDocente(f, modalItem); if (aviso) { notify(aviso); return }
+    let aviso = modelo.revisarDocente(f, modalItem); if (aviso) { notify.error(aviso); return }
     // Paso 4 · Fecha y motivo de los movimientos.
-    aviso = modelo.revisarMovimiento(f, modalItem); if (aviso) { notify(aviso); return }
+    aviso = modelo.revisarMovimiento(f, modalItem); if (aviso) { notify.error(aviso); return }
     // Paso 5 · Anotar el estado anterior para los historiales de los pasos 10 y 11.
     const antes = modelo.anotar(modalItem);
     // Pasos 6 y 7 · Administración general, número, correo, adscripción, vigencia y motivo.
-    aviso = modelo.revisar(f, modalItem); if (aviso) { notify(aviso); return }
+    aviso = modelo.revisar(f, modalItem); if (aviso) { notify.error(aviso); return }
     // Paso 9 · Guardar la cuenta (ya no tiene avisos: los da el paso 6).
     modelo.guardarCuenta(f, modalItem);
     notify(MSJ_GUARDADO); dialogos.cerrarDialogo(); renderTodo();

@@ -10,8 +10,18 @@ export const FECHA_FIJA = new Date('2026-11-02T12:00:00-06:00');
 // Cuenta de demostración (administrador general).
 export const CUENTA_DEMO = { usuario: '001', clave: 'Unistmo#2026' };
 
+// Al cerrar un diálogo con cambios, el módulo pregunta si se descartan; en las pruebas se acepta (como quien cierra a
+// propósito). Las demás preguntas las atiende cada prueba. Lo contrario (no descartar) se prueba en avisos.spec.mjs.
+const conRespuesta = new WeakSet();
+export function aceptarDescartar(page) {
+  if (conRespuesta.has(page)) return;
+  conRespuesta.add(page);
+  page.on('dialog', (d) => { if (d.message().startsWith('¿Descartar')) d.accept(); });
+}
+
 // Llena la pantalla de acceso y pulsa «Entrar». No espera nada después: cada prueba decide qué esperar.
 export async function enviarAcceso(page, usuario = CUENTA_DEMO.usuario, clave = CUENTA_DEMO.clave) {
+  aceptarDescartar(page);
   await page.fill('#u', usuario); await page.fill('#pw', clave); await page.click('#lf button[type="submit"]');
 }
 
