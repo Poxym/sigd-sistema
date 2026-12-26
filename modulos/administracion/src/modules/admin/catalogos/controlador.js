@@ -58,20 +58,20 @@ export function crearControladorCatalogos({ modelo, vista, dialogos, getType, se
     // groupCustom; por eso al final se vuelve a leer f (así lo veían los pasos siguientes).
     if (catalogType === 'opciones') {
       if (f.group === '__NEW__') {
-        aviso = modelo.revisarGrupoNuevo(f); if (aviso) { notify(aviso); return }
+        aviso = modelo.revisarGrupoNuevo(f); if (aviso) { notify.error(aviso); return }
         const custom = modelo.grupoNuevo(f);
         dialogos.agregarGrupo(custom);
         f.group = custom;
       }
-      aviso = modelo.revisarOpcion(f, modalItem); if (aviso) { notify(aviso); return }
+      aviso = modelo.revisarOpcion(f, modalItem); if (aviso) { notify.error(aviso); return }
       f = releer();
     }
     // Paso 4 · Fecha y motivo del cambio de relación académica.
-    aviso = modelo.revisarRelacion(f, modalItem, catalogType); if (aviso) { notify(aviso); return }
+    aviso = modelo.revisarRelacion(f, modalItem, catalogType); if (aviso) { notify.error(aviso); return }
     // Paso 5 · Anotar el estado anterior para el historial del paso 10.
     const antes = modelo.anotar(modalItem, catalogType);
     // Pasos 6, 7 y 8 · Respaldo, clave, relación, dependencias, vigencia y parámetro.
-    aviso = modelo.revisar(f, modalItem, catalogType); if (aviso) { notify(aviso); return }
+    aviso = modelo.revisar(f, modalItem, catalogType); if (aviso) { notify.error(aviso); return }
     // Paso 9 · Guardar el registro (ya no tiene avisos: los da el paso 6).
     modelo.guardarRegistro(f, modalItem, catalogType);
     notify('Registro guardado'); dialogos.cerrarDialogo(); renderTodo();

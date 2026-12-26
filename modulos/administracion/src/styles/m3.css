@@ -58,3 +58,16 @@
 .rq-empty i{font-size:32px}.rq-empty strong{color:#22313B}
 @media (max-width:760px){.rq-listwrap{max-width:none}.rq-detail{padding:18px}}
 @media (prefers-reduced-motion:reduce){.m3-chip,.rq-item{transition:none}}
+
+/* ---- avisos: el error y la información no se ven como un éxito ---- */
+.nxb .toast{font-size:15px;line-height:22px}
+.nxb .toast i.ti{flex:none;font-size:20px}
+.nxb .toast-error{background:#FDECEF!important;color:#8A1C36;border:1px solid #A32845}
+.nxb .toast-error i.ti{color:#A32845}
+.nxb .toast-info i.ti{color:#FFD88A}
+/* dentro del diálogo: franja a todo lo ancho, arriba de los botones */
+#editor .dialog-actions .toast-stack{position:static;flex:1 0 100%;max-width:none;order:-1}
+#editor .dialog-actions .toast{box-shadow:none!important;border-radius:8px!important}
+@media (max-width:600px){#editor .dialog-actions .toast-stack{order:1;flex:none}}
+/* el campo que hay que corregir */
+#nxroot#nxroot#nxroot :is(input,select,textarea)[aria-invalid="true"]{border-color:#A32845!important;box-shadow:0 0 0 1px #A32845!important}

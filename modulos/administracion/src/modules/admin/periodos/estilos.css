@@ -135,3 +135,11 @@
 @media (max-width:900px){#view-periodos .v45-module-grid{grid-template-columns:1fr!important}#view-periodos .v45-academic-row{grid-template-columns:1fr!important}#view-periodos .v45-side-stack{grid-template-columns:1fr!important}}
 @media (max-width:620px){#view-periodos .v45-config-top{flex-direction:column;align-items:flex-start}#view-periodos .period-overview-item-head{flex-direction:column;align-items:flex-start}#view-periodos .period-overview-item .status{align-self:flex-start}#view-periodos .period-history-list{max-height:none}}
 @container (max-width:1100px){.nxb #view-periodos .period-page-grid{grid-template-columns:minmax(0,1fr)!important}.nxb #view-periodos .period-module-grid{grid-template-columns:minmax(0,1fr)!important}}
+
+/* El historial usa todo el ancho (el resumen que iba a su lado está oculto). */
+#view-periodos .v45-side-stack{grid-template-columns:minmax(0,1fr)!important}
+/* Aviso de cambios sin guardar, junto al botón «Guardar configuración». */
+#view-periodos .head-actions{flex-wrap:wrap;justify-content:flex-end}
+#view-periodos .period-draft{display:flex;align-items:center;gap:8px;color:var(--warn);font-weight:600}
+#view-periodos .period-draft[hidden]{display:none}
+@media (max-width:600px){#view-periodos .period-draft{width:100%;justify-content:space-between}#view-periodos .period-draft .btn{width:auto}}

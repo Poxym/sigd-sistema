@@ -5,6 +5,7 @@
 <p>Configura las ventanas operativas del ciclo escolar y consulta su estado desde una sola vista.</p>
 </div>
 <div class="head-actions">
+<div class="period-draft" id="periodDraft" hidden><span role="status" id="periodDraftText"></span><button class="btn" id="discardPeriods" type="button">Descartar</button></div>
 <button class="btn primary" id="savePeriods"><i class="ti ti-device-floppy"></i>Guardar configuración</button>
 </div>
 </div>
@@ -81,7 +82,7 @@
 </div>
 </form>
 </section>
-<aside class="period-side-stack v45-side-stack">
+<div class="period-side-stack v45-side-stack">
 <section class="surface pad period-overview-card v45-overview-card">
 <div class="surface-head v45-side-head">
 <div>
@@ -92,6 +93,6 @@
 <div class="period-overview-list" id="periodOverviewList"></div>
 </section>
 <section class="surface pad period-history-card v45-history-card" id="periodHistoryPanel"></section>
-</aside>
+</div>
 </div>
 </section>

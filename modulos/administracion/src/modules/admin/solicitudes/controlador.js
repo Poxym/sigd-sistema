@@ -30,22 +30,22 @@ export function crearControladorSolicitudes({ modelo, vista, dialogos, abrir, no
   // ───── Guardado (lo llama formulario/index.js según la acción del diálogo) ─────
   function registrar(f) {
     let aviso = modelo.revisarNueva(f);
-    if (aviso) { notify(aviso); return }
+    if (aviso) { notify.error(aviso); return }
     // Paso 9 · Guardar la solicitud. (El antiguo paso 10 volvía a guardar la base si la bitácora creció; ya se
     // había guardado aquí, así que no hacía nada nuevo.)
     aviso = modelo.registrarNueva(f);
-    if (aviso) notify(aviso);
+    if (aviso) notify.error(aviso);
     else { notify('Solicitud registrada, pendiente de autorización'); modelo.guardar(); dialogos.cerrarDialogo(); renderTodo(); }
   }
 
   function gestionar(f) {
     const modalItem = getModal().item;
     let aviso = modelo.revisarGestion(f, modalItem);
-    if (aviso) { notify(aviso); return }
+    if (aviso) { notify.error(aviso); return }
     // Paso 9 · Guardar la transición. (Los antiguos pasos 5 y 10 anotaban el tamaño de la bitácora y volvían a
     // guardar la base si creció; ya se había guardado aquí, así que no hacían nada nuevo.)
     aviso = modelo.ejecutarGestion(f, modalItem);
-    if (aviso) notify(aviso);
+    if (aviso) notify.error(aviso);
     else { notify('Estado de la solicitud actualizado'); modelo.guardar(); dialogos.cerrarDialogo(); renderTodo(); }
   }
 

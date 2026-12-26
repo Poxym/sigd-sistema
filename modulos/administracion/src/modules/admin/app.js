@@ -66,7 +66,7 @@ let usuariosUI=null;
 const usuarios=()=>usuariosUI||(usuariosUI=nxUsuarios({$,esc,includes,stateTag,empty,document,repo,getModal:()=>({action:modalAction,item:modalItem}),labelRoles,capabilities,notify,render:()=>render(),input,select,openDialog:(...a)=>openDialog(...a),setModal:(accion,id)=>{modalAction=accion;modalItem=id},hoyLocal,cuentas:cuentasSigd}));
 function renderUsers(){usuarios().render()}
 function renderAudit(){bitacora().render()}
-function openDialog(title,eyebrow,html,button='Guardar'){ $('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('submitModal').textContent=button;$('submitModal').classList.remove('hidden');$('cancelModal').textContent='Cancelar';$('editor').showModal();setTimeout(()=>$('modalContent').querySelector('input,select,textarea,button')?.focus(),30);
+function openDialog(title,eyebrow,html,button='Guardar'){ $('modalTitle').textContent=title;$('modalEyebrow').textContent=eyebrow;$('modalContent').innerHTML=html;$('submitModal').textContent=button;$('submitModal').classList.remove('hidden');$('cancelModal').textContent='Cancelar';dialogoConCambios=false;$('editor').showModal();setTimeout(()=>$('modalContent').querySelector('input,select,textarea,button')?.focus(),30);
  // Ajuste editorial (antes la envoltura v26): texto de ayuda según el diálogo e historiales largos plegados.
  const body=$('modalContent');
  // Modo SIGD: el alta va a Django y todavía no deja historial en la cuenta; el texto dice lo que sí pasa.
@@ -92,7 +92,14 @@ function openCatalog(id){catalogos().abrir(id)}
 /* Diálogos de Solicitudes: ver solicitudes/controlador.js y vista-dialogos.js */
 function openRequest(){solicitudes().abrirNueva()}
 function openRequestDetail(id){solicitudes().abrirDetalle(id)}
-$('newUser').onclick=()=>openUser();$('newCatalog').onclick=()=>openCatalog();$('newRequest').onclick=openRequest;$('newRequestHome').onclick=openRequest;$('closeModal').onclick=$('cancelModal').onclick=()=>{if($('editor').open)$('editor').close()};
+$('newUser').onclick=()=>openUser();$('newCatalog').onclick=()=>openCatalog();$('newRequest').onclick=openRequest;$('newRequestHome').onclick=openRequest;$('closeModal').onclick=$('cancelModal').onclick=cerrarConAviso;
+/* Cerrar sin guardar (X, Cancelar o Escape): si la persona ya cambió algo, primero pregunta. Guardar cierra directo. */
+let dialogoConCambios=false;
+['input','change'].forEach(t=>$('editorForm').addEventListener(t,()=>{dialogoConCambios=true}));
+function cerrarConAviso(){if(!$('editor').open)return;if(dialogoConCambios&&!globalThis.confirm('¿Descartar los cambios? Lo que escribiste no se ha guardado.'))return;$('editor').close()}
+// Escape se atiende en keydown; «cancel» cubre el gesto de regresar del teléfono.
+$('editor').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();cerrarConAviso()}});
+$('editor').addEventListener('cancel',e=>{if(e.target===$('editor')){e.preventDefault();cerrarConAviso()}});
 /* Formulario compartido (editorForm): ver formulario/index.js */
 let formularioUI=null;
 const formulario=()=>formularioUI||(formularioUI=nxFormulario({$,notify,idOf,types,render:()=>render(),getModal:()=>({action:modalAction,item:modalItem}),getType:()=>catalogType,hoyLocal,esFechaValida,fechaLegible,esc,solicitudes:{registrar:f=>solicitudes().registrar(f),gestionar:f=>solicitudes().gestionar(f)},catalogos:{guardar:(f,releer)=>catalogos().guardar(f,releer)},usuarios:{guardar:f=>usuarios().guardar(f)}}));

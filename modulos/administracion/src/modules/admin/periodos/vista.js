@@ -30,8 +30,17 @@ export function crearVistaPeriodos({ $, esc, stateTag }) {
    if(reportPreview) reportPreview.innerHTML=stateTag(estadoDeVentana(p.reportState,p.reportStart,p.reportEnd));
   }
 
-  /* Llena el formulario con el periodo que recibe. */
+  /* Cambios sin guardar: mientras los haya, repintar o volver a la pantalla no borra lo escrito. */
+  let borrador = false;
+  function marcarBorrador(si) {
+    borrador = si;
+    $('periodDraft').hidden = !si;
+    $('periodDraftText').textContent = si ? 'Cambios sin guardar' : '';
+  }
+
+  /* Llena el formulario con el periodo que recibe (si no hay cambios sin guardar). */
   function llenar(periodo) {
+    if (borrador) return;
     let p = periodo;
     ['cycle', 'planStart', 'planEnd', 'planState', 'reportStart', 'reportEnd', 'reportState'].forEach((k) => $(k === 'cycle' ? 'cycleName' : k).value = p[k]);
     if ($('cycleBadge')) $('cycleBadge').textContent = p.cycle || 'Sin configurar';
@@ -58,5 +67,9 @@ export function crearVistaPeriodos({ $, esc, stateTag }) {
   /* Avisa del clic en «Guardar». */
   function alGuardar(fn) { $('savePeriods').onclick = fn; }
 
-  return { renderHistorial, renderResumen, llenar, leerFormulario, formularioValido, formularioSigueValido, alGuardar };
+  /* Al escribir en el formulario queda un borrador; «Descartar» avisa para volver a lo guardado. */
+  function alEditar(fn) { ['input', 'change'].forEach((t) => $('periodForm').addEventListener(t, fn)); }
+  function alDescartar(fn) { $('discardPeriods').onclick = fn; }
+
+  return { marcarBorrador, alEditar, alDescartar, renderHistorial, renderResumen, llenar, leerFormulario, formularioValido, formularioSigueValido, alGuardar };
 }

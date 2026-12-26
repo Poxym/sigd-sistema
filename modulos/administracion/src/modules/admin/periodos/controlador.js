@@ -11,12 +11,17 @@ export function crearControladorPeriodos({ modelo, vista, notify, render }) {
   function guardar() {
     const d = vista.leerFormulario();
     let aviso = modelo.validarAcademico(d);
-    if (aviso) { notify(aviso); return }
+    if (aviso) { notify.error(aviso); return }
     if (!vista.formularioValido()) return;
     aviso = modelo.validarVentanas(d);
-    if (aviso) { notify(aviso); return }
+    if (aviso) {
+      // El mismo texto sirve para Plan e Informe: aquí se dice cuál de los dos cierres hay que corregir.
+      const cierre = aviso.startsWith('El cierre de captura') ? (d.planEnd < d.planStart ? 'planEnd' : 'reportEnd') : null;
+      notify.error(aviso, cierre); return;
+    }
     const c = modelo.cambios(d);
-    if (!c.academico && !c.ventana) { notify('No hay cambios pendientes por guardar'); return }
+    vista.marcarBorrador(false); // desde aquí todo se guarda (o no había nada distinto)
+    if (!c.academico && !c.ventana) { notify.info('No hay cambios pendientes por guardar'); return }
     if (c.ventana) {
       const { prior } = modelo.guardarVentana(d);
       notify('Configuración guardada'); render();
@@ -30,7 +35,12 @@ export function crearControladorPeriodos({ modelo, vista, notify, render }) {
     }
   }
 
-  function init() { vista.alGuardar(guardar); }
+  function init() {
+    vista.alGuardar(guardar);
+    // Solo hay borrador si algo quedó distinto de lo guardado: regresar un campo a su valor lo quita.
+    vista.alEditar(() => { const c = modelo.cambios(vista.leerFormulario()); vista.marcarBorrador(c.ventana || c.academico); });
+    vista.alDescartar(() => { vista.marcarBorrador(false); llenar(); });
+  }
 
   return { init, llenar, guardar, pintarHistorial, pintarResumen };
 }

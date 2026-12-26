@@ -2,6 +2,34 @@
 
 Bitácora de lo que se va cambiando en el SIGD. Lo más reciente va arriba.
 
+## 2026-12-25 · Administración: errores claros, historial de Periodos visible y sin perder lo escrito
+
+Rama `fix/admin-avisos-y-periodos`. Corrige los puntos A1, A2, A3, A4 y A7 de `docs/DIAGNOSTICO_ADMINISTRACION.md`:
+
+- **Los errores ya no parecen éxitos:** salen en rojo con un triángulo. Los avisos informativos tienen su propio ícono.
+- **El error se ve dentro del diálogo**, junto a los botones. Antes quedaba tapado, sobre todo en celular.
+- **El campo equivocado se marca en rojo y recibe el cursor.** Al corregirlo se quita la marca.
+- **El historial de Periodos ya se ve en celular**, y en computadora desapareció el hueco que había debajo. Heredaba el
+  estilo del menú lateral por usar la etiqueta `<aside>`.
+- **No se pierde lo escrito:** cerrar un diálogo con cambios pregunta antes. Periodos conserva los cambios al ir a otra
+  pantalla y muestra «Cambios sin guardar» con el botón «Descartar». Recargar la página sí los borra.
+
+No cambian las reglas, los textos de los errores ni lo que se guarda.
+
+| Archivo (en `modulos/administracion/`) | Cambio |
+|---|---|
+| `src/shared/notificacion.js` | `notify`, `notify.info` y `notify.error`; el aviso va dentro del diálogo si está abierto |
+| `src/shared/campos-de-error.js` | **Nuevo.** Qué campo le toca a cada error |
+| `src/modules/admin/*/controlador.js` | Usan `notify.error` en las revisiones |
+| `src/modules/admin/app.js` | Pregunta antes de cerrar un diálogo con cambios |
+| `src/modules/admin/periodos/` | Historial a todo lo ancho y borrador con «Descartar» |
+| `src/styles/m3.css` | Colores de los avisos y del campo con error |
+| `tests/avisos.spec.mjs` | **Nuevo.** 7 pruebas; se actualizaron las 2 capturas de Periodos |
+| `frontend/public/modulos/administracion/administracion.js` | Compilado con `npm run build:sigd` |
+
+**Cómo se prueba:** en `modulos/administracion`, `npm test` (60 pruebas en verde). A mano: `npm run dev`, dar de alta un
+usuario con el número `900001`, y en Periodos poner un cierre anterior al inicio.
+
 ## 2026-12-08 · Correos: vuelve el ícono del sobre en lugar del escudo
 
 Rama `login/correos-icono-sobre`. Por decisión del equipo, el encabezado de los correos vuelve a mostrar el **ícono del
